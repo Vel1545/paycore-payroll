@@ -377,7 +377,7 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
         onBack={() => setAdminView("menu")}
         onAdd={handleOpenAddModal}
         onEdit={handleOpenEditModal}
-        onOpenFullDetails={() => navigation.navigate("UserDirectory")}
+        onOpenFullDetails={() => navigation.navigate("UserDirectory", { openEmpId: selectedUserObj?.empId || selectedUserEmpId, edit: true })}
         form={{
           visible: showUserModal,
           editing: isEditingUser,
@@ -1077,7 +1077,7 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
                     <TouchableOpacity onPress={() => handleOpenEditModal(selectedUserObj)} style={{ width: isDesktop ? 260 : "100%" }} className="bg-[#5B4FD1] py-3.5 rounded-xl items-center shadow-xs active:opacity-90">
                       <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="text-white font-black uppercase tracking-wider">Edit & Save Personal Details</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={() => navigation.navigate("UserDirectory")} style={{ width: isDesktop ? 260 : "100%" }} className="border border-[#5B4FD1]/30 py-3.5 rounded-xl items-center active:opacity-90">
+                    <TouchableOpacity onPress={() => navigation.navigate("UserDirectory", { openEmpId: selectedUserObj?.empId || selectedUserEmpId, edit: true })} style={{ width: isDesktop ? 260 : "100%" }} className="border border-[#5B4FD1]/30 py-3.5 rounded-xl items-center active:opacity-90">
                       <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="text-[#5B4FD1] font-black uppercase tracking-wider">Salary, bank & full details</Text>
                     </TouchableOpacity>
                   </View>

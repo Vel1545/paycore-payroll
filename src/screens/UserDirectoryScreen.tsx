@@ -10,6 +10,9 @@ import {
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import ScreenContainer from "../components/ScreenContainer";
+import DateField, { yearsAgo } from "../components/DateField";
+import SelectField from "../components/SelectField";
+import { INDIA_STATES, districtsOf, matchState } from "../constants/indiaLocations";
 import { BASE_HOST } from "../constants/config";
 import { authHeaders } from "../services/apiAuth";
 import { UserSession } from "../services/UserSession";
@@ -133,7 +136,7 @@ const EXPORT_COLS = [
   { key: "status", label: "Status", selected: false },
 ];
 
-type AddField = { key: string; label: string; kind?: "flag" | "money" | "num" | "json"; hint?: string };
+type AddField = { key: string; label: string; kind?: "flag" | "money" | "num" | "json" | "date"; hint?: string };
 const ADD_FIELDS: AddField[] = [
   { key: "empId", label: "Employee ID *", hint: "e.g. F9101" },
   { key: "name", label: "Full name *" },
@@ -142,7 +145,7 @@ const ADD_FIELDS: AddField[] = [
   { key: "designation", label: "Designation" },
   { key: "mobile", label: "Mobile" },
   { key: "email", label: "Email *" },
-  { key: "doj", label: "Joining date (YYYY-MM-DD)" },
+  { key: "doj", label: "Joining date", kind: "date" },
   { key: "salary", label: "Monthly salary *", kind: "money" },
   { key: "basicSalary", label: "Basic", kind: "money" },
   { key: "daAmount", label: "D.A.", kind: "money" },
@@ -157,7 +160,8 @@ const valueOf = (d: Detail | null, key: string): any => (d ? d[key] : null);
 // ---------------------------------------------------------------- address + bank (admin edit)
 // Saved like the existing rows: users.bank_details =
 // {"accountHolderName","bankName","account_number","branchName","ifscOrRoutingCode"}; address = {street, village, city, district, state, pincode}
-const ADDR_KEYS = ["street", "village", "city", "district", "state", "pincode"] as const;
+// state before district: the district list depends on the chosen state
+const ADDR_KEYS = ["street", "village", "city", "state", "district", "pincode"] as const;
 type AddrKey = (typeof ADDR_KEYS)[number];
 type Addr = Record<AddrKey, string>;
 const ADDR_LABELS: Record<AddrKey, string> = {
@@ -245,13 +249,50 @@ function PersonalEditor({ pd, setPd }: { pd: PersonalDraft; setPd: React.Dispatc
   );
   const addrBlock = (which: "cur" | "perm") => (
     <View className="bg-white border border-[#E7E4F5] rounded-2xl px-4 py-1">
-      {ADDR_KEYS.map((k) => (
-        <View key={k} className="py-2 border-b border-[#EEECFA]">
-          <Text className="text-[10px] font-bold text-[#7A76A6] mb-1">{ADDR_LABELS[k]}</Text>
-          {input(pd[which][k], (v) => setPd((p) => ({ ...p, [which]: { ...p[which], [k]: k === "pincode" ? v.replace(/\D/g, "").slice(0, 6) : v } })),
-            { numeric: k === "pincode" })}
-        </View>
-      ))}
+      {ADDR_KEYS.map((k) => {
+        const set = (v: string) => setPd((p) => ({ ...p, [which]: { ...p[which], [k]: k === "pincode" ? v.replace(/\D/g, "").slice(0, 6) : v } }));
+        const districts = districtsOf(pd[which].state);
+        let control: React.ReactNode;
+        if (k === "state") {
+          control = (
+            <SelectField
+              value={pd[which].state}
+              title="State"
+              placeholder="Select state"
+              options={INDIA_STATES}
+              allowCustom
+              boxClassName="bg-[#F6F5FC] border border-[#E7E4F5] rounded-lg px-3 py-2"
+              onChange={(v) =>
+                setPd((p) => {
+                  const list = districtsOf(v);
+                  const keep = !list.length || list.some((d) => d.toLowerCase() === p[which].district.trim().toLowerCase());
+                  return { ...p, [which]: { ...p[which], state: v, district: keep ? p[which].district : "" } };
+                })
+              }
+            />
+          );
+        } else if (k === "district" && districts.length) {
+          control = (
+            <SelectField
+              value={pd[which].district}
+              title={`District (${matchState(pd[which].state)})`}
+              placeholder="Select district"
+              options={districts}
+              allowCustom
+              boxClassName="bg-[#F6F5FC] border border-[#E7E4F5] rounded-lg px-3 py-2"
+              onChange={set}
+            />
+          );
+        } else {
+          control = input(pd[which][k], set, { numeric: k === "pincode" });
+        }
+        return (
+          <View key={k} className="py-2 border-b border-[#EEECFA]">
+            <Text className="text-[10px] font-bold text-[#7A76A6] mb-1">{ADDR_LABELS[k]}</Text>
+            {control}
+          </View>
+        );
+      })}
     </View>
   );
   const bankRow = (key: keyof BankDraft, label: string, opts?: { numeric?: boolean; caps?: boolean; secure?: boolean; placeholder?: string }) => (
@@ -305,7 +346,7 @@ const toText = (v: any, kind?: string): string => {
   return String(v);
 };
 
-export default function UserDirectoryScreen({ navigation }: any) {
+export default function UserDirectoryScreen({ navigation, route }: any) {
   const { isWebDesktop } = useResponsive();
   const adminEmpId = getAdminEmpId();
 
@@ -451,18 +492,46 @@ export default function UserDirectoryScreen({ navigation }: any) {
     }
   };
 
+  // Opened from Admin -> Add / Edit user ("Salary, bank & full details"): closing returns there
+  const fromAdmin = React.useRef(false);
+  const pendingEdit = React.useRef<string | null>(null);
+
+  const finishClose = () => {
+    setEditing(false);
+    setOpenId(null);
+    if (fromAdmin.current) {
+      fromAdmin.current = false;
+      if (navigation?.canGoBack?.()) navigation.goBack();
+    }
+  };
+
   const closeDetail = () => {
     if (saving) return;
     if (editing && Object.keys(changedFields()).length > 0) {
+      if (Platform.OS === "web") {
+        if (window.confirm("Discard changes? You have unsaved changes.")) finishClose();
+        return;
+      }
       Alert.alert("Discard changes?", "You have unsaved changes.", [
         { text: "Keep editing", style: "cancel" },
-        { text: "Discard", style: "destructive", onPress: () => { setEditing(false); setOpenId(null); } },
+        { text: "Discard", style: "destructive", onPress: finishClose },
       ]);
       return;
     }
-    setEditing(false);
-    setOpenId(null);
+    finishClose();
   };
+
+  // { openEmpId, edit } from the Admin page: open that employee, straight in edit mode
+  const wantEmpId: string | undefined = route?.params?.openEmpId;
+  const wantEdit: boolean = !!route?.params?.edit;
+  useEffect(() => {
+    if (!wantEmpId) return;
+    fromAdmin.current = true;
+    pendingEdit.current = wantEdit ? wantEmpId : null;
+    openDetail(wantEmpId);
+    navigation?.setParams?.({ openEmpId: undefined, edit: undefined }); // handled once
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantEmpId]);
 
   const startEdit = () => {
     if (!detail) return;
@@ -477,6 +546,15 @@ export default function UserDirectoryScreen({ navigation }: any) {
     setPdStart(p);
     setEditing(true);
   };
+
+  // the employee asked for by the Admin page has loaded: switch to edit mode
+  useEffect(() => {
+    if (detail && pendingEdit.current && String(detail.empId || openId) === pendingEdit.current) {
+      pendingEdit.current = null;
+      startEdit();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail]);
 
   // only the fields the admin really changed
   const changedFields = (): Record<string, any> => {
@@ -620,6 +698,23 @@ export default function UserDirectoryScreen({ navigation }: any) {
             <Text className="text-xs font-bold text-[#7A76A6]">{f.label}</Text>
             {on ? <CheckSquare size={18} color="#5B4FD1" /> : <Square size={18} color="#CBD5E1" />}
           </TouchableOpacity>
+        );
+      }
+      if (f.kind === "date") {
+        const dob = f.key === "dob";
+        return (
+          <View key={f.key} className="py-2 border-b border-[#EEECFA]">
+            <Text className="text-[10px] font-bold text-[#7A76A6] mb-1">{f.label.replace(" (YYYY-MM-DD)", "")}</Text>
+            <DateField
+              value={draft[f.key] ?? ""}
+              onChange={(v: string) => setDraft(d => ({ ...d, [f.key]: v }))}
+              title={f.label.replace(" (YYYY-MM-DD)", "")}
+              clearable
+              maximumDate={dob ? new Date() : undefined}
+              openAt={dob ? yearsAgo(25) : undefined}
+              boxClassName="bg-[#F6F5FC] border border-[#E7E4F5] rounded-lg px-3 py-2"
+            />
+          </View>
         );
       }
       return (
@@ -953,6 +1048,17 @@ export default function UserDirectoryScreen({ navigation }: any) {
                   <Text className="text-xs font-bold text-[#7A76A6]">{f.label}</Text>
                   {addDraft[f.key] === "true" ? <CheckSquare size={18} color="#5B4FD1" /> : <Square size={18} color="#CBD5E1" />}
                 </TouchableOpacity>
+              ) : f.kind === "date" ? (
+                <View key={f.key} className="py-2 border-b border-[#EEECFA]">
+                  <Text className="text-[10px] font-bold text-[#7A76A6] mb-1">{f.label}</Text>
+                  <DateField
+                    value={addDraft[f.key] ?? ""}
+                    onChange={(v: string) => setAddDraft(d => ({ ...d, [f.key]: v }))}
+                    title={f.label}
+                    clearable
+                    boxClassName="bg-[#F6F5FC] border border-[#E7E4F5] rounded-lg px-3 py-2"
+                  />
+                </View>
               ) : (
                 <View key={f.key} className="py-2 border-b border-[#EEECFA]">
                   <Text className="text-[10px] font-bold text-[#7A76A6] mb-1">{f.label}</Text>

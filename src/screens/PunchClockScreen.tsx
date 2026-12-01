@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { AppState, AppStateStatus } from "react-native";
+import { sourceLabel } from "../components/SourceBadge";
 import {
   View,
   Text,
@@ -530,6 +531,9 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
   const [activeMode, setActiveMode] = useState<AttendanceMode>("OFFICE");
   const [attendanceState, setAttendanceState] = useState<PunchState>("NOT_CHECKED_IN");
   const [checkInTime, setCheckInTime] = useState<string | null>(null);
+  // where today's check-in / check-out came from (BIOMETRIC / PHONE), shown as "via Biometric"
+  const [checkInSource, setCheckInSource] = useState<string | null>(null);
+  const [checkOutSource, setCheckOutSource] = useState<string | null>(null);
   const [checkOutTime, setCheckOutTime] = useState<string | null>(null);
   const [lastCheckoutRaw, setLastCheckoutRaw] = useState<Date | null>(null);
   const [isRestarting, setIsRestarting] = useState(false);
@@ -544,6 +548,8 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
   const [isBreakModalVisible, setIsBreakModalVisible] = useState(false);
   // Fixed break times (office / WFH staff) from the server; applies = false keeps the old 80-minute pool
   const [breakRules, setBreakRules] = useState<BreakRules | null>(null);
+  // an earlier day with a check-in but no check-out (phone or biometric machine): raise a missed check-out request
+  const [openCheckoutDate, setOpenCheckoutDate] = useState<string | null>(null);
   const [breakHistory, setBreakHistory] = useState<BreakSessionItem[]>([]);
 
   // ----- refs (always hold the latest value, safe to read inside async code) -----
@@ -848,7 +854,9 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
       const onBreak = Boolean(data.first_punch_in) && !data.last_punch_out && Boolean(data.is_on_break);
       let breakAnchor: number | null = null;
       if (onBreak) {
-        breakAnchor = breakAnchorRef.current;
+        // 1. the server's break start (works for machine breaks, other phones, reinstalls); 2. this phone's own; 3. now
+        const serverStart = Number(data.active_break_start_epoch_ms);
+        breakAnchor = Number.isFinite(serverStart) && serverStart > 0 ? serverStart : breakAnchorRef.current;
         if (!breakAnchor) {
           try {
             const saved = await AsyncStorage.getItem("active_break_timestamp");
@@ -893,9 +901,12 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
       }
 
       setUsedBreakMinutes(data.break_minutes || 0);
+      setOpenCheckoutDate(typeof data.open_checkout_date === "string" && data.open_checkout_date ? data.open_checkout_date : null);
       if (history) setBreakHistory(history);
       setBreakRules(data.break_rules && typeof data.break_rules === "object" ? (data.break_rules as BreakRules) : null);
 
+      setCheckInSource(typeof data.check_in_source === "string" ? data.check_in_source : null);
+      setCheckOutSource(typeof data.check_out_source === "string" ? data.check_out_source : null);
       let nextState: PunchState = "NOT_CHECKED_IN";
       if (data.first_punch_in) {
         setCheckInTime(formatToIST(data.first_punch_in));
@@ -1972,6 +1983,20 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
           )}
         </View>
 
+        {/* earlier day left without check-out: same missed check-out request as always */}
+        {openCheckoutDate ? (
+          <TouchableOpacity
+            onPress={() => navigation.navigate("Attendance")}
+            activeOpacity={0.85}
+            className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 mb-4"
+          >
+            <Text className="text-xs font-black text-amber-800">You did not check out on {openCheckoutDate}</Text>
+            <Text className="text-[11px] font-semibold text-amber-700 mt-0.5">
+              Tap here and raise a missed check-out request so that day is counted.
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+
         {/* BREAK CONTROLS */}
         {attendanceState !== "NOT_CHECKED_IN" && attendanceState !== "CHECKED_OUT" && (
           <View className="bg-white border border-[#E7E4F5] rounded-3xl p-4 mb-4 shadow-xs">
@@ -2138,6 +2163,9 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
                   {checkInTime ? (attendanceState === "ON_BREAK" ? "Paused" : "Active Shift") : "Awaiting Photo"}
                 </Text>
               </View>
+              {checkInTime && checkInSource ? (
+                <Text className="text-[9.5px] font-bold text-white/70 mt-1">via {sourceLabel(checkInSource)}</Text>
+              ) : null}
             </View>
 
             <View className="flex-1 items-center px-2">
@@ -2148,6 +2176,9 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
                   {checkOutTime ? "Completed" : "In Progress"}
                 </Text>
               </View>
+              {checkOutTime && checkOutSource ? (
+                <Text className="text-[9.5px] font-bold text-white/70 mt-1">via {sourceLabel(checkOutSource)}</Text>
+              ) : null}
             </View>
           </View>
         </View>

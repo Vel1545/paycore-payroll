@@ -3,6 +3,8 @@ import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Alert, Plat
 import { CheckSquare, Square, Clock } from "lucide-react-native";
 import { BASE_HOST } from "../constants/config";
 import { Btn, Card, Detail, Input, Txt, twoColumn, ui } from "./web/webUi";
+import SelectField from "./SelectField";
+import TimeField from "./TimeField";
 
 /**
  * "Work" tab for the Add / Edit User page: shows and edits the employee's user_configs row.
@@ -15,19 +17,21 @@ interface Props {
   webDesign?: boolean; // laptop/PC website layout; the phone layout is unchanged
 }
 
-type Kind = "text" | "num" | "flag" | "json";
-const GROUPS: { title: string; fields: { key: string; label: string; kind?: Kind }[] }[] = [
+type Kind = "text" | "num" | "flag" | "json" | "select" | "time";
+type FieldDef = { key: string; label: string; kind?: Kind; options?: string[] };
+const GROUPS: { title: string; fields: FieldDef[] }[] = [
   { title: "Shift & attendance", fields: [
-    { key: "status", label: "Config status" },
-    { key: "defaultWorkMode", label: "Default work mode" },
-    { key: "shiftCode", label: "Shift code" },
-    { key: "shiftStart", label: "Shift start (HH:mm)" },
-    { key: "shiftEnd", label: "Shift end (HH:mm)" },
+    { key: "status", label: "Config status", kind: "select", options: ["ACTIVE", "DEACTIVE"] },
+    { key: "defaultWorkMode", label: "Default work mode", kind: "select", options: ["IN_OFFICE", "WFH", "SALES", "DISPATCH", "HYBRID"] },
+    { key: "shiftCode", label: "Shift code", kind: "select", options: ["GENERAL", "FLEXI"] },
+    { key: "shiftStart", label: "Shift start", kind: "time" },
+    { key: "shiftEnd", label: "Shift end", kind: "time" },
     { key: "graceMinutes", label: "Grace minutes", kind: "num" },
     { key: "hoursPerWorkingDay", label: "Hours per working day", kind: "num" },
     { key: "perDaySalary", label: "Per-day salary", kind: "num" },
     { key: "assignedBranchId", label: "Assigned branch ID" },
     { key: "geofenceExempt", label: "Geofence exempt", kind: "flag" },
+    { key: "biometricEnabled", label: "Biometric machine punches (is_biometric_enabled)", kind: "flag" },
     { key: "geofenceConfig", label: "Geofence (JSON)", kind: "json" },
     { key: "weeklySchedule", label: "Weekly schedule (JSON)", kind: "json" },
   ]},
@@ -68,7 +72,20 @@ const asText = (v: any, kind?: Kind): string => {
   if (v === null || v === undefined) return "";
   if (kind === "json") return typeof v === "string" ? v : JSON.stringify(v);
   if (kind === "flag") return String(!!v);
+  if (kind === "time") return String(v).slice(0, 5); // "09:00:00" -> "09:00" (the picker works in HH:mm)
   return String(v);
+};
+
+/** The list for a dropdown, plus a saved value that is not in it (kept, never wiped by a save). */
+const optionsWith = (f: FieldDef, current: string) =>
+  current && !(f.options || []).includes(current) ? [...(f.options || []), current] : f.options || [];
+
+/** "09:30" -> "09:30 AM" for the read-only view */
+const time12 = (v: any) => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(v ?? ""));
+  if (!m) return v === null || v === undefined ? "" : String(v);
+  const h = Number(m[1]);
+  return `${String(h % 12 === 0 ? 12 : h % 12).padStart(2, "0")}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
 };
 
 export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesign }: Props) {
@@ -174,7 +191,7 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
     }
     if (!data) return null;
 
-    const webField = (f: { key: string; label: string; kind?: Kind }) => {
+    const webField = (f: FieldDef) => {
       const wide = f.kind === "json";
       const box = wide ? { width: "100%" as const } : twoColumn;
       const raw = data.config?.[f.key];
@@ -193,6 +210,21 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
           </TouchableOpacity>
         );
       }
+      if (editing && (f.kind === "select" || f.kind === "time")) {
+        const v = draft[f.key] ?? "";
+        const set = (nv: string) => setDraft(d => ({ ...d, [f.key]: nv }));
+        return (
+          <View key={f.key} style={box}>
+            <Txt variant="label" style={{ marginBottom: 6 }}>{f.label}</Txt>
+            {f.kind === "select" ? (
+              <SelectField value={v} onChange={set} options={optionsWith(f, v)} title={f.label} searchable={false}
+                boxClassName="bg-white border border-[#D9D5F0] rounded-lg px-3 py-2.5" />
+            ) : (
+              <TimeField value={v} onChange={set} title={f.label} boxClassName="bg-white border border-[#D9D5F0] rounded-lg px-3 py-2.5" />
+            )}
+          </View>
+        );
+      }
       if (editing) {
         return (
           <Input
@@ -209,6 +241,7 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
       }
       const shown = f.kind === "flag" ? (raw ? "Yes" : "No")
         : raw === null || raw === undefined || raw === "" ? ""
+        : f.kind === "time" ? time12(raw)
         : wide ? JSON.stringify(raw) : String(raw);
       return <Detail key={f.key} style={box} label={f.label} value={shown} />;
     };
@@ -290,7 +323,7 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
   }
   if (!data) return null;
 
-  const renderField = (f: { key: string; label: string; kind?: Kind }) => {
+  const renderField = (f: FieldDef) => {
     const raw = data.config?.[f.key];
     if (editing) {
       if (f.kind === "flag") {
@@ -301,6 +334,21 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
             <Text style={fs(13, 11)} className="font-bold text-[#7A76A6]">{f.label}</Text>
             {on ? <CheckSquare size={18} color="#5B4FD1" /> : <Square size={18} color="#CBD5E1" />}
           </TouchableOpacity>
+        );
+      }
+      if (f.kind === "select" || f.kind === "time") {
+        const v = draft[f.key] ?? "";
+        const set = (nv: string) => setDraft(d => ({ ...d, [f.key]: nv }));
+        const boxCls = "bg-white border border-[#5B4FD1]/40 rounded-xl p-3.5";
+        return (
+          <View key={f.key} style={{ flexBasis: isDesktop ? "48%" : "100%", flexGrow: 1 }}>
+            <Text style={fs(12, 10)} className="font-bold text-[#7A76A6] uppercase mb-1.5">{f.label}</Text>
+            {f.kind === "select" ? (
+              <SelectField value={v} onChange={set} options={optionsWith(f, v)} title={f.label} searchable={false} boxClassName={boxCls} />
+            ) : (
+              <TimeField value={v} onChange={set} title={f.label} boxClassName={boxCls} />
+            )}
+          </View>
         );
       }
       return (
@@ -317,6 +365,7 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
     }
     const shown = f.kind === "flag" ? (raw ? "Yes" : "No")
       : raw === null || raw === undefined || raw === "" ? "-"
+      : f.kind === "time" ? time12(raw)
       : f.kind === "json" ? JSON.stringify(raw) : String(raw);
     return (
       <View key={f.key} style={{ flexBasis: isDesktop ? "48%" : "100%", flexGrow: 1 }}>

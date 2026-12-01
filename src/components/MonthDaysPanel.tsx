@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native";
 import { BASE_HOST } from "../constants/config";
+import SourceBadge from "./SourceBadge";
 
 /**
  * Day-by-day status of one employee's month: absent, week-offs, holidays, leave.
@@ -14,6 +15,10 @@ interface Day {
   lateMinutes: number | null; penaltyInr: number | null; edited: boolean; credit: number | null;
   /** breaks not ended in time with no automatic penalty: admin decides with Edit day */
   breakAlerts?: string[];
+  /** where the punches came from: BIOMETRIC / PHONE (null = no punch); breaks with start / end source */
+  inSource?: string | null;
+  outSource?: string | null;
+  breakSources?: { title: string; startSource: string; endSource: string; minutes?: number | null }[];
 }
 interface Week { from: string; to: string; requiredDays: number; workedDays: number; lopDays: number; approvedOffs: number; pendingOffs: number }
 interface Data {
@@ -151,6 +156,26 @@ export default function MonthDaysPanel({ empId, month, adminEmpId, isDesktop }: 
             </View>
             <View style={{ flex: 1 }}>
               {d.in ? <Text style={{ fontSize: 12, color: "#334155" }}>{d.in} – {d.out || "—"}{d.netMinutes ? ` · ${hm(d.netMinutes)}` : ""}</Text> : null}
+              {d.inSource || d.outSource ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2, flexWrap: "wrap" }}>
+                  <Text style={{ fontSize: 10, color: "#64748b" }}>In</Text>
+                  <SourceBadge source={d.inSource} compact />
+                  {d.outSource ? (
+                    <>
+                      <Text style={{ fontSize: 10, color: "#64748b", marginLeft: 4 }}>Out</Text>
+                      <SourceBadge source={d.outSource} compact />
+                    </>
+                  ) : null}
+                </View>
+              ) : null}
+              {(d.breakSources || []).map((b, i) => (
+                <View key={`b${i}`} style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2, flexWrap: "wrap" }}>
+                  <Text style={{ fontSize: 10, color: "#64748b" }}>{b.title}{b.minutes ? ` (${b.minutes} min)` : ""}</Text>
+                  <SourceBadge source={b.startSource} compact />
+                  <Text style={{ fontSize: 9, color: "#A6A2CE" }}>→</Text>
+                  <SourceBadge source={b.endSource} compact />
+                </View>
+              ))}
               {d.lateMinutes ? <Text style={{ fontSize: 11, color: "#b45309" }}>Late {d.lateMinutes} min{d.penaltyInr ? ` · penalty ₹${d.penaltyInr}` : ""}</Text> : null}
               {d.detail ? <Text style={{ fontSize: 11, color: "#64748b" }}>{d.detail}</Text> : null}
               {d.edited ? <Text style={{ fontSize: 11, color: "#7c3aed" }}>Edited by admin</Text> : null}

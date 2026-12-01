@@ -13,6 +13,7 @@ import {
   Modal,
   Alert,
 } from "react-native";
+import SourceBadge, { normalizeSource } from "../components/SourceBadge";
 import {
   Calculator,
   ChevronLeft,
@@ -56,6 +57,7 @@ const ALL_COLUMNS = [
   { id: "status", label: "Status" },
   { id: "checkIn", label: "Check In" },
   { id: "checkOut", label: "Check Out" },
+  { id: "punchSource", label: "Punch Source (Biometric / Phone)" },
   { id: "workedHours", label: "Worked Hours" },
   { id: "breaks", label: "Breaks Summary" },
   { id: "otMinutes", label: "OT Minutes" },
@@ -170,6 +172,8 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
   const [directory, setDirectory] = useState<{ empId: string; empName: string }[]>([]);
   const [adminView, setAdminView] = useState<"menu" | "users" | "dashboard" | "onboarding" | "reports">("menu");
   const [selectedAttendanceStatus, setSelectedAttendanceStatus] = useState<AttendanceFilterType>("ALL");
+  // punch source filter: a day matches when its check-in or check-out came from that source
+  const [selectedSource, setSelectedSource] = useState<"ALL" | "BIOMETRIC" | "PHONE">("ALL");
 
   // Tab State
   const [activeTab, setActiveTab] = useState<TabType>("ATTENDANCE");
@@ -347,10 +351,12 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
   // Local filter for subcategories of attendance
   const filteredAttendanceList = useMemo(() => {
     return (auditData.attendanceList || []).filter((item: any) => {
-      if (selectedAttendanceStatus === "ALL") return true;
-      return item.status === selectedAttendanceStatus;
+      if (selectedAttendanceStatus !== "ALL" && item.status !== selectedAttendanceStatus) return false;
+      if (selectedSource === "ALL") return true;
+      const srcs = [item.checkInSource, item.checkOutSource].filter(Boolean).map((x: string) => normalizeSource(x));
+      return srcs.includes(selectedSource);
     });
-  }, [auditData.attendanceList, selectedAttendanceStatus]);
+  }, [auditData.attendanceList, selectedAttendanceStatus, selectedSource]);
 
   // Rows per status for the counts on the status tabs (ALL = every row of the loaded range)
   const attendanceStatusCounts = useMemo(() => {
@@ -791,6 +797,27 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
           </View>
         )}
 
+        {/* Punch source filter (Biometric machine / Phone app) */}
+        {activeTab === "ATTENDANCE" && (
+          <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+            <Text className="text-[10px] font-black text-[#7A76A6] uppercase mr-1">Punch source</Text>
+            {(["ALL", "BIOMETRIC", "PHONE"] as const).map((src) => {
+              const on = selectedSource === src;
+              return (
+                <TouchableOpacity
+                  key={src}
+                  onPress={() => setSelectedSource(src)}
+                  className={`px-3 py-1 rounded-full border ${on ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-white border-[#E7E4F5]"}`}
+                >
+                  <Text className={`text-[10px] font-black uppercase ${on ? "text-white" : "text-[#7A76A6]"}`}>
+                    {src === "ALL" ? "All" : src === "BIOMETRIC" ? "Biometric" : "Phone"}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
         {/* Subcategory Pills for Leave */}
         {activeTab === "LEAVE" && (
           <View className="flex-row mb-3">
@@ -928,6 +955,17 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                               >
                                 {row.checkIn || "--:--"} → {row.checkOut || "--:--"}
                               </Text>
+                              {row.checkInSource || row.checkOutSource ? (
+                                <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 3 }}>
+                                  {row.checkInSource ? <SourceBadge source={row.checkInSource} compact /> : null}
+                                  {row.checkOutSource ? (
+                                    <>
+                                      <Text style={{ fontSize: 9, color: "#A6A2CE" }}>→</Text>
+                                      <SourceBadge source={row.checkOutSource} compact />
+                                    </>
+                                  ) : null}
+                                </View>
+                              ) : null}
                             </TouchableOpacity>
 
                             <Text className="w-[90px] text-xs font-black text-[#5B4FD1] text-right">
@@ -1168,7 +1206,10 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                           </Text>
                         </View>
                         <View className="flex-1">
-                          <Text className="text-xs font-bold text-slate-800">{event.time}</Text>
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                            <Text className="text-xs font-bold text-slate-800">{event.time}</Text>
+                            <SourceBadge source={event.source ?? "PHONE"} compact />
+                          </View>
                           {event.lat && event.lng && (
                             <View className="flex-row items-center mt-0.5">
                               <MapPin size={10} color="#7A76A6" />
@@ -1223,6 +1264,15 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                               <Text className="text-xs font-semibold text-slate-700 mt-0.5">
                                 {startTime} → {endTime}
                               </Text>
+                              <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 3 }}>
+                                <SourceBadge source={brk.startSource ?? "PHONE"} compact />
+                                {brk.endTime || brk.end_time ? (
+                                  <>
+                                    <Text style={{ fontSize: 9, color: "#A6A2CE" }}>→</Text>
+                                    <SourceBadge source={brk.endSource ?? "PHONE"} compact />
+                                  </>
+                                ) : null}
+                              </View>
                             </View>
 
                             <View className="items-end">

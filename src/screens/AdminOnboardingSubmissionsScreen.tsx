@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import {
-  ChevronLeft, Search, UserPlus, UserCheck, FileText, Download, X, MessageCircle, RefreshCw
+  ChevronLeft, Search, UserPlus, UserCheck, FileText, Download, X, MessageCircle, RefreshCw, Mail
 } from "lucide-react-native";
 import * as Clipboard from 'expo-clipboard'; // <-- Added Expo Clipboard import
 import ScreenContainer from "../components/ScreenContainer";
@@ -24,6 +24,8 @@ import { UserSession } from "../services/UserSession";
 import { useResponsive } from "../hooks/useResponsive";
 import { WebPageHeader } from "../components/web/webUi";
 import BulkImportPanel from "../components/BulkImportPanel";
+import OfferLetterPanel from "../components/OfferLetterPanel";
+import DateField from "../components/DateField";
 
 type SubmissionStatus = "SUBMITTED" | "WAITING" | "APPROVED" | "REJECTED";
 
@@ -37,6 +39,7 @@ interface SubmittedCandidate {
   submissionDate: string | null;
   status: SubmissionStatus;
   empId: string | null;
+  offerSentAt?: string | null; // date of the latest offer letter that was sent
 }
 
 interface SubmissionDetail {
@@ -125,7 +128,7 @@ const showMsg = (title: string, msg: string) => {
 // Forms now send an address object; older submissions hold plain text
 const fieldText = (value: any) =>
   value && typeof value === "object"
-    ? [value.street, value.village, value.city, value.district, value.pincode].filter(Boolean).join(", ")
+    ? [value.street, value.village, value.city, value.district, value.state, value.pincode].filter(Boolean).join(", ")
     : String(value ?? "").trim();
 
 // Joins the filled parts of a table row from the form into one line
@@ -187,6 +190,9 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
   const [noteInput, setNoteInput] = useState("");
   const [deciding, setDeciding] = useState(false);
 
+  // Offer letter panel (components/OfferLetterPanel) open inside the candidate popup
+  const [offerOpen, setOfferOpen] = useState(false);
+
   // WhatsApp onboarding popup (new, separate from the link flow above)
   const [showWhatsappPopup, setShowWhatsappPopup] = useState(false);
 
@@ -229,6 +235,7 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
 
   const closeCandidate = () => {
     openRef.current = null;
+    setOfferOpen(false);
     setSelectedCandidate(null);
     setDetail(null);
     setDetailError("");
@@ -621,6 +628,12 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
                     <Text className="text-base font-black text-[#1F1B3D]" numberOfLines={1}>{candidate.fullName || "Unnamed candidate"}</Text>
                     {role ? <Text className="text-xs font-bold text-[#5B4FD1] mt-0.5">{role}</Text> : null}
                     {candidate.empId ? <Text className="text-[11px] font-bold text-emerald-700 mt-0.5">Employee ID: {candidate.empId}</Text> : null}
+                    {candidate.offerSentAt ? (
+                      <View style={{ flexDirection: "row", alignItems: "center", marginTop: 4, gap: 4 }}>
+                        <Mail size={12} color="#0369A1" />
+                        <Text className="text-[11px] font-bold text-sky-700">Offer sent · {candidate.offerSentAt}</Text>
+                      </View>
+                    ) : null}
 
                     <View className="mt-3 pt-3 border-t border-slate-100 flex-row justify-between items-center">
                       <Text className="text-[11px] font-semibold text-[#7A76A6]">Mobile: {candidate.mobileNumber}</Text>
@@ -650,6 +663,16 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
                 </TouchableOpacity>
               </View>
 
+              {offerOpen ? (
+                <OfferLetterPanel
+                  candidate={selectedCandidate}
+                  salaryHint={salaryInput}
+                  joiningHint={dojInput || String(detail?.data?.dateOfJoining || "")}
+                  onBack={() => setOfferOpen(false)}
+                  onSent={loadSubmissions}
+                />
+              ) : (
+              <>
               <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14 }}>
                 {detailLoading ? <ActivityIndicator size="large" color="#5B4FD1" /> : null}
 
@@ -741,19 +764,23 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
                         <Text className="text-[10px] font-bold text-[#7A76A6]">Employee ID, date of joining and salary are needed only to confirm.</Text>
                         {[
                           { label: "Employee ID*", value: empIdInput, onChange: setEmpIdInput, placeholder: "F9102" },
-                          { label: "Date of Joining* (YYYY-MM-DD)", value: dojInput, onChange: setDojInput, placeholder: "2026-11-05" },
+                          { label: "Date of Joining*", value: dojInput, onChange: setDojInput, placeholder: "Select joining date", date: true },
                           { label: "Monthly Salary*", value: salaryInput, onChange: setSalaryInput, placeholder: "25000" },
                           { label: "Note (optional)", value: noteInput, onChange: setNoteInput, placeholder: "Reason or remarks" },
                         ].map((input) => (
                           <View key={input.label} className="gap-1">
                             <Text className="text-[10px] font-bold text-[#7A76A6] uppercase">{input.label}</Text>
-                            <TextInput
-                              value={input.value}
-                              onChangeText={input.onChange}
-                              placeholder={input.placeholder}
-                              placeholderTextColor="#A6A2CE"
-                              className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-bold text-[#1F1B3D]"
-                            />
+                            {input.date ? (
+                              <DateField value={input.value} onChange={input.onChange} placeholder={input.placeholder} title="Date of Joining" />
+                            ) : (
+                              <TextInput
+                                value={input.value}
+                                onChangeText={input.onChange}
+                                placeholder={input.placeholder}
+                                placeholderTextColor="#A6A2CE"
+                                className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-bold text-[#1F1B3D]"
+                              />
+                            )}
                           </View>
                         ))}
                       </View>
@@ -761,6 +788,20 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
                   </>
                 ) : null}
               </ScrollView>
+
+              {detail && selectedCandidate.status !== "REJECTED" ? (
+                <TouchableOpacity
+                  onPress={() => setOfferOpen(true)}
+                  disabled={deciding}
+                  className="bg-[#EEECFA] border border-[#5B4FD1]/30 py-3 rounded-xl items-center justify-center"
+                  style={{ flexDirection: "row", gap: 6 }}
+                >
+                  <Mail size={14} color="#5B4FD1" />
+                  <Text className="text-[#5B4FD1] text-xs font-black uppercase">
+                    {selectedCandidate.offerSentAt ? `Offer Letter (sent ${selectedCandidate.offerSentAt})` : "Send Offer Letter"}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
 
               {detail && selectedCandidate.status !== "APPROVED" ? (
                 <View className="gap-2 pt-2 border-t border-slate-100">
@@ -789,6 +830,8 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
                   </View>
                 </View>
               ) : null}
+              </>
+              )}
             </View>
           )}
         </View>

@@ -19,14 +19,19 @@ import {
 } from "lucide-react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { BASE_HOST } from "../constants/config";
+import DateField, { yearsAgo } from "../components/DateField";
+import SelectField from "../components/SelectField";
+import { INDIA_STATES, districtsOf, matchState } from "../constants/indiaLocations";
 
-const EMPTY_ADDRESS = { street: "", village: "", city: "", district: "", pincode: "" };
+const EMPTY_ADDRESS = { street: "", village: "", city: "", state: "Tamil Nadu", district: "", pincode: "" };
 type AddressKind = "permanentAddress" | "currentAddress";
 
+// state before district: the district dropdown lists the chosen state's districts
 const ADDRESS_FIELDS: { key: keyof typeof EMPTY_ADDRESS; label: string; placeholder: string }[] = [
   { key: "street", label: "Door No & Street*", placeholder: "31, SSP Nagar Mariyamman Kovil Street" },
   { key: "village", label: "Village", placeholder: "Muthampalayam" },
   { key: "city", label: "City*", placeholder: "Erode" },
+  { key: "state", label: "State*", placeholder: "Select state" },
   { key: "district", label: "District*", placeholder: "Erode" },
   { key: "pincode", label: "Pincode*", placeholder: "638107" },
 ];
@@ -173,7 +178,13 @@ export default function CandidateOnboardingScreen({ route }: any) {
   };
 
   const handleAddressChange = (kind: AddressKind, field: keyof typeof EMPTY_ADDRESS, value: string) => {
-    setFormData({ ...formData, [kind]: { ...formData[kind], [field]: value } });
+    const next = { ...formData[kind], [field]: value };
+    // a new state: clear a district that does not belong to it
+    if (field === "state") {
+      const list = districtsOf(value);
+      if (list.length && !list.some((d) => d.toLowerCase() === next.district.trim().toLowerCase())) next.district = "";
+    }
+    setFormData({ ...formData, [kind]: next });
   };
 
   const showMsg = (title: string, msg: string) => {
@@ -254,8 +265,8 @@ export default function CandidateOnboardingScreen({ route }: any) {
     const addressChecks: [AddressKind, string][] = [["permanentAddress", "Permanent address"], ["currentAddress", "Current address"]];
     for (const [kind, title] of addressChecks) {
       const a = formData[kind];
-      if (!a.street.trim() || !a.city.trim() || !a.district.trim()) {
-        showMsg("Missing detail", `${title}: door no & street, city and district are required.`);
+      if (!a.street.trim() || !a.city.trim() || !a.state.trim() || !a.district.trim()) {
+        showMsg("Missing detail", `${title}: door no & street, city, state and district are required.`);
         return;
       }
       if (!/^\d{6}$/.test(a.pincode.trim())) {
@@ -435,12 +446,16 @@ export default function CandidateOnboardingScreen({ route }: any) {
               <View className="flex-col md:flex-row gap-3">
                 <View className="flex-1">
                   <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Date of Birth</Text>
-                  <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
-                    placeholder="YYYY-MM-DD"
-                    placeholderTextColor="#94A3B8"
+                  <DateField
                     value={formData.dateOfBirth}
-                    onChangeText={(val) => handleInputChange("dateOfBirth", val)}
+                    onChange={(val) => handleInputChange("dateOfBirth", val)}
+                    placeholder="Select date of birth"
+                    title="Date of Birth"
+                    maximumDate={new Date()}
+                    minimumDate={new Date(1950, 0, 1)}
+                    openAt={yearsAgo(25)}
+                    boxClassName="bg-slate-50 border border-slate-200 rounded-xl p-3"
+                    textClassName="text-sm text-[#1F1B3D]"
                   />
                 </View>
                 <View className="flex-1">
@@ -574,20 +589,48 @@ export default function CandidateOnboardingScreen({ route }: any) {
               {([["permanentAddress", "Permanent Address"], ["currentAddress", "Current Address"]] as [AddressKind, string][]).map(([kind, title]) => (
                 <View key={kind} className="gap-3">
                   <Text className="text-xs font-black text-[#1F1B3D] uppercase">{title}</Text>
-                  {ADDRESS_FIELDS.map((field) => (
-                    <View key={field.key}>
-                      <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">{field.label}</Text>
-                      <TextInput
-                        className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
-                        placeholder={field.placeholder}
-                        placeholderTextColor="#94A3B8"
-                        keyboardType={field.key === "pincode" ? "number-pad" : "default"}
-                        maxLength={field.key === "pincode" ? 6 : undefined}
-                        value={formData[kind][field.key]}
-                        onChangeText={(val) => handleAddressChange(kind, field.key, val)}
-                      />
-                    </View>
-                  ))}
+                  {ADDRESS_FIELDS.map((field) => {
+                    const districts = districtsOf(formData[kind].state);
+                    const selectBox = "bg-slate-50 border border-slate-200 rounded-xl p-3";
+                    return (
+                      <View key={field.key}>
+                        <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">{field.label}</Text>
+                        {field.key === "state" ? (
+                          <SelectField
+                            value={formData[kind].state}
+                            onChange={(val) => handleAddressChange(kind, "state", val)}
+                            options={INDIA_STATES}
+                            title="State"
+                            placeholder="Select state"
+                            allowCustom
+                            boxClassName={selectBox}
+                            textClassName="text-sm text-[#1F1B3D]"
+                          />
+                        ) : field.key === "district" && districts.length ? (
+                          <SelectField
+                            value={formData[kind].district}
+                            onChange={(val) => handleAddressChange(kind, "district", val)}
+                            options={districts}
+                            title={`District (${matchState(formData[kind].state)})`}
+                            placeholder="Select district"
+                            allowCustom
+                            boxClassName={selectBox}
+                            textClassName="text-sm text-[#1F1B3D]"
+                          />
+                        ) : (
+                          <TextInput
+                            className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                            placeholder={field.placeholder}
+                            placeholderTextColor="#94A3B8"
+                            keyboardType={field.key === "pincode" ? "number-pad" : "default"}
+                            maxLength={field.key === "pincode" ? 6 : undefined}
+                            value={formData[kind][field.key]}
+                            onChangeText={(val) => handleAddressChange(kind, field.key, val)}
+                          />
+                        )}
+                      </View>
+                    );
+                  })}
                 </View>
               ))}
             </View>

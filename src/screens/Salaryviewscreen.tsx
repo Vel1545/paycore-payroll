@@ -621,9 +621,12 @@ export default function SalaryViewScreen() {
   return (
     <ScreenContainer webHeader={<WebPageHeader title="Salary View" subtitle="All employees • by salary month" />}>
       <View className="px-4 pt-2 pb-8">
-        <View className="flex-row items-center justify-between web:lg:justify-end mb-3">
+        <View
+          className="flex-row items-center justify-between web:lg:justify-end mb-3"
+          style={!isWebDesktop ? { flexDirection: "column", alignItems: "stretch" } : undefined}
+        >
           {!isWebDesktop && (
-          <View className="flex-row items-center">
+          <View className="flex-row items-center" style={{ flexDirection: "row", alignItems: "center", marginBottom: 10 }}>
             <WebBackButton />
             <View>
               <Text className="text-xl font-black text-[#1F1B3D]">Salary View</Text>
@@ -631,7 +634,8 @@ export default function SalaryViewScreen() {
             </View>
           </View>
           )}
-          <View className="flex-row">
+          {/* phone: buttons on their own row, wrapping instead of running off-screen */}
+          <View className="flex-row" style={!isWebDesktop ? { flexDirection: "row", flexWrap: "wrap", rowGap: 8 } : undefined}>
             <TouchableOpacity
               onPress={() => navigation?.navigate?.("DailyAllowance")}
               className="px-3.5 h-10 rounded-2xl bg-white border border-[#E7E4F5] flex-row items-center justify-center mr-2"
@@ -912,12 +916,20 @@ export default function SalaryViewScreen() {
       {/* Single person detail */}
       <Modal visible={!!detailKey} animationType="slide" onRequestClose={() => setDetailKey(null)}>
         <View className="flex-1 bg-[#F6F5FC]">
-          <View className="flex-row items-center justify-between px-4 pt-12 pb-3 bg-[#F6F5FC]">
-            <TouchableOpacity onPress={() => setDetailKey(null)} className="w-10 h-10 rounded-2xl bg-white border border-[#E7E4F5] items-center justify-center">
-              <X size={18} color="#1F1B3D" />
-            </TouchableOpacity>
-            <Text className="text-base font-black text-[#1F1B3D]">Salary details</Text>
-            <View className="flex-row">
+          <View
+            className="flex-row items-center justify-between px-4 pt-12 pb-3 bg-[#F6F5FC]"
+            style={!isWebDesktop ? { flexDirection: "column", alignItems: "stretch" } : undefined}
+          >
+            <View
+              style={isWebDesktop ? { flexDirection: "row", alignItems: "center", gap: 16 } : { flexDirection: "row", alignItems: "center", marginBottom: 10, gap: 12 }}
+            >
+              <TouchableOpacity onPress={() => setDetailKey(null)} className="w-10 h-10 rounded-2xl bg-white border border-[#E7E4F5] items-center justify-center">
+                <X size={18} color="#1F1B3D" />
+              </TouchableOpacity>
+              <Text className="text-base font-black text-[#1F1B3D]">Salary details</Text>
+            </View>
+            {/* phone: buttons wrap onto extra lines; Recalculate takes a full-width line */}
+            <View className="flex-row" style={!isWebDesktop ? { flexDirection: "row", flexWrap: "wrap", rowGap: 8 } : undefined}>
               <TouchableOpacity
                 onPress={() => downloadSlip(false)}
                 disabled={pdfBusy}
@@ -953,7 +965,7 @@ export default function SalaryViewScreen() {
                 onPress={recalcOne}
                 disabled={calculating}
                 className="px-3.5 h-10 rounded-2xl bg-[#5B4FD1] flex-row items-center justify-center"
-                style={{ opacity: calculating ? 0.6 : 1 }}
+                style={[{ opacity: calculating ? 0.6 : 1 }, !isWebDesktop ? { width: "100%" } : null]}
               >
                 {calculating ? <ActivityIndicator size="small" color="#fff" /> : <Calculator size={15} color="#fff" />}
                 <Text className="text-xs font-black text-white ml-1.5">Recalculate</Text>
