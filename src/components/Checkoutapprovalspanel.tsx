@@ -140,18 +140,18 @@ export default function CheckoutApprovalsPanel({
 
   return (
     <View>
-      <View className="flex-row items-center bg-white border border-[#E7E4F5] rounded-xl px-3.5 py-2.5 mb-3">
+      <View className="flex-row items-center bg-white border border-brand-border rounded-xl px-3.5 py-2.5 mb-3">
         <Search size={16} color="#7A76A6" />
         <TextInput
           value={search}
           onChangeText={setSearch}
           placeholder="Search by employee name, ID, or ref..."
           placeholderTextColor="#7A76A6"
-          className="flex-1 ml-2 text-xs font-bold text-[#1F1B3D]"
+          className="flex-1 ml-2 text-xs font-bold text-brand-dark"
         />
         {search.length > 0 && (
           <TouchableOpacity onPress={() => setSearch("")} className="mr-2">
-            <Text className="text-[10px] font-bold text-[#5B4FD1]">Clear</Text>
+            <Text className="text-[10px] font-bold text-brand-primary">Clear</Text>
           </TouchableOpacity>
         )}
         <TouchableOpacity onPress={load}>
@@ -159,12 +159,12 @@ export default function CheckoutApprovalsPanel({
         </TouchableOpacity>
       </View>
 
-      <View className="web:lg:self-start web:lg:w-[480px] flex-row bg-[#EEECFA]/70 p-1.5 rounded-2xl mb-4 border border-[#E7E4F5]">
+      <View className="web:lg:self-start web:lg:w-[480px] flex-row bg-brand-cardTint/70 p-1.5 rounded-2xl mb-4 border border-brand-border">
         {(["PENDING", "APPROVED", "REJECTED"] as const).map((t) => {
           const act = filter === t;
           return (
-            <TouchableOpacity key={t} onPress={() => setFilter(t)} className={`flex-1 py-2 rounded-xl items-center ${act ? "bg-[#5B4FD1]" : ""}`}>
-              <Text className={`text-[11px] font-black ${act ? "text-white" : "text-[#7A76A6]"}`}>
+            <TouchableOpacity key={t} onPress={() => setFilter(t)} className={`flex-1 py-2 rounded-xl items-center ${act ? "bg-brand-primary" : ""}`}>
+              <Text className={`text-[11px] font-black ${act ? "text-white" : "text-brand-muted"}`}>
                 {t === "PENDING" ? "Pending" : t === "APPROVED" ? "Approved" : "Rejected"}
                 {act ? ` (${shown.length})` : ""}
               </Text>
@@ -179,12 +179,12 @@ export default function CheckoutApprovalsPanel({
             <ActivityIndicator size="small" color="#5B4FD1" />
           </View>
         ) : shown.length === 0 ? (
-          <View className="bg-white border border-[#E7E4F5] rounded-3xl p-8 items-center shadow-xs">
-            <View className="w-14 h-14 rounded-2xl bg-[#EEECFA] items-center justify-center mb-3">
+          <View className="bg-white border border-brand-border rounded-3xl p-8 items-center shadow-xs">
+            <View className="w-14 h-14 rounded-2xl bg-brand-cardTint items-center justify-center mb-3">
               <FileSpreadsheet size={26} color="#5B4FD1" />
             </View>
-            <Text className="text-sm font-black text-[#1F1B3D]">No Requests</Text>
-            <Text className="text-xs font-semibold text-[#7A76A6] text-center mt-1">
+            <Text className="text-sm font-black text-brand-dark">No Requests</Text>
+            <Text className="text-xs font-semibold text-brand-muted text-center mt-1">
               There are no {filter.toLowerCase()} check-out requests.
             </Text>
           </View>
@@ -193,38 +193,38 @@ export default function CheckoutApprovalsPanel({
             const initials = (r.empName || "EM").split(" ").map((n) => n[0]).join("").substring(0, 2).toUpperCase();
             const ok = r.status === "APPROVED";
             return (
-              <View key={r.requestId} className="bg-white border border-[#E7E4F5] rounded-2xl p-4 shadow-xs mb-3">
+              <View key={r.requestId} className="bg-white border border-brand-border rounded-2xl p-4 shadow-xs mb-3">
                 <View className="flex-row justify-between items-start mb-2.5">
                   <View className="flex-row items-center gap-2.5">
-                    <View className="w-9 h-9 rounded-xl bg-[#5B4FD1] items-center justify-center">
+                    <View className="w-9 h-9 rounded-xl bg-brand-primary items-center justify-center">
                       <Text className="text-white text-xs font-black">{initials}</Text>
                     </View>
                     <View>
-                      <Text className="text-xs font-black text-[#1F1B3D]">{r.empName}</Text>
-                      <Text className="text-[10px] font-bold text-[#7A76A6] mt-0.5">{r.empId} • Ref: {r.requestId}</Text>
+                      <Text className="text-xs font-black text-brand-dark">{r.empName}</Text>
+                      <Text className="text-[10px] font-bold text-brand-muted mt-0.5">{r.empId} • Ref: {r.requestId}</Text>
                     </View>
                   </View>
-                  <View className="flex-row items-center gap-1 bg-[#EEECFA] px-2.5 py-1 rounded-full border border-[#5B4FD1]/20">
+                  <View className="flex-row items-center gap-1 bg-brand-cardTint px-2.5 py-1 rounded-full border border-brand-primary/20">
                     <Clock size={13} color="#5B4FD1" />
-                    <Text className="text-[10px] font-black text-[#5B4FD1]">Check-Out</Text>
+                    <Text className="text-[10px] font-black text-brand-primary">Check-Out</Text>
                   </View>
                 </View>
 
-                <View className="bg-[#F6F5FC] rounded-xl p-3 mb-2.5">
-                  <Text className="text-xs font-bold text-[#1F1B3D]">Missed check-out on {r.dateLabel}</Text>
+                <View className="bg-brand-canvas rounded-xl p-3 mb-2.5">
+                  <Text className="text-xs font-bold text-brand-dark">Missed check-out on {r.dateLabel}</Text>
                   <View className="flex-row justify-between mt-1">
-                    <Text className="text-[11px] font-bold text-[#7A76A6]">Check-in: {r.checkIn || "--"}</Text>
-                    <Text className="text-[11px] font-black text-[#5B4FD1]">Employee says: {r.requestedTime}</Text>
+                    <Text className="text-[11px] font-bold text-brand-muted">Check-in: {r.checkIn || "--"}</Text>
+                    <Text className="text-[11px] font-black text-brand-primary">Employee says: {r.requestedTime}</Text>
                   </View>
-                  <Text className="text-[11px] font-medium text-[#7A76A6] mt-1">Reason: {r.reason}</Text>
+                  <Text className="text-[11px] font-medium text-brand-muted mt-1">Reason: {r.reason}</Text>
                   {r.note ? (
-                    <Text className="text-[11px] font-semibold text-[#1F1B3D] italic mt-1.5 pt-1.5 border-t border-slate-200/60">"{r.note}"</Text>
+                    <Text className="text-[11px] font-semibold text-brand-dark italic mt-1.5 pt-1.5 border-t border-slate-200/60">"{r.note}"</Text>
                   ) : null}
                 </View>
 
                 <View className="flex-row items-center gap-1 mb-2">
                   <Calendar size={12} color="#7A76A6" />
-                  <Text className="text-[10px] font-semibold text-[#7A76A6]">Submitted: {r.submittedAt}</Text>
+                  <Text className="text-[10px] font-semibold text-brand-muted">Submitted: {r.submittedAt}</Text>
                 </View>
 
                 {r.status === "PENDING" ? (
@@ -237,7 +237,7 @@ export default function CheckoutApprovalsPanel({
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={() => openModal(r, true)}
-                      className="flex-1 bg-[#5B4FD1] py-2.5 rounded-xl items-center justify-center shadow-xs"
+                      className="flex-1 bg-brand-primary py-2.5 rounded-xl items-center justify-center shadow-xs"
                     >
                       <Text className="text-white text-xs font-black">Verify & Approve</Text>
                     </TouchableOpacity>
@@ -249,7 +249,7 @@ export default function CheckoutApprovalsPanel({
                         {ok ? <CheckCircle2 size={13} color="#1FAE5C" /> : <XCircle size={13} color="#E4453C" />}
                         <Text className={`text-[10px] font-black uppercase ${ok ? "text-[#1FAE5C]" : "text-[#E4453C]"}`}>{r.status}</Text>
                       </View>
-                      <Text className="text-[10px] font-bold text-[#7A76A6]">
+                      <Text className="text-[10px] font-bold text-brand-muted">
                         {ok ? "Approved by" : "Rejected by"} {r.approvedBy} • {r.actionedAt}
                       </Text>
                     </View>
@@ -259,7 +259,7 @@ export default function CheckoutApprovalsPanel({
                     {r.rejectReason ? (
                       <View className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex-row items-start gap-1.5">
                         <AlertCircle size={13} color="#7A76A6" />
-                        <Text className="text-[11px] font-semibold text-[#1F1B3D] flex-1">Remarks: {r.rejectReason}</Text>
+                        <Text className="text-[11px] font-semibold text-brand-dark flex-1">Remarks: {r.rejectReason}</Text>
                       </View>
                     ) : null}
                   </View>
@@ -272,17 +272,17 @@ export default function CheckoutApprovalsPanel({
 
       <Modal visible={!!active} transparent animationType="fade" onRequestClose={() => setActive(null)}>
         <View className="flex-1 bg-black/50 items-center justify-center p-4">
-          <View className="bg-white w-full max-w-sm rounded-3xl p-5 border border-[#E7E4F5]">
-            <Text className="text-base font-black text-[#1F1B3D] mb-1">
+          <View className="bg-white w-full max-w-sm rounded-3xl p-5 border border-brand-border">
+            <Text className="text-base font-black text-brand-dark mb-1">
               {mode === "APPROVE" ? "Verify & Approve Check-Out" : "Reject Request"}
             </Text>
-            <Text className="text-xs text-[#7A76A6] mb-4">
+            <Text className="text-xs text-brand-muted mb-4">
               {active?.empName} • {active?.dateLabel} • Check-in {active?.checkIn || "--"}
             </Text>
 
             {mode === "APPROVE" ? (
               <View className="mb-3">
-                <Text className="text-[11px] font-bold text-[#1F1B3D] mb-1">
+                <Text className="text-[11px] font-bold text-brand-dark mb-1">
                   Employee asked for {active?.requestedTime}. Check the camera recording and enter the exact time.
                 </Text>
 
@@ -297,21 +297,21 @@ export default function CheckoutApprovalsPanel({
                     placeholder="HH"
                     keyboardType="number-pad"
                     maxLength={2}
-                    className="w-14 text-center bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl py-2 text-sm font-black text-[#1F1B3D]"
+                    className="w-14 text-center bg-brand-canvas border border-brand-border rounded-xl py-2 text-sm font-black text-brand-dark"
                   />
-                  <Text className="mx-1.5 text-base font-black text-[#1F1B3D]">:</Text>
+                  <Text className="mx-1.5 text-base font-black text-brand-dark">:</Text>
                   <TextInput
                     value={mm}
                     onChangeText={(t) => setMm(t.replace(/[^0-9]/g, "").slice(0, 2))}
                     placeholder="MM"
                     keyboardType="number-pad"
                     maxLength={2}
-                    className="w-14 text-center bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl py-2 text-sm font-black text-[#1F1B3D]"
+                    className="w-14 text-center bg-brand-canvas border border-brand-border rounded-xl py-2 text-sm font-black text-brand-dark"
                   />
-                  <View className="flex-row ml-3 bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-0.5">
+                  <View className="flex-row ml-3 bg-brand-canvas border border-brand-border rounded-xl p-0.5">
                     {(["AM", "PM"] as const).map((ap) => (
-                      <TouchableOpacity key={ap} onPress={() => setAmpm(ap)} className={`px-3 py-1.5 rounded-lg ${ampm === ap ? "bg-[#5B4FD1]" : ""}`}>
-                        <Text className={`text-[11px] font-black ${ampm === ap ? "text-white" : "text-[#7A76A6]"}`}>{ap}</Text>
+                      <TouchableOpacity key={ap} onPress={() => setAmpm(ap)} className={`px-3 py-1.5 rounded-lg ${ampm === ap ? "bg-brand-primary" : ""}`}>
+                        <Text className={`text-[11px] font-black ${ampm === ap ? "text-white" : "text-brand-muted"}`}>{ap}</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
@@ -319,14 +319,14 @@ export default function CheckoutApprovalsPanel({
               </View>
             ) : (
               <View className="mb-3">
-                <Text className="text-[11px] font-bold text-[#1F1B3D] mb-1">Rejection Reason (Required)</Text>
+                <Text className="text-[11px] font-bold text-brand-dark mb-1">Rejection Reason (Required)</Text>
                 <TextInput
                   value={remarks}
                   onChangeText={setRemarks}
                   placeholder="e.g. Camera shows the employee left earlier"
                   multiline
                   numberOfLines={2}
-                  className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 py-2 text-xs font-bold text-[#1F1B3D]"
+                  className="bg-brand-canvas border border-brand-border rounded-xl px-3 py-2 text-xs font-bold text-brand-dark"
                 />
               </View>
             )}
@@ -335,12 +335,12 @@ export default function CheckoutApprovalsPanel({
 
             <View className="flex-row gap-2">
               <TouchableOpacity onPress={() => setActive(null)} className="flex-1 bg-slate-100 py-2.5 rounded-xl items-center">
-                <Text className="text-xs font-bold text-[#7A76A6]">Cancel</Text>
+                <Text className="text-xs font-bold text-brand-muted">Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={submit}
                 disabled={busy}
-                className={`flex-1 py-2.5 rounded-xl items-center ${mode === "APPROVE" ? "bg-[#5B4FD1]" : "bg-[#E4453C]"} ${busy ? "opacity-60" : ""}`}
+                className={`flex-1 py-2.5 rounded-xl items-center ${mode === "APPROVE" ? "bg-brand-primary" : "bg-[#E4453C]"} ${busy ? "opacity-60" : ""}`}
               >
                 {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : (
                   <Text className="text-xs font-black text-white">Confirm {mode === "APPROVE" ? "Approval" : "Rejection"}</Text>

@@ -28,13 +28,13 @@ export default function BirthdayTodayCard({ empId, onOpen }: Props) {
             const mine = p.empId.toUpperCase() === meId;
             return (
               <View key={p.empId} className="px-2.5 py-1 rounded-full bg-white border" style={{ borderColor: "#F9A8C4" }}>
-                <Text className="text-xs font-bold text-[#1F1B3D]">{mine ? `${p.name} (you)` : p.name}</Text>
+                <Text className="text-xs font-bold text-brand-dark">{mine ? `${p.name} (you)` : p.name}</Text>
               </View>
             );
           })}
         </View>
       </View>
-      <TouchableOpacity onPress={onOpen} className="ml-3 px-4 py-2.5 rounded-xl bg-[#5B4FD1] active:opacity-80">
+      <TouchableOpacity onPress={onOpen} className="ml-3 px-4 py-2.5 rounded-xl bg-brand-primary active:opacity-80">
         <Text className="text-xs font-black text-white">{onlyMe ? "See wishes" : "Wish"}</Text>
       </TouchableOpacity>
     </View>
