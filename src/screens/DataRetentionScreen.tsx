@@ -144,31 +144,31 @@ export default function DataRetentionScreen({ navigation }: { navigation?: any }
         {!isWebDesktop && (
           <View className="flex-row items-center mb-3">
             {navigation && (
-              <TouchableOpacity onPress={goBack} className="w-10 h-10 rounded-2xl bg-white border border-[#E7E4F5] items-center justify-center mr-3">
+              <TouchableOpacity onPress={goBack} className="w-10 h-10 rounded-2xl bg-white border border-brand-border items-center justify-center mr-3">
                 <ChevronLeft size={18} color="#1F1B3D" />
               </TouchableOpacity>
             )}
             <View className="flex-1">
-              <Text className="text-xl font-black text-[#1F1B3D]">Old Data & Backups</Text>
-              <Text className="text-xs font-bold text-[#7A76A6]">Backup to S3 (Excel + SQL), then delete</Text>
+              <Text className="text-xl font-black text-brand-dark">Old Data & Backups</Text>
+              <Text className="text-xs font-bold text-brand-muted">Backup to S3 (Excel + SQL), then delete</Text>
             </View>
           </View>
         )}
 
         {/* dataset tabs */}
-        <View className="flex-row bg-[#EEECFA]/70 p-1.5 rounded-2xl border border-[#E7E4F5] mb-3">
+        <View className="flex-row bg-brand-cardTint/70 p-1.5 rounded-2xl border border-brand-border mb-3">
           {([["LOCATION", "Location tracking"], ["PUNCH", "Punch events"]] as [Dataset, string][]).map(([k, l]) => (
             <TouchableOpacity key={k} onPress={() => { setDataset(k); setJob(null); }}
-              className={`flex-1 py-2.5 rounded-xl items-center ${dataset === k ? "bg-[#5B4FD1]" : ""}`}>
-              <Text className={`text-xs font-black ${dataset === k ? "text-white" : "text-[#7A76A6]"}`}>{l}</Text>
+              className={`flex-1 py-2.5 rounded-xl items-center ${dataset === k ? "bg-brand-primary" : ""}`}>
+              <Text className={`text-xs font-black ${dataset === k ? "text-white" : "text-brand-muted"}`}>{l}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
         {/* rules */}
-        <View className="bg-white border border-[#E7E4F5] rounded-2xl p-3.5 mb-3">
-          <Text className="text-[11px] font-black text-[#1F1B3D] mb-1">How it works</Text>
-          <Text className="text-[11px] font-semibold text-[#7A76A6] leading-4">
+        <View className="bg-white border border-brand-border rounded-2xl p-3.5 mb-3">
+          <Text className="text-[11px] font-black text-brand-dark mb-1">How it works</Text>
+          <Text className="text-[11px] font-semibold text-brand-muted leading-4">
             • Delete works on a whole month, {info?.lastDeletableMonth ? `${monthNice(info.lastDeletableMonth)} and older` : "two months back and older"} (the current and previous month are kept).{"\n"}
             • Before anything is deleted, an Excel and a SQL backup are saved to S3 and checked. If the backup fails, nothing is deleted.{"\n"}
             • Automatic: {info?.autoEnabled ? `on the 1st of each month, ${info?.autoNextDeletes || ""}` : "turned off on the server"} - with the same backup.{"\n"}
@@ -180,15 +180,15 @@ export default function DataRetentionScreen({ navigation }: { navigation?: any }
 
         {/* running / last job */}
         {job && (
-          <View className={`rounded-2xl p-3.5 mb-3 border ${job.status === "FAILED" ? "bg-rose-50 border-rose-200" : job.status === "DONE" ? "bg-emerald-50 border-emerald-200" : "bg-[#EEECFA] border-[#D9D5F2]"}`}>
+          <View className={`rounded-2xl p-3.5 mb-3 border ${job.status === "FAILED" ? "bg-rose-50 border-rose-200" : job.status === "DONE" ? "bg-emerald-50 border-emerald-200" : "bg-brand-cardTint border-[#D9D5F2]"}`}>
             <View className="flex-row items-center">
               {job.status === "RUNNING" ? <ActivityIndicator size="small" color="#5B4FD1" />
                 : job.status === "DONE" ? <CheckCircle2 size={16} color="#059669" /> : <AlertTriangle size={16} color="#E11D48" />}
-              <Text className="text-xs font-black text-[#1F1B3D] ml-2 flex-1">
+              <Text className="text-xs font-black text-brand-dark ml-2 flex-1">
                 {monthNice(job.month)} • {job.status === "RUNNING" ? job.step || "Working..." : job.status === "DONE" ? "Finished" : "Stopped"}
               </Text>
             </View>
-            <Text className="text-[11px] font-semibold text-[#7A76A6] mt-1">
+            <Text className="text-[11px] font-semibold text-brand-muted mt-1">
               {job.message || `Rows: ${num(job.rowsFound)} • deleted: ${num(job.rowsDeleted)}`}
             </Text>
           </View>
@@ -196,23 +196,23 @@ export default function DataRetentionScreen({ navigation }: { navigation?: any }
 
         {/* months */}
         <View className="flex-row items-center justify-between mb-2">
-          <Text className="text-sm font-black text-[#1F1B3D]">Months with data</Text>
-          <TouchableOpacity onPress={load} className="flex-row items-center px-3 py-1.5 rounded-xl bg-white border border-[#E7E4F5]">
+          <Text className="text-sm font-black text-brand-dark">Months with data</Text>
+          <TouchableOpacity onPress={load} className="flex-row items-center px-3 py-1.5 rounded-xl bg-white border border-brand-border">
             {loading ? <ActivityIndicator size="small" color="#5B4FD1" /> : <RefreshCw size={13} color="#5B4FD1" />}
-            <Text className="text-[11px] font-black text-[#5B4FD1] ml-1.5">Refresh</Text>
+            <Text className="text-[11px] font-black text-brand-primary ml-1.5">Refresh</Text>
           </TouchableOpacity>
         </View>
         {months.length === 0 && !loading && (
-          <Text className="text-xs font-semibold text-[#A6A2CE] mb-3">No {dataset === "LOCATION" ? "location" : "punch event"} data stored.</Text>
+          <Text className="text-xs font-semibold text-brand-low mb-3">No {dataset === "LOCATION" ? "location" : "punch event"} data stored.</Text>
         )}
         {months.map((m) => (
-          <View key={m.month} className="bg-white border border-[#E7E4F5] rounded-2xl p-3.5 mb-2 flex-row items-center">
-            <View className="w-9 h-9 rounded-xl bg-[#EEECFA] items-center justify-center mr-3">
+          <View key={m.month} className="bg-white border border-brand-border rounded-2xl p-3.5 mb-2 flex-row items-center">
+            <View className="w-9 h-9 rounded-xl bg-brand-cardTint items-center justify-center mr-3">
               <Database size={16} color="#5B4FD1" />
             </View>
             <View className="flex-1 pr-2">
-              <Text className="text-sm font-black text-[#1F1B3D]">{m.label}</Text>
-              <Text className="text-[11px] font-semibold text-[#7A76A6]">
+              <Text className="text-sm font-black text-brand-dark">{m.label}</Text>
+              <Text className="text-[11px] font-semibold text-brand-muted">
                 {dataset === "LOCATION"
                   ? `${num(m.people)} employee(s) • ${num(m.rows)} day(s) • ${num(m.points)} point(s)`
                   : `${num(m.people)} employee(s) • ${num(m.rows)} punch(es)`}
@@ -234,34 +234,34 @@ export default function DataRetentionScreen({ navigation }: { navigation?: any }
         ))}
 
         {/* backups */}
-        <Text className="text-sm font-black text-[#1F1B3D] mt-4 mb-2">Backups & history</Text>
-        {backups.length === 0 && <Text className="text-xs font-semibold text-[#A6A2CE]">No backup yet.</Text>}
+        <Text className="text-sm font-black text-brand-dark mt-4 mb-2">Backups & history</Text>
+        {backups.length === 0 && <Text className="text-xs font-semibold text-brand-low">No backup yet.</Text>}
         {backups.map((b) => (
-          <View key={b.id} className="bg-white border border-[#E7E4F5] rounded-2xl p-3.5 mb-2">
+          <View key={b.id} className="bg-white border border-brand-border rounded-2xl p-3.5 mb-2">
             <View className="flex-row items-center justify-between">
-              <Text className="text-xs font-black text-[#1F1B3D]">{monthNice(b.month)}</Text>
-              <View className={`px-2 py-0.5 rounded-md ${b.status === "DONE" ? "bg-emerald-50" : b.status === "FAILED" ? "bg-rose-50" : "bg-[#EEECFA]"}`}>
-                <Text className={`text-[9.5px] font-black ${b.status === "DONE" ? "text-emerald-700" : b.status === "FAILED" ? "text-rose-600" : "text-[#5B4FD1]"}`}>
+              <Text className="text-xs font-black text-brand-dark">{monthNice(b.month)}</Text>
+              <View className={`px-2 py-0.5 rounded-md ${b.status === "DONE" ? "bg-emerald-50" : b.status === "FAILED" ? "bg-rose-50" : "bg-brand-cardTint"}`}>
+                <Text className={`text-[9.5px] font-black ${b.status === "DONE" ? "text-emerald-700" : b.status === "FAILED" ? "text-rose-600" : "text-brand-primary"}`}>
                   {b.mode === "AUTO" ? "AUTO • " : ""}{b.status}
                 </Text>
               </View>
             </View>
-            <Text className="text-[10.5px] font-semibold text-[#7A76A6] mt-0.5">
+            <Text className="text-[10.5px] font-semibold text-brand-muted mt-0.5">
               {when(b.startedAt)} • by {b.startedBy || "-"} • {num(b.rowsDeleted)} of {num(b.rowsFound)} row(s) deleted
             </Text>
-            {!!b.message && <Text className="text-[10.5px] font-semibold text-[#7A76A6]" numberOfLines={2}>{b.message}</Text>}
+            {!!b.message && <Text className="text-[10.5px] font-semibold text-brand-muted" numberOfLines={2}>{b.message}</Text>}
             {(b.hasExcel || b.hasSql) && (
               <View className="flex-row gap-2 mt-2">
                 {b.hasExcel && (
-                  <TouchableOpacity onPress={() => download(b, "excel")} className="flex-row items-center px-3 py-1.5 rounded-lg bg-[#5B4FD1]">
+                  <TouchableOpacity onPress={() => download(b, "excel")} className="flex-row items-center px-3 py-1.5 rounded-lg bg-brand-primary">
                     <Download size={12} color="#FFFFFF" />
                     <Text className="text-[10.5px] font-black text-white ml-1">Excel ({mb(b.excelBytes)})</Text>
                   </TouchableOpacity>
                 )}
                 {b.hasSql && (
-                  <TouchableOpacity onPress={() => download(b, "sql")} className="flex-row items-center px-3 py-1.5 rounded-lg bg-white border border-[#5B4FD1]/40">
+                  <TouchableOpacity onPress={() => download(b, "sql")} className="flex-row items-center px-3 py-1.5 rounded-lg bg-white border border-brand-primary/40">
                     <Download size={12} color="#5B4FD1" />
-                    <Text className="text-[10.5px] font-black text-[#5B4FD1] ml-1">SQL ({mb(b.sqlBytes)})</Text>
+                    <Text className="text-[10.5px] font-black text-brand-primary ml-1">SQL ({mb(b.sqlBytes)})</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -275,20 +275,20 @@ export default function DataRetentionScreen({ navigation }: { navigation?: any }
         <View className="flex-1 bg-black/50 justify-center items-center p-4">
           <View className="w-full max-w-md bg-white rounded-3xl p-5">
             <View className="flex-row justify-between items-center mb-2">
-              <Text className="text-base font-black text-[#1F1B3D]">Backup & delete</Text>
+              <Text className="text-base font-black text-brand-dark">Backup & delete</Text>
               <TouchableOpacity onPress={() => setConfirmFor(null)}><X size={18} color="#7A76A6" /></TouchableOpacity>
             </View>
             {confirmFor && (
               <>
-                <Text className="text-xs font-semibold text-[#1F1B3D] leading-5">
+                <Text className="text-xs font-semibold text-brand-dark leading-5">
                   All {dataset === "LOCATION" ? "location tracking" : "punch event"} data of <Text className="font-black">{confirmFor.label}</Text> will
                   be deleted ({num(confirmFor.rows)} row(s){dataset === "LOCATION" ? `, ${num(confirmFor.points)} point(s)` : ""}).
                   An Excel and a SQL backup are saved to S3 first; if the backup fails, nothing is deleted. This cannot be undone in the app.
                 </Text>
-                <Text className="text-[11px] font-black text-[#1F1B3D] mt-3 mb-1">Type {confirmFor.confirmText} to confirm</Text>
+                <Text className="text-[11px] font-black text-brand-dark mt-3 mb-1">Type {confirmFor.confirmText} to confirm</Text>
                 <TextInput value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false}
                   placeholder={confirmFor.confirmText} placeholderTextColor="#C9C4EA"
-                  className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 py-2.5 text-sm font-black text-[#1F1B3D] mb-4" />
+                  className="bg-brand-canvas border border-brand-border rounded-xl px-3 py-2.5 text-sm font-black text-brand-dark mb-4" />
                 <TouchableOpacity onPress={startDelete}
                   disabled={typed.trim().toUpperCase() !== confirmFor.confirmText}
                   className={`rounded-xl py-3 items-center ${typed.trim().toUpperCase() === confirmFor.confirmText ? "bg-rose-600" : "bg-rose-200"}`}>

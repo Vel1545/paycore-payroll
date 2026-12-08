@@ -74,22 +74,22 @@ export default function WeekOffApprovalsPanel({ adminEmpId, isDesktop }: { admin
   const fs = (d: number, m: number) => ({ fontSize: isDesktop ? d : m });
 
   return (
-    <View className="bg-white border border-[#E7E4F5] rounded-3xl p-5 gap-4" style={{ width: isDesktop ? 720 : "100%", alignSelf: "center" }}>
+    <View className="bg-white border border-brand-border rounded-3xl p-5 gap-4" style={{ width: isDesktop ? 720 : "100%", alignSelf: "center" }}>
       <View className="flex-row items-center gap-3 pb-3 border-b border-slate-100">
-        <View className="w-10 h-10 rounded-xl bg-[#EEECFA] items-center justify-center">
+        <View className="w-10 h-10 rounded-xl bg-brand-cardTint items-center justify-center">
           <CalendarOff size={20} color="#5B4FD1" />
         </View>
         <View className="flex-1">
-          <Text style={fs(18, 16)} className="font-black text-[#1F1B3D]">Week-off requests</Text>
-          <Text style={fs(12, 10)} className="font-bold text-[#7A76A6]">Approve or reject flexible week-offs</Text>
+          <Text style={fs(18, 16)} className="font-black text-brand-dark">Week-off requests</Text>
+          <Text style={fs(12, 10)} className="font-bold text-brand-muted">Approve or reject flexible week-offs</Text>
         </View>
       </View>
 
-      <View className="web:lg:self-start web:lg:w-[480px] flex-row bg-[#EEECFA]/70 border border-[#E7E4F5] p-1.5 rounded-2xl gap-2">
+      <View className="web:lg:self-start web:lg:w-[480px] flex-row bg-brand-cardTint/70 border border-brand-border p-1.5 rounded-2xl gap-2">
         {(["PENDING", "APPROVED", "REJECTED"] as const).map((f) => (
           <TouchableOpacity key={f} onPress={() => setFilter(f)}
-            className={`flex-1 py-2.5 rounded-xl items-center ${filter === f ? "bg-[#5B4FD1]" : ""}`}>
-            <Text style={fs(13, 11)} className={`font-black ${filter === f ? "text-white" : "text-[#7A76A6]"}`}>
+            className={`flex-1 py-2.5 rounded-xl items-center ${filter === f ? "bg-brand-primary" : ""}`}>
+            <Text style={fs(13, 11)} className={`font-black ${filter === f ? "text-white" : "text-brand-muted"}`}>
               {f === "PENDING" ? "Waiting" : f === "APPROVED" ? "Approved" : "Rejected"}
             </Text>
           </TouchableOpacity>
@@ -101,12 +101,12 @@ export default function WeekOffApprovalsPanel({ adminEmpId, isDesktop }: { admin
       ) : error ? (
         <View className="items-center gap-3 py-4">
           <Text style={fs(13, 11)} className="font-bold text-[#E4453C] text-center">{error}</Text>
-          <TouchableOpacity onPress={load} className="bg-[#5B4FD1] px-5 py-2.5 rounded-xl">
+          <TouchableOpacity onPress={load} className="bg-brand-primary px-5 py-2.5 rounded-xl">
             <Text className="text-white text-xs font-black">Try again</Text>
           </TouchableOpacity>
         </View>
       ) : rows.length === 0 ? (
-        <Text style={fs(13, 11)} className="font-bold text-[#7A76A6] text-center py-6">No {filter.toLowerCase()} requests.</Text>
+        <Text style={fs(13, 11)} className="font-bold text-brand-muted text-center py-6">No {filter.toLowerCase()} requests.</Text>
       ) : (
         <View className="gap-2.5">
           {rows.map((r) => {
@@ -114,17 +114,17 @@ export default function WeekOffApprovalsPanel({ adminEmpId, isDesktop }: { admin
             const busy = busyKey === key;
             const limitReached = r.approvedThisWeek >= r.allowedPerWeek;
             return (
-              <View key={key} className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-2xl p-3.5 gap-2">
+              <View key={key} className="bg-brand-canvas border border-brand-border rounded-2xl p-3.5 gap-2">
                 <View className="flex-row items-center justify-between">
                   <View className="flex-1 pr-2">
-                    <Text style={fs(14, 12)} className="font-black text-[#1F1B3D]" numberOfLines={1}>{r.full_name || r.emp_id}</Text>
-                    <Text style={fs(12, 10)} className="font-semibold text-[#7A76A6]">{r.emp_id}{r.department ? ` • ${r.department}` : ""}</Text>
+                    <Text style={fs(14, 12)} className="font-black text-brand-dark" numberOfLines={1}>{r.full_name || r.emp_id}</Text>
+                    <Text style={fs(12, 10)} className="font-semibold text-brand-muted">{r.emp_id}{r.department ? ` • ${r.department}` : ""}</Text>
                   </View>
-                  <View className="bg-white border border-[#E7E4F5] px-3 py-1 rounded-lg">
-                    <Text style={fs(12, 10)} className="font-black text-[#5B4FD1]">{r.dayName} {r.off_date}</Text>
+                  <View className="bg-white border border-brand-border px-3 py-1 rounded-lg">
+                    <Text style={fs(12, 10)} className="font-black text-brand-primary">{r.dayName} {r.off_date}</Text>
                   </View>
                 </View>
-                <Text style={fs(11, 10)} className="font-semibold text-[#7A76A6]">
+                <Text style={fs(11, 10)} className="font-semibold text-brand-muted">
                   This week: {r.approvedThisWeek} of {r.allowedPerWeek} approved{r.requested_at ? ` • asked ${r.requested_at}` : ""}
                 </Text>
                 {filter === "PENDING" ? (
@@ -134,7 +134,7 @@ export default function WeekOffApprovalsPanel({ adminEmpId, isDesktop }: { admin
                       <Text style={fs(12, 11)} className="font-black text-[#E4453C]">Reject</Text>
                     </TouchableOpacity>
                     <TouchableOpacity disabled={busy || limitReached} onPress={() => ask(r, "APPROVE")}
-                      className={`flex-1 py-2.5 rounded-xl items-center ${limitReached ? "bg-[#CBD5E1]" : "bg-[#5B4FD1]"}`}>
+                      className={`flex-1 py-2.5 rounded-xl items-center ${limitReached ? "bg-[#CBD5E1]" : "bg-brand-primary"}`}>
                       {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : (
                         <Text style={fs(12, 11)} className="font-black text-white">{limitReached ? "Limit reached" : "Approve"}</Text>
                       )}

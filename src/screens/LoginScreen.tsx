@@ -13,8 +13,11 @@ import {
   Alert,
   AppState,
   Modal,
+  Keyboard,
+  Dimensions,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getClientInfo } from "../services/clientInfo";
 import { setAuthToken } from "../services/apiAuth";
@@ -32,8 +35,14 @@ import {
 } from "lucide-react-native";
 
 import { UserSession } from "../services/UserSession";
+import { applyCompanyTheme } from "../theme/brandTheme";
 import { useAuth, UserDetails } from "../context/AuthContext";
 import { BASE_HOST } from "../constants/config";
+import BiometricWatermark from "../components/BiometricWatermark";
+import LoginHero from "../components/LoginHero";
+
+// company name from the last login on this device, shown in the mobile header before sign-in
+const COMPANY_NAME_KEY = "paycore_last_company_name";
 
 interface LoginScreenProps {
   onLoginSuccess: (userData: { empId: string; isAdmin: boolean }) => void;
@@ -53,8 +62,15 @@ type UserStatus =
 
 const INACTIVE_MESSAGE = "Your account is inactive. Login and OTP are disabled. Please contact HR.";
 
+// Company refusals (no company data / company inactive / trial ended / setup incomplete) all start with
+// "Your company" (backend CompanyStatusService). They block exactly like an inactive account.
+const isCompanyMessage = (msg?: string) => !!msg && /^your company/i.test(msg.trim());
+
 const isInactiveMessage = (msg?: string) =>
-  !!msg && /inactive|deactivated/i.test(msg);
+  !!msg && (/inactive|deactivated/i.test(msg) || isCompanyMessage(msg));
+
+/** Alert / banner title for a blocked login. */
+const blockedTitle = (msg?: string) => (isCompanyMessage(msg) ? "Company Access Disabled" : "Account Inactive");
 
 // Shown when the server cannot be reached (no internet, server down, proxy error page)
 const OFFLINE_MESSAGE = "Can't reach the server. Check your internet connection.";
@@ -93,6 +109,31 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 860;
   const { saveUserSession } = useAuth();
+  const insets = useSafeAreaInsets();
+
+  // ---- mobile layout: dark header on top, sign-in sheet below ----
+  // Header height is measured ONCE: if it followed the window size, the keyboard (mobile browsers resize the
+  // window) would shrink it and the screen would jump.
+  const [heroHeight] = useState(() => Math.min(340, Math.max(230, Math.round(Dimensions.get("window").height * 0.36))));
+  const [companyName, setCompanyName] = useState("");
+  const scrollRef = useRef<ScrollView>(null);
+  const cardY = useRef(0);
+
+  useEffect(() => {
+    AsyncStorage.getItem(COMPANY_NAME_KEY)
+      .then((v) => v && setCompanyName(v))
+      .catch(() => {});
+  }, []);
+
+  // Keyboard open on a phone: scroll the sign-in sheet to the top of the visible area, so the field being
+  // typed in is never hidden behind the keyboard. A smooth scroll only - nothing changes size, nothing jumps.
+  useEffect(() => {
+    if (isDesktop || Platform.OS === "web") return; // mobile browsers scroll the focused field in by themselves
+    const sub = Keyboard.addListener("keyboardDidShow", () => {
+      scrollRef.current?.scrollTo({ y: Math.max(0, cardY.current - 8), animated: true });
+    });
+    return () => sub.remove();
+  }, [isDesktop]);
 
   const [empId, setEmpId] = useState("");
   const [status, setStatus] = useState<UserStatus>("NO_RECORD");
@@ -177,7 +218,16 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
       email: resolvedEmail,
       role: resolvedRole,
       designation: resolvedDesignation,
+      roles: backendUser.roles,         // company-based roles (user_roles); missing on an old server
+      features: backendUser.features,   // pages this person may open (services/Access.ts)
     });
+
+    // 2b. The company's colours (company_details.theme_config_json); missing on an old server -> unchanged
+    await applyCompanyTheme(backendUser.theme);
+    // 2c. The company's name for the login header next time (sent only by a server that has it)
+    if (typeof backendUser.companyName === "string" && backendUser.companyName.trim()) {
+      AsyncStorage.setItem(COMPANY_NAME_KEY, backendUser.companyName.trim()).catch(() => {});
+    }
 
     // 3. Save globally into AuthContext
     const formattedUser: UserDetails = {
@@ -225,7 +275,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         setOffline(false);
 
         // Inactive account: never auto-login, forget the remembered ID
-        if (statusData.status === "ACCOUNT_INACTIVE" || isInactiveMessage(statusData.message)) {
+        if (statusData.status === "ACCOUNT_INACTIVE" || statusData.status === "COMPANY_BLOCKED" || isInactiveMessage(statusData.message)) {
           await clearRememberedEmpId();
           setStatus("ACCOUNT_INACTIVE");
           setOtpSent(false);
@@ -386,7 +436,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         return;
       }
       if (pwOn && data.status !== "ALREADY_VERIFIED" && data.status !== "ACCOUNT_INACTIVE"
-          && data.status !== "ACCOUNT_LOCKED" && !isInactiveMessage(data.message)) {
+          && data.status !== "ACCOUNT_LOCKED" && data.status !== "COMPANY_BLOCKED" && !isInactiveMessage(data.message)) {
         setStatus(data.status === "OTP_REQUIRED" || data.status === "NEW_DEVICE" ? data.status : "NO_RECORD");
         setOtpSent(false);
         setIsFirstTime(false);
@@ -399,7 +449,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         return;
       }
 
-      if (data.status === "ACCOUNT_INACTIVE" || isInactiveMessage(data.message)) {
+      if (data.status === "ACCOUNT_INACTIVE" || data.status === "COMPANY_BLOCKED" || isInactiveMessage(data.message)) {
         setStatus("ACCOUNT_INACTIVE");
         setOtpSent(false);
         setIsFirstTime(false);
@@ -476,7 +526,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         await clearRememberedEmpId();
         setStatus("ACCOUNT_INACTIVE");
         setServerNotice(data.message);
-        showUniversalAlert("Account Inactive", data.message);
+        showUniversalAlert(blockedTitle(data.message), data.message);
       } else {
         showUniversalAlert(
           "Verification Required",
@@ -505,7 +555,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
       return;
     }
     if (status === "ACCOUNT_INACTIVE") {
-      showUniversalAlert("Account Inactive", serverNotice || INACTIVE_MESSAGE);
+      showUniversalAlert(blockedTitle(serverNotice), serverNotice || INACTIVE_MESSAGE);
       return;
     }
 
@@ -536,7 +586,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         setOtpSent(false);
         setActiveDevOtp(null);
         setServerNotice(data.message);
-        showUniversalAlert("Account Inactive", data.message);
+        showUniversalAlert(blockedTitle(data.message), data.message);
       } else {
         showUniversalAlert("Failed", data.message || "Failed to generate OTP.");
       }
@@ -683,7 +733,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         await clearRememberedEmpId();
         setStatus("ACCOUNT_INACTIVE");
         setServerNotice(data.message);
-        showUniversalAlert("Account Inactive", data.message);
+        showUniversalAlert(blockedTitle(data.message), data.message);
         return;
       }
       showUniversalAlert("Sign in failed", data.message || "Could not sign in.");
@@ -824,7 +874,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
       return;
     }
     if (status === "ACCOUNT_INACTIVE") {
-      showUniversalAlert("Account Inactive", serverNotice || INACTIVE_MESSAGE);
+      showUniversalAlert(blockedTitle(serverNotice), serverNotice || INACTIVE_MESSAGE);
       return;
     }
     if (status === "ACCOUNT_LOCKED") {
@@ -856,7 +906,12 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-brand-canvas">
+    // Phone: the dark header runs up under the status bar (top edge only); the sheet adds the bottom inset itself.
+    <SafeAreaView
+      className={`flex-1 ${isDesktop ? "bg-brand-canvas" : "bg-brand-hero"}`}
+      edges={isDesktop ? undefined : ["top", "left", "right"]}
+    >
+      {!isDesktop && <StatusBar style="light" />}
       <View className="flex-1 flex-row">
         {isDesktop && (
           <View className="w-[45%] h-full bg-brand-hero relative overflow-hidden">
@@ -868,6 +923,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
               className="flex-1 justify-between p-10 lg:p-14"
             >
               <View className="absolute inset-0 bg-brand-hero/85" />
+              <BiometricWatermark tone="dark" />
               <View className="relative z-10 flex-row items-center">
                 <View className="w-11 h-11 bg-brand-primary rounded-xl items-center justify-center mr-3.5 shadow-md">
                   <ShieldCheck size={24} color="#FFFFFF" />
@@ -892,18 +948,39 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         )}
 
         <View
-          className={`${isDesktop ? "w-[55%]" : "w-full"
-            } h-full bg-brand-canvas justify-center items-center px-4 md:px-8 py-8`}
+          className={
+            isDesktop
+              ? "w-[55%] h-full bg-brand-canvas items-center px-4 md:px-8 py-8 relative overflow-hidden"
+              : "w-full h-full bg-brand-card"
+          }
         >
-          <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
-            className="w-full max-w-xl"
-          >
+          {/* faint fingerprint watermark behind the card (decorative, takes no touches) */}
+          {isDesktop && <BiometricWatermark tone="light" />}
+          {/* flex-1 gives the ScrollView a fixed height, so with the keyboard open the card scrolls instead of
+              being cut off at the top. "padding" on both platforms (Expo: Android is edge-to-edge and the window no
+              longer resizes for the keyboard); "height" on Android made the screen jump up and down. */}
+          <KeyboardAvoidingView behavior="padding" className={isDesktop ? "flex-1 w-full max-w-xl" : "flex-1 w-full"}>
             <ScrollView
-              contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}
+              ref={scrollRef}
+              contentContainerStyle={isDesktop ? { flexGrow: 1, justifyContent: "center" } : { flexGrow: 1 }}
+              keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
+              // phone: no rubber-band at the top (it would show a white gap above the dark header)
+              bounces={isDesktop}
+              overScrollMode="never"
             >
-              <View className="bg-brand-card border border-brand-border rounded-3xl p-8 md:p-10 shadow-sm">
+              {!isDesktop && <LoginHero height={heroHeight} companyName={companyName} overlap={32} />}
+              <View
+                onLayout={(e) => {
+                  cardY.current = e.nativeEvent.layout.y;
+                }}
+                className={
+                  isDesktop
+                    ? "bg-brand-card border border-brand-border rounded-3xl p-8 md:p-10 shadow-sm"
+                    : "flex-1 bg-brand-card rounded-t-[32px] -mt-8 px-6 pt-8"
+                }
+                style={isDesktop ? undefined : { paddingBottom: 24 + insets.bottom }}
+              >
                 <Text className="text-2xl font-black text-brand-dark tracking-tight mb-1">
                   {pwFlow && otpSent
                     ? otpPurpose === "DEVICE"
@@ -928,7 +1005,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                     : offline
                       ? "No connection • Signing you in automatically when you're back online"
                     : status === "ACCOUNT_INACTIVE"
-                      ? "Account Inactive • Access Disabled"
+                      ? isCompanyMessage(serverNotice) ? "Company Access Disabled • Contact your administrator" : "Account Inactive • Access Disabled"
                     : status === "ALREADY_VERIFIED"
                       ? "Verified Employee Recognized • Direct Access Ready"
                       : status === "NEW_DEVICE"
@@ -960,7 +1037,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                         <Text className="text-[10px] uppercase font-black text-amber-800 tracking-wider">
                           Active Security OTP
                         </Text>
-                        <Text className="text-2xl font-black text-amber-950 tracking-widest">
+                        <Text testID="login-dev-otp" className="text-2xl font-black text-amber-950 tracking-widest">
                           {activeDevOtp}
                         </Text>
                       </View>
@@ -981,6 +1058,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                       <TextInput
                         value={empId}
                         onChangeText={handleEmpIdChange}
+                        testID="login-empid"
                         placeholder="e.g. EMP-1042"
                         placeholderTextColor="#8C7A6B"
                         autoCapitalize="characters"
@@ -1000,6 +1078,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                       <TextInput
                         value={password}
                         onChangeText={setPassword}
+                        testID="login-password"
                         placeholder="Your password"
                         placeholderTextColor="#8C7A6B"
                         secureTextEntry={!showPw}
@@ -1046,6 +1125,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                       {otp.map((digit, index) => (
                         <TextInput
                           key={index}
+                          testID={`login-otp-${index}`}
                           ref={(ref) => {
                             otpInputs.current[index] = ref;
                           }}
@@ -1076,6 +1156,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                               <TextInput
                                 value={f.value}
                                 onChangeText={f.set}
+                                testID={f.label === "New password" ? "login-new-password" : "login-confirm-password"}
                                 placeholder={f.ph}
                                 placeholderTextColor="#8C7A6B"
                                 secureTextEntry={!showPw}
@@ -1120,6 +1201,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                 )}
 
                 <TouchableOpacity
+                  testID="login-submit"
                   onPress={handleSubmit}
                   disabled={loading || status === "ACCOUNT_LOCKED" || status === "ACCOUNT_INACTIVE"}
                   className={`rounded-2xl py-4 flex-row items-center justify-center shadow-sm active:opacity-90 ${status === "ACCOUNT_LOCKED" || status === "ACCOUNT_INACTIVE" ? "bg-gray-400" : "bg-brand-hero"
@@ -1133,7 +1215,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                         {offline && !otpSent && status !== "OTP_PENDING"
                           ? "RETRY"
                           : status === "ACCOUNT_INACTIVE"
-                          ? "ACCOUNT INACTIVE"
+                          ? isCompanyMessage(serverNotice) ? "COMPANY ACCESS DISABLED" : "ACCOUNT INACTIVE"
                           : status === "ACCOUNT_LOCKED"
                           ? "ACCOUNT LOCKED (24 HRS)"
                           : status === "ALREADY_VERIFIED"

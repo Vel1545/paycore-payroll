@@ -35,7 +35,7 @@ export default function NotificationBell({ navigation, empId, isAdmin }: Props) 
       {unread > 0 ? (
         <View
           style={{ minWidth: 20, height: 20, paddingHorizontal: 4, top: -6, right: -6 }}
-          className="absolute rounded-full bg-rose-500 border-2 border-[#5B4FD1] items-center justify-center"
+          className="absolute rounded-full bg-rose-500 border-2 border-brand-primary items-center justify-center"
         >
           <Text className="text-[10px] font-black text-white">{unread > 99 ? "99+" : unread}</Text>
         </View>

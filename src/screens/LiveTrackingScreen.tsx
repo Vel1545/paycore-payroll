@@ -47,6 +47,7 @@ import { UserSession } from "../services/UserSession";
 import { can } from "../services/Access";
 import { useResponsive } from "../hooks/useResponsive";
 import { Card as WebCard, IconBtn, Txt, WebPageHeader, ui } from "../components/web/webUi";
+import MonthFilter from "../components/MonthFilter";
 
 // ---------------------------------------------------------------------------
 // Native map (Google Maps) - used in development / release builds with a key
@@ -501,13 +502,13 @@ const stopTitle = (s: StayItem) => {
 };
 
 const Stat = ({ label, value, sub }: { label: string; value: string; sub?: string }) => (
-  <View className="flex-1 bg-white border border-[#E7E4F5] rounded-2xl px-3 py-2.5">
-    <Text className="text-[9px] font-bold text-[#7A76A6] uppercase tracking-wider">{label}</Text>
-    <Text className="text-sm font-black text-[#1F1B3D] mt-0.5" numberOfLines={1}>
+  <View className="flex-1 bg-white border border-brand-border rounded-2xl px-3 py-2.5">
+    <Text className="text-[9px] font-bold text-brand-muted uppercase tracking-wider">{label}</Text>
+    <Text className="text-sm font-black text-brand-dark mt-0.5" numberOfLines={1}>
       {value}
     </Text>
     {sub ? (
-      <Text className="text-[9px] font-semibold text-[#7A76A6]" numberOfLines={1}>
+      <Text className="text-[9px] font-semibold text-brand-muted" numberOfLines={1}>
         {sub}
       </Text>
     ) : null}
@@ -536,7 +537,7 @@ const TONES: Record<string, [string, string]> = {
   amber: ["bg-amber-100", "text-amber-800"],
   red: ["bg-rose-100", "text-rose-800"],
   slate: ["bg-slate-100", "text-slate-600"],
-  purple: ["bg-[#EEECFA]", "text-[#5B4FD1]"],
+  purple: ["bg-brand-cardTint", "text-brand-primary"],
 };
 
 const Pill = ({ text, tone = "slate" }: { text: string; tone?: keyof typeof TONES }) => (
@@ -552,7 +553,7 @@ const Card = ({
   children: React.ReactNode;
   className?: string;
 }) => (
-  <View className={`bg-white rounded-3xl border border-[#E7E4F5] ${className}`} style={CARD}>
+  <View className={`bg-white rounded-3xl border border-brand-border ${className}`} style={CARD}>
     {children}
   </View>
 );
@@ -560,9 +561,9 @@ const Card = ({
 const Avatar = ({ name, dot, size = 44 }: { name: string; dot?: string; size?: number }) => (
   <View
     style={{ width: size, height: size, borderRadius: size * 0.34 }}
-    className="bg-[#EEECFA] items-center justify-center"
+    className="bg-brand-cardTint items-center justify-center"
   >
-    <Text className="font-black text-[#5B4FD1]" style={{ fontSize: size * 0.4 }}>
+    <Text className="font-black text-brand-primary" style={{ fontSize: size * 0.4 }}>
       {(name || "?").charAt(0).toUpperCase()}
     </Text>
     {dot ? <View className={`absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full border-2 border-white ${dot}`} /> : null}
@@ -584,17 +585,17 @@ const MiniStat = ({
 }) => (
   <View
     style={{ flexBasis: basis as any, flexGrow: 1 }}
-    className="bg-white border border-[#E7E4F5] rounded-2xl p-3.5"
+    className="bg-white border border-brand-border rounded-2xl p-3.5"
   >
     <View className="flex-row items-center">
-      <View className="w-6 h-6 rounded-lg bg-[#EEECFA] items-center justify-center mr-2">{icon}</View>
-      <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider">{label}</Text>
+      <View className="w-6 h-6 rounded-lg bg-brand-cardTint items-center justify-center mr-2">{icon}</View>
+      <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider">{label}</Text>
     </View>
-    <Text className="text-lg font-black text-[#1F1B3D] mt-2" numberOfLines={1}>
+    <Text className="text-lg font-black text-brand-dark mt-2" numberOfLines={1}>
       {value}
     </Text>
     {sub ? (
-      <Text className="text-[10px] font-semibold text-[#7A76A6]" numberOfLines={1}>
+      <Text className="text-[10px] font-semibold text-brand-muted" numberOfLines={1}>
         {sub}
       </Text>
     ) : null}
@@ -605,7 +606,7 @@ const MiniStat = ({
 const StatusLines = ({ status, big }: { status: TrackStatus; big?: boolean }) => {
   if (!status.reason && !status.phone) return null;
   const color =
-    status.tone === "red" ? "text-rose-700" : status.tone === "amber" ? "text-amber-700" : status.tone === "green" ? "text-emerald-700" : "text-[#7A76A6]";
+    status.tone === "red" ? "text-rose-700" : status.tone === "amber" ? "text-amber-700" : status.tone === "green" ? "text-emerald-700" : "text-brand-muted";
   const size = big ? "text-[12px]" : "text-[10px]";
   return (
     <View className="mt-1">
@@ -637,16 +638,16 @@ const Pager = ({ page, total, onChange }: { page: number; total: number; onChang
       onPress={() => !disabled && onChange(to)}
       disabled={disabled}
       style={{ opacity: disabled ? 0.35 : 1 }}
-      className="h-9 px-3 rounded-xl bg-white border border-[#E7E4F5] flex-row items-center active:bg-[#EEECFA]"
+      className="h-9 px-3 rounded-xl bg-white border border-brand-border flex-row items-center active:bg-brand-cardTint"
     >
       {iconFirst ? <Icon size={14} color="#5B4FD1" /> : null}
-      <Text className="text-[11px] font-black text-[#5B4FD1] mx-1">{label}</Text>
+      <Text className="text-[11px] font-black text-brand-primary mx-1">{label}</Text>
       {!iconFirst ? <Icon size={14} color="#5B4FD1" /> : null}
     </TouchableOpacity>
   );
   return (
     <View className="flex-row items-center justify-between mt-2 mb-1 px-1">
-      <Text className="text-[11px] font-bold text-[#7A76A6]">
+      <Text className="text-[11px] font-bold text-brand-muted">
         Showing {first}–{last} of {total}
         {pages > 1 ? `  ·  Page ${page} of ${pages}` : ""}
       </Text>
@@ -662,9 +663,9 @@ const Pager = ({ page, total, onChange }: { page: number; total: number; onChang
 
 const EmptyState = ({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) => (
   <View className="items-center justify-center px-8 py-14">
-    <View className="w-16 h-16 rounded-full bg-[#EEECFA] items-center justify-center">{icon}</View>
-    <Text className="text-sm font-black text-[#1F1B3D] mt-4 text-center">{title}</Text>
-    <Text className="text-xs text-[#7A76A6] text-center mt-1.5 leading-5">{text}</Text>
+    <View className="w-16 h-16 rounded-full bg-brand-cardTint items-center justify-center">{icon}</View>
+    <Text className="text-sm font-black text-brand-dark mt-4 text-center">{title}</Text>
+    <Text className="text-xs text-brand-muted text-center mt-1.5 leading-5">{text}</Text>
   </View>
 );
 
@@ -1437,7 +1438,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
   // ----- map -----
   const renderMapPanel = () => (
     <View
-      className="mx-4 mt-3 rounded-3xl overflow-hidden bg-slate-200 border border-[#E7E4F5]"
+      className="mx-4 mt-3 rounded-3xl overflow-hidden bg-slate-200 border border-brand-border"
       style={[{ height: 480 }, CARD]}
     >
       {!mapBlocked ? (
@@ -1492,8 +1493,8 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
       ) : (
         <View className="flex-1 items-center justify-center p-6">
           <MapPinOff size={34} color="#7A76A6" />
-          <Text className="text-sm font-black text-[#1F1B3D] mt-2 text-center">Map not available here</Text>
-          <Text className="text-xs text-[#7A76A6] text-center mt-1">
+          <Text className="text-sm font-black text-brand-dark mt-2 text-center">Map not available here</Text>
+          <Text className="text-xs text-brand-muted text-center mt-1">
             Install react-native-webview, or open the route in Google Maps.
           </Text>
         </View>
@@ -1502,7 +1503,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
       {hasCoords && (
         <TouchableOpacity
           onPress={() => openRoute(mapCoords)}
-          className="absolute bottom-3 left-3 right-3 bg-[#150F38] rounded-2xl py-3.5 flex-row items-center justify-center active:opacity-90"
+          className="absolute bottom-3 left-3 right-3 bg-brand-hero rounded-2xl py-3.5 flex-row items-center justify-center active:opacity-90"
         >
           <ExternalLink size={14} color="#FFFFFF" />
           <Text className="text-white text-xs font-black ml-2 uppercase tracking-wider">
@@ -1519,7 +1520,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
       return (
         <View className="items-center justify-center py-16">
           <ActivityIndicator size="large" color="#5B4FD1" />
-          <Text className="text-xs font-bold text-[#7A76A6] mt-3">Loading {fmtDateLong(selectedDate)}...</Text>
+          <Text className="text-xs font-bold text-brand-muted mt-3">Loading {fmtDateLong(selectedDate)}...</Text>
         </View>
       );
     }
@@ -1545,7 +1546,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
           >
             <View className={`w-2.5 h-2.5 rounded-full ${dot}`} />
           </View>
-          {!isLast && <View className="w-0.5 flex-1 bg-[#E7E4F5] mt-1" />}
+          {!isLast && <View className="w-0.5 flex-1 bg-brand-border mt-1" />}
         </View>
         <View className="flex-1 pb-3">{children}</View>
       </View>
@@ -1563,10 +1564,10 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
       >
         <AlertTriangle size={16} color={eventTone(item.status) ? "#E11D48" : "#D97706"} />
         <View className="ml-2.5 flex-1">
-          <Text className="text-xs font-black text-[#1F1B3D]">
+          <Text className="text-xs font-black text-brand-dark">
             {item.timeLabel}  ·  {EVENT_META[item.status]?.label ?? item.status}
           </Text>
-          {item.reason ? <Text className="text-[10px] font-semibold text-[#7A76A6] mt-0.5">{item.reason}</Text> : null}
+          {item.reason ? <Text className="text-[10px] font-semibold text-brand-muted mt-0.5">{item.reason}</Text> : null}
         </View>
       </View>
     );
@@ -1578,15 +1579,15 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
         <View key={p.key} className={`flex-row items-start ${compact ? "py-2.5 border-t border-[#F1EFFB]" : ""}`}>
           <View className="flex-1 pr-2">
             <View className="flex-row flex-wrap items-center gap-1.5">
-              <Text className="text-xs font-black text-[#5B4FD1]">{p.time}</Text>
+              <Text className="text-xs font-black text-brand-primary">{p.time}</Text>
               {latest && <Pill text="LATEST" tone="green" />}
               {tag ? <Pill text={tag} tone="purple" /> : null}
               {p.approx ? <Pill text={p.stale ? "Last known" : "Approximate"} tone="amber" /> : null}
             </View>
-            <Text className="text-[12px] font-bold text-[#1F1B3D] mt-1" numberOfLines={2}>
+            <Text className="text-[12px] font-bold text-brand-dark mt-1" numberOfLines={2}>
               {p.place}
             </Text>
-            <Text className="text-[10px] font-semibold text-[#7A76A6] mt-0.5">
+            <Text className="text-[10px] font-semibold text-brand-muted mt-0.5">
               {coordText(p.lat, p.lng)}
               {p.accuracy != null ? `  ·  ±${p.accuracy}m` : ""}
               {p.battery != null ? `  ·  ${p.battery}% bat` : ""}
@@ -1595,7 +1596,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
           </View>
           <TouchableOpacity
             onPress={() => openPin(p.lat, p.lng)}
-            className="w-9 h-9 rounded-xl bg-[#EEECFA] items-center justify-center active:opacity-75"
+            className="w-9 h-9 rounded-xl bg-brand-cardTint items-center justify-center active:opacity-75"
           >
             <ExternalLink size={14} color="#5B4FD1" />
           </TouchableOpacity>
@@ -1609,7 +1610,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
       const firstRemark = item.pings.find((x) => x.remarks)?.remarks;
       const mins = Math.round((item.endMs - item.startMs) / 60000);
       return (
-        <View className="bg-white border border-[#E7E4F5] rounded-2xl p-4" style={CARD}>
+        <View className="bg-white border border-brand-border rounded-2xl p-4" style={CARD}>
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => setExpanded((e) => ({ ...e, [item.key]: !e[item.key] }))}
@@ -1617,7 +1618,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
             <View className="flex-row items-start justify-between">
               <View className="flex-1 pr-2">
                 <View className="flex-row flex-wrap items-center gap-1.5">
-                  <Text className="text-[11px] font-black text-[#5B4FD1]">
+                  <Text className="text-[11px] font-black text-brand-primary">
                     {item.startLabel === item.endLabel ? item.startLabel : `${item.startLabel} – ${item.endLabel}`}
                   </Text>
                   {mins >= 1 ? <Pill text={fmtDuration(mins)} tone="purple" /> : null}
@@ -1626,10 +1627,10 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                     <Pill key={t} text={t} tone={t === "Approximate" || t === "Last known" ? "amber" : "purple"} />
                   ))}
                 </View>
-                <Text className="text-[13px] font-black text-[#1F1B3D] mt-1.5" numberOfLines={2}>
+                <Text className="text-[13px] font-black text-brand-dark mt-1.5" numberOfLines={2}>
                   {item.place}
                 </Text>
-                <Text className="text-[10px] font-semibold text-[#7A76A6] mt-0.5">
+                <Text className="text-[10px] font-semibold text-brand-muted mt-0.5">
                   {coordText(item.lat, item.lng)}
                   {item.accuracy != null ? `  ·  ±${item.accuracy}m` : ""}
                   {item.battery != null ? `  ·  ${item.battery}% battery` : ""}
@@ -1637,7 +1638,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
               </View>
               <TouchableOpacity
                 onPress={() => openPin(item.lat, item.lng)}
-                className="w-9 h-9 rounded-xl bg-[#EEECFA] items-center justify-center active:opacity-75"
+                className="w-9 h-9 rounded-xl bg-brand-cardTint items-center justify-center active:opacity-75"
               >
                 <ExternalLink size={14} color="#5B4FD1" />
               </TouchableOpacity>
@@ -1650,7 +1651,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
             ) : null}
 
             <View className="flex-row items-center mt-2.5 pt-2.5 border-t border-[#F1EFFB]">
-              <Text className="text-[11px] font-black text-[#5B4FD1]">
+              <Text className="text-[11px] font-black text-brand-primary">
                 {open ? "Hide" : "Show"} all {item.count} location{item.count === 1 ? "" : "s"}
               </Text>
               {open ? <ChevronUp size={13} color="#5B4FD1" /> : <ChevronDown size={13} color="#5B4FD1" />}
@@ -1672,7 +1673,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
 
     const compactStay = (st: StayItem) => (
       <View className="flex-row items-center justify-between py-1.5">
-        <Text className="text-[10px] font-semibold text-[#7A76A6] flex-1" numberOfLines={1}>
+        <Text className="text-[10px] font-semibold text-brand-muted flex-1" numberOfLines={1}>
           {st.startLabel}  ·  passing  ·  {st.place}
         </Text>
         <TouchableOpacity onPress={() => openPin(st.lat, st.lng)}>
@@ -1691,7 +1692,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
       return (
         <View className="flex-row items-center mt-2 ml-1">
           <Navigation size={11} color="#7A76A6" />
-          <Text className="text-[10px] font-bold text-[#7A76A6] ml-1.5">
+          <Text className="text-[10px] font-bold text-brand-muted ml-1.5">
             {km.toFixed(1)} km  ·  {fmtDuration(mins)} to the next stop
           </Text>
         </View>
@@ -1708,16 +1709,16 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
 
     return (
       <View className="px-4 web:lg:px-8 pt-3">
-        <View className="flex-row self-start mb-3 bg-white border border-[#E7E4F5] rounded-full p-1">
+        <View className="flex-row self-start mb-3 bg-white border border-brand-border rounded-full p-1">
           {(["grouped", "all"] as const).map((m) => {
             const active = viewMode === m;
             return (
               <TouchableOpacity
                 key={m}
                 onPress={() => setViewMode(m)}
-                className={`px-4 py-1.5 rounded-full ${active ? "bg-[#5B4FD1]" : ""}`}
+                className={`px-4 py-1.5 rounded-full ${active ? "bg-brand-primary" : ""}`}
               >
-                <Text className={`text-[11px] font-black ${active ? "text-white" : "text-[#7A76A6]"}`}>
+                <Text className={`text-[11px] font-black ${active ? "text-white" : "text-brand-muted"}`}>
                   {m === "grouped" ? "Grouped stops" : `All locations (${pingCount})`}
                 </Text>
               </TouchableOpacity>
@@ -1736,7 +1737,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
               const stop = isStopItem(item);
               return rail(
                 item.key,
-                item.approx ? "bg-slate-400" : stop ? "bg-[#5B4FD1]" : "bg-slate-300",
+                item.approx ? "bg-slate-400" : stop ? "bg-brand-primary" : "bg-slate-300",
                 item.approx ? "#F1F5F9" : stop ? "#EEECFA" : "#F1F5F9",
                 last,
                 stop ? (
@@ -1754,10 +1755,10 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
               return item.kind === "ping"
                 ? rail(
                     item.key,
-                    item.approx ? "bg-slate-400" : "bg-[#5B4FD1]",
+                    item.approx ? "bg-slate-400" : "bg-brand-primary",
                     item.approx ? "#F1F5F9" : "#EEECFA",
                     last,
-                    <View className="bg-white border border-[#E7E4F5] rounded-2xl p-3.5" style={CARD}>
+                    <View className="bg-white border border-brand-border rounded-2xl p-3.5" style={CARD}>
                       {pingRow(item, false, isToday && last)}
                     </View>
                   )
@@ -1790,8 +1791,8 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
     return (
       <View className="px-4 web:lg:px-8 pt-4">
         <View className="flex-row items-center justify-between mb-2.5 px-1">
-          <Text className="text-sm font-black text-[#1F1B3D]">
-            {activeDept || "Field staff"} <Text className="text-[#7A76A6]">· {shownStaff.length}</Text>
+          <Text className="text-sm font-black text-brand-dark">
+            {activeDept || "Field staff"} <Text className="text-brand-muted">· {shownStaff.length}</Text>
           </Text>
           {isToday && (
             <View className="flex-row items-center">
@@ -1802,7 +1803,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
               ].map(([c, l]) => (
                 <View key={l} className="flex-row items-center ml-3">
                   <View className={`w-2 h-2 rounded-full mr-1 ${c}`} />
-                  <Text className="text-[10px] font-bold text-[#7A76A6]">{l}</Text>
+                  <Text className="text-[10px] font-bold text-brand-muted">{l}</Text>
                 </View>
               ))}
             </View>
@@ -1823,28 +1824,28 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
               <Card className="p-3.5 flex-row items-center">
                 <Avatar name={s.userName} dot={f.dot} size={46} />
                 <View className="flex-1 ml-3 pr-2">
-                  <Text className="text-[13px] font-black text-[#1F1B3D]" numberOfLines={1}>
+                  <Text className="text-[13px] font-black text-brand-dark" numberOfLines={1}>
                     {s.userName}
                   </Text>
                   <View className="flex-row items-center mt-0.5">
                     <Phone size={11} color="#7A76A6" />
-                    <Text className="text-[11px] font-bold text-[#1F1B3D] ml-1" numberOfLines={1}>
+                    <Text className="text-[11px] font-bold text-brand-dark ml-1" numberOfLines={1}>
                       {phoneOf(s.empId) || "No phone number"}
                     </Text>
                   </View>
-                  <Text className="text-[10px] font-bold text-[#7A76A6] mt-0.5" numberOfLines={1}>
+                  <Text className="text-[10px] font-bold text-brand-muted mt-0.5" numberOfLines={1}>
                     {s.empId}
                     {s.department ? `  ·  ${s.department}` : ""}
                   </Text>
                   <View className="flex-row items-center mt-1.5">
                     <Clock size={11} color="#7A76A6" />
-                    <Text className="text-[10px] font-bold text-[#7A76A6] ml-1">
+                    <Text className="text-[10px] font-bold text-brand-muted ml-1">
                       {s.firstTime ?? "--:--"} – {s.lastTime ?? "--:--"}
                     </Text>
                     {s.batteryPercentage != null && s.batteryPercentage > 0 ? (
                       <>
                         <Battery size={11} color="#7A76A6" style={{ marginLeft: 10 }} />
-                        <Text className="text-[10px] font-bold text-[#7A76A6] ml-1">{s.batteryPercentage}%</Text>
+                        <Text className="text-[10px] font-bold text-brand-muted ml-1">{s.batteryPercentage}%</Text>
                       </>
                     ) : null}
                   </View>
@@ -1852,7 +1853,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                 </View>
                 <View className="items-end mr-1">
                   <Pill text={f.label} tone={f.tone} />
-                  <Text className="text-[10px] font-black text-[#5B4FD1] mt-1.5">
+                  <Text className="text-[10px] font-black text-brand-primary mt-1.5">
                     {s.pointCount != null ? `${s.pointCount} pts` : "—"}
                   </Text>
                 </View>
@@ -1880,7 +1881,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
       return (
         <View className="items-center justify-center py-16">
           <ActivityIndicator size="large" color="#5B4FD1" />
-          <Text className="text-xs font-bold text-[#7A76A6] mt-3">Loading {rangeLabel}...</Text>
+          <Text className="text-xs font-bold text-brand-muted mt-3">Loading {rangeLabel}...</Text>
         </View>
       );
     }
@@ -1902,8 +1903,8 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
     }
     return (
       <View className="px-4 web:lg:px-8 pt-4">
-        <Text className="text-sm font-black text-[#1F1B3D] mb-1 px-1">
-          Field staff by day <Text className="text-[#7A76A6]">· {rangeLabel}</Text>
+        <Text className="text-sm font-black text-brand-dark mb-1 px-1">
+          Field staff by day <Text className="text-brand-muted">· {rangeLabel}</Text>
         </Text>
         <Pager page={page} total={data.total} onChange={setPage} />
         {data.items.map((s) => (
@@ -1916,30 +1917,30 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
             <Card className="p-3.5 flex-row items-center">
               <Avatar name={s.userName} size={46} />
               <View className="flex-1 ml-3 pr-2">
-                <Text className="text-[13px] font-black text-[#1F1B3D]" numberOfLines={1}>
+                <Text className="text-[13px] font-black text-brand-dark" numberOfLines={1}>
                   {s.userName}
                 </Text>
-                <Text className="text-[10px] font-bold text-[#7A76A6] mt-0.5" numberOfLines={1}>
+                <Text className="text-[10px] font-bold text-brand-muted mt-0.5" numberOfLines={1}>
                   {s.empId}
                   {s.department ? `  ·  ${s.department}` : ""}
                   {phoneOf(s.empId) ? `  ·  ${phoneOf(s.empId)}` : ""}
                 </Text>
                 <View className="flex-row items-center mt-1.5">
                   <Clock size={11} color="#7A76A6" />
-                  <Text className="text-[10px] font-bold text-[#7A76A6] ml-1">
+                  <Text className="text-[10px] font-bold text-brand-muted ml-1">
                     {s.firstTime ?? "--:--"} – {s.lastTime ?? "--:--"}
                   </Text>
                   {s.batteryPercentage != null && s.batteryPercentage > 0 ? (
                     <>
                       <Battery size={11} color="#7A76A6" style={{ marginLeft: 10 }} />
-                      <Text className="text-[10px] font-bold text-[#7A76A6] ml-1">{s.batteryPercentage}%</Text>
+                      <Text className="text-[10px] font-bold text-brand-muted ml-1">{s.batteryPercentage}%</Text>
                     </>
                   ) : null}
                 </View>
               </View>
               <View className="items-end mr-1">
                 <Pill text={fmtDateShort(parseYmd(s.traceDate) ?? new Date())} tone="purple" />
-                <Text className="text-[10px] font-black text-[#5B4FD1] mt-1.5">
+                <Text className="text-[10px] font-black text-brand-primary mt-1.5">
                   {s.pointCount != null ? `${s.pointCount} pts` : "—"}
                 </Text>
               </View>
@@ -1984,30 +1985,30 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
             <View key={`${p.date}-${i}-${p.ts ?? p.time}`}>
               {header && (
                 <View className="flex-row items-center justify-between mt-3 mb-2 px-1">
-                  <Text className="text-[12px] font-black text-[#1F1B3D]">
+                  <Text className="text-[12px] font-black text-brand-dark">
                     {fmtDateLong(parseYmd(p.date) ?? new Date())}
                   </Text>
                   <TouchableOpacity
                     onPress={() => openDay(p.date)}
-                    className="flex-row items-center px-3 py-1.5 rounded-xl bg-[#EEECFA] active:opacity-80"
+                    className="flex-row items-center px-3 py-1.5 rounded-xl bg-brand-cardTint active:opacity-80"
                   >
                     <MapIcon size={12} color="#5B4FD1" />
-                    <Text className="text-[11px] font-black text-[#5B4FD1] ml-1.5">Open day</Text>
+                    <Text className="text-[11px] font-black text-brand-primary ml-1.5">Open day</Text>
                   </TouchableOpacity>
                 </View>
               )}
-              <View className="bg-white border border-[#E7E4F5] rounded-2xl p-3.5 mb-2 flex-row items-start" style={CARD}>
+              <View className="bg-white border border-brand-border rounded-2xl p-3.5 mb-2 flex-row items-start" style={CARD}>
                 <View className="flex-1 pr-2">
                   <View className="flex-row flex-wrap items-center gap-1.5">
-                    <Text className="text-xs font-black text-[#5B4FD1]">{p.time}</Text>
+                    <Text className="text-xs font-black text-brand-primary">{p.time}</Text>
                     {p.source === "PUNCH" ? <Pill text="Check-in / out" tone="purple" /> : null}
                     {approx ? <Pill text={stale ? "Last known" : "Approximate"} tone="amber" /> : null}
                   </View>
-                  <Text className="text-[12px] font-bold text-[#1F1B3D] mt-1" numberOfLines={2}>
+                  <Text className="text-[12px] font-bold text-brand-dark mt-1" numberOfLines={2}>
                     {p.locationName || (hasPos ? `${lat.toFixed(4)}, ${lng.toFixed(4)}` : "No position")}
                   </Text>
                   {hasPos ? (
-                    <Text className="text-[10px] font-semibold text-[#7A76A6] mt-0.5">
+                    <Text className="text-[10px] font-semibold text-brand-muted mt-0.5">
                       Lat: {lat.toFixed(5)}, Lng: {lng.toFixed(5)}
                       {p.accuracyMeters ? `  ·  ±${p.accuracyMeters}m` : ""}
                       {battery != null ? `  ·  ${battery}% bat` : ""}
@@ -2018,7 +2019,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                 {hasPos ? (
                   <TouchableOpacity
                     onPress={() => openPin(lat, lng)}
-                    className="w-9 h-9 rounded-xl bg-[#EEECFA] items-center justify-center active:opacity-75"
+                    className="w-9 h-9 rounded-xl bg-brand-cardTint items-center justify-center active:opacity-75"
                   >
                     <ExternalLink size={14} color="#5B4FD1" />
                   </TouchableOpacity>
@@ -2038,13 +2039,13 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
     const statusBusy = statusCheck.phase === "sending" || statusCheck.phase === "waiting";
     return (
       <View className="mt-3.5 pt-3.5 border-t border-[#F1EFFB]">
-        <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-2">Live actions</Text>
+        <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-2">Live actions</Text>
         <View className="flex-row gap-2">
           <TouchableOpacity
             onPress={pingNow}
             disabled={pingBusy}
             activeOpacity={0.85}
-            className="flex-1 h-11 rounded-2xl bg-[#5B4FD1] flex-row items-center justify-center"
+            className="flex-1 h-11 rounded-2xl bg-brand-primary flex-row items-center justify-center"
           >
             {pingBusy ? (
               <>
@@ -2062,22 +2063,22 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
             onPress={checkStatus}
             disabled={statusBusy}
             activeOpacity={0.85}
-            className="flex-1 h-11 rounded-2xl bg-white border border-[#5B4FD1] flex-row items-center justify-center"
+            className="flex-1 h-11 rounded-2xl bg-white border border-brand-primary flex-row items-center justify-center"
           >
             {statusBusy ? (
               <>
                 <ActivityIndicator size="small" color="#5B4FD1" />
-                <Text className="text-[12px] font-black text-[#5B4FD1] ml-2">Waiting...</Text>
+                <Text className="text-[12px] font-black text-brand-primary ml-2">Waiting...</Text>
               </>
             ) : (
               <>
                 <Smartphone size={15} color="#5B4FD1" />
-                <Text className="text-[12px] font-black text-[#5B4FD1] ml-1.5">Phone status</Text>
+                <Text className="text-[12px] font-black text-brand-primary ml-1.5">Phone status</Text>
               </>
             )}
           </TouchableOpacity>
         </View>
-        <Text className="text-[10px] font-semibold text-[#7A76A6] mt-2">
+        <Text className="text-[10px] font-semibold text-brand-muted mt-2">
           Ping now gets the current location. Phone status checks network, location switch and shift tracking (sales only).
         </Text>
 
@@ -2114,13 +2115,13 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
               : "Not asked yet";
           const Row = ({ label, value, ok }: { label: string; value: string; ok: boolean | null }) => (
             <View className="flex-row items-center justify-between py-2 border-t border-[#F1EFFB]">
-              <Text className="text-[11px] font-bold text-[#7A76A6]">{label}</Text>
+              <Text className="text-[11px] font-bold text-brand-muted">{label}</Text>
               <Pill text={value} tone={ok === null ? "slate" : ok ? "green" : "red"} />
             </View>
           );
           return (
-            <View className="mt-3 bg-[#FBFAFF] border border-[#E7E4F5] rounded-2xl px-3.5 pt-3 pb-1">
-              <Text className="text-[12px] font-black text-[#1F1B3D] pb-1.5">Phone status</Text>
+            <View className="mt-3 bg-[#FBFAFF] border border-brand-border rounded-2xl px-3.5 pt-3 pb-1">
+              <Text className="text-[12px] font-black text-brand-dark pb-1.5">Phone status</Text>
               <Row label="Network" value="ON (replied)" ok={true} />
               <Row
                 label="Phone location"
@@ -2180,13 +2181,13 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
           const stale = p.quality === "STALE";
           const low = p.quality === "LOW";
           return (
-            <View className="mt-3 bg-[#FBFAFF] border border-[#E7E4F5] rounded-2xl p-3.5">
+            <View className="mt-3 bg-[#FBFAFF] border border-brand-border rounded-2xl p-3.5">
               <View className="flex-row items-center justify-between">
                 <Pill
                   text={stale ? "Online · no location" : low ? "Online · weak signal" : "Online"}
                   tone={stale ? "red" : low ? "amber" : "green"}
                 />
-                <Text className="text-[10px] font-bold text-[#7A76A6]">
+                <Text className="text-[10px] font-bold text-brand-muted">
                   Replied {p.time}
                   {p.batteryPercentage ? `  ·  ${p.batteryPercentage}% bat` : ""}
                 </Text>
@@ -2194,23 +2195,23 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
               {hasPos ? (
                 <View className="flex-row items-center justify-between mt-2.5">
                   <View className="flex-1 pr-2">
-                    <Text className="text-[12px] font-black text-[#1F1B3D]" numberOfLines={2}>
+                    <Text className="text-[12px] font-black text-brand-dark" numberOfLines={2}>
                       {p.locationName || "Current location"}
                     </Text>
-                    <Text className="text-[10px] font-semibold text-[#7A76A6] mt-0.5">
+                    <Text className="text-[10px] font-semibold text-brand-muted mt-0.5">
                       Lat: {Number(p.latitude).toFixed(5)}, Lng: {Number(p.longitude).toFixed(5)}
                       {p.accuracyMeters ? `  ·  ±${p.accuracyMeters}m` : ""}
                     </Text>
                   </View>
                   <TouchableOpacity
                     onPress={() => openPin(Number(p.latitude), Number(p.longitude))}
-                    className="w-9 h-9 rounded-xl bg-[#EEECFA] items-center justify-center active:opacity-75"
+                    className="w-9 h-9 rounded-xl bg-brand-cardTint items-center justify-center active:opacity-75"
                   >
                     <ExternalLink size={14} color="#5B4FD1" />
                   </TouchableOpacity>
                 </View>
               ) : (
-                <Text className="text-[11px] font-semibold text-[#7A76A6] mt-2">No position was sent.</Text>
+                <Text className="text-[11px] font-semibold text-brand-muted mt-2">No position was sent.</Text>
               )}
               {note ? <Text className="text-[10px] font-bold text-amber-700 mt-2">{note}</Text> : null}
             </View>
@@ -2221,11 +2222,11 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-[#F6F5FC]" edges={["top"]}>
+    <SafeAreaView className="flex-1 bg-brand-canvas" edges={["top"]}>
       {/* ------------------------------ Header ------------------------------ */}
       {isWebDesktop ? <WebPageHeader title="Location Tracking" subtitle={isToday ? "Live · refreshes every minute" : isRange ? `History · ${rangeLabel}` : `History · ${fmtDateLong(selectedDate)}`} onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Home"))}><IconBtn label="Refresh" onPress={onRefresh}>{refreshing ? <ActivityIndicator size="small" color={ui.color.primary} /> : <RefreshCw size={16} color={ui.color.ink} />}</IconBtn></WebPageHeader> : null}
       {!isWebDesktop && (
-      <View className="bg-[#5B4FD1]">
+      <View className="bg-brand-primary">
         <View style={CONTENT} className="px-5 web:lg:px-8 pt-3 web:lg:pt-5 pb-4 web:lg:pb-5">
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center flex-1">
@@ -2322,7 +2323,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                   {!isRange && (
                     <TouchableOpacity
                       onPress={() => shiftDay(-1)}
-                      className="w-8 h-11 rounded-xl bg-[#F6F5FC] border border-[#E7E4F5] items-center justify-center active:bg-[#EEECFA] mr-1.5"
+                      className="w-8 h-11 rounded-xl bg-brand-canvas border border-brand-border items-center justify-center active:bg-brand-cardTint mr-1.5"
                     >
                       <ChevronLeft size={15} color="#1F1B3D" />
                     </TouchableOpacity>
@@ -2333,10 +2334,10 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                     const label = which === "from" ? "From" : "To";
                     return (
                       <React.Fragment key={which}>
-                        {which === "to" && <Text className="text-[11px] font-black text-[#7A76A6] mx-1">–</Text>}
+                        {which === "to" && <Text className="text-[11px] font-black text-brand-muted mx-1">–</Text>}
                         {Platform.OS === "web" ? (
-                          <View className="h-11 rounded-xl bg-[#F6F5FC] border border-[#E7E4F5] justify-center px-2.5">
-                            <Text className="text-[8px] font-black text-[#7A76A6] uppercase tracking-wider">{label}</Text>
+                          <View className="h-11 rounded-xl bg-brand-canvas border border-brand-border justify-center px-2.5">
+                            <Text className="text-[8px] font-black text-brand-muted uppercase tracking-wider">{label}</Text>
                             <input
                               type="date"
                               aria-label={`${label} date`}
@@ -2364,12 +2365,12 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                           <TouchableOpacity
                             onPress={() => openDatePicker(which)}
                             activeOpacity={0.8}
-                            className="h-11 rounded-xl bg-[#F6F5FC] border border-[#E7E4F5] justify-center px-2.5"
+                            className="h-11 rounded-xl bg-brand-canvas border border-brand-border justify-center px-2.5"
                           >
-                            <Text className="text-[8px] font-black text-[#7A76A6] uppercase tracking-wider">{label}</Text>
+                            <Text className="text-[8px] font-black text-brand-muted uppercase tracking-wider">{label}</Text>
                             <View className="flex-row items-center">
                               <CalendarDays size={12} color="#5B4FD1" />
-                              <Text className="text-xs font-black text-[#1F1B3D] ml-1">{fmtDateShort(value)}</Text>
+                              <Text className="text-xs font-black text-brand-dark ml-1">{fmtDateShort(value)}</Text>
                             </View>
                           </TouchableOpacity>
                         )}
@@ -2382,7 +2383,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                       onPress={() => shiftDay(1)}
                       disabled={isToday}
                       style={{ opacity: isToday ? 0.35 : 1 }}
-                      className="w-8 h-11 rounded-xl bg-[#F6F5FC] border border-[#E7E4F5] items-center justify-center active:bg-[#EEECFA] ml-1.5"
+                      className="w-8 h-11 rounded-xl bg-brand-canvas border border-brand-border items-center justify-center active:bg-brand-cardTint ml-1.5"
                     >
                       <ChevronRight size={15} color="#1F1B3D" />
                     </TouchableOpacity>
@@ -2395,7 +2396,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                         setDay(new Date());
                       }}
                       accessibilityLabel="Back to today"
-                      className="ml-1.5 w-9 h-11 rounded-xl bg-[#5B4FD1] items-center justify-center active:opacity-90"
+                      className="ml-1.5 w-9 h-11 rounded-xl bg-brand-primary items-center justify-center active:opacity-90"
                     >
                       <RotateCcw size={14} color="#FFFFFF" />
                     </TouchableOpacity>
@@ -2404,7 +2405,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
 
                 {/* Search, on the same line */}
                 <View
-                  className="flex-1 flex-row items-center bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 h-11"
+                  className="flex-1 flex-row items-center bg-brand-canvas border border-brand-border rounded-xl px-3 h-11"
                   style={{ minWidth: 130 }}
                 >
                   <Search size={15} color="#7A76A6" />
@@ -2437,7 +2438,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                     autoComplete="off"
                     importantForAutofill="no"
                     textContentType="none"
-                    className={`flex-1 ml-2 text-xs text-[#1F1B3D] ${selected && !editing ? "font-black" : "font-semibold"}`}
+                    className={`flex-1 ml-2 text-xs text-brand-dark ${selected && !editing ? "font-black" : "font-semibold"}`}
                     style={Platform.OS === "web" ? ({ outlineStyle: "none", minWidth: 0 } as any) : undefined}
                   />
                   {selected || query ? (
@@ -2446,6 +2447,16 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                     </TouchableOpacity>
                   ) : null}
                 </View>
+              </View>
+
+              {/* Whole month (this month ends today: no future dates) */}
+              <View style={{ paddingTop: 10 }}>
+                <MonthFilter
+                  from={selectedDate}
+                  to={toDate}
+                  capToToday
+                  onChange={(f, t) => { setPrevRange(null); setSelectedDate(f); setToDate(t); }}
+                />
               </View>
 
               {/* Quick ranges (and the way back after "Open day") */}
@@ -2480,15 +2491,15 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                     onPress={q.press}
                     accessibilityRole="button"
                     accessibilityState={{ selected: q.on }}
-                    className={`mr-2 px-3 py-1.5 rounded-full border ${q.on ? "bg-[#EEECFA] border-[#5B4FD1]" : "bg-white border-[#E7E4F5]"}`}
+                    className={`mr-2 px-3 py-1.5 rounded-full border ${q.on ? "bg-brand-cardTint border-brand-primary" : "bg-white border-brand-border"}`}
                   >
-                    <Text className={`text-xs font-bold ${q.on ? "text-[#5B4FD1]" : "text-[#1F1B3D]"}`}>{q.label}</Text>
+                    <Text className={`text-xs font-bold ${q.on ? "text-brand-primary" : "text-brand-dark"}`}>{q.label}</Text>
                   </TouchableOpacity>
                 ))}
                 {prevRange && !isRange ? (
                   <TouchableOpacity
                     onPress={backToRange}
-                    className="mr-2 px-3 py-1.5 rounded-full bg-[#5B4FD1] flex-row items-center"
+                    className="mr-2 px-3 py-1.5 rounded-full bg-brand-primary flex-row items-center"
                   >
                     <ChevronLeft size={13} color="#FFFFFF" />
                     <Text className="text-xs font-black text-white ml-0.5">
@@ -2514,9 +2525,9 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
               )}
 
               {showSuggestions ? (
-                <View className="mt-2 bg-white border border-[#E7E4F5] rounded-2xl overflow-hidden">
+                <View className="mt-2 bg-white border border-brand-border rounded-2xl overflow-hidden">
                   {suggestions.length === 0 ? (
-                    <Text className="text-xs font-semibold text-[#7A76A6] p-3.5">No employee matches “{query.trim()}”</Text>
+                    <Text className="text-xs font-semibold text-brand-muted p-3.5">No employee matches “{query.trim()}”</Text>
                   ) : (
                     suggestions.map((u, i) => {
                       const row = staffMap.get(u.empId);
@@ -2524,15 +2535,15 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                         <TouchableOpacity
                           key={u.empId}
                           onPressIn={() => selectEmployee(u.empId, u.name)}
-                          className={`px-3.5 py-2.5 flex-row items-center justify-between active:bg-[#F6F5FC] ${
+                          className={`px-3.5 py-2.5 flex-row items-center justify-between active:bg-brand-canvas ${
                             i > 0 ? "border-t border-[#F1EFFB]" : ""
                           }`}
                         >
                           <View className="flex-1 pr-2">
-                            <Text className="text-xs font-black text-[#1F1B3D]" numberOfLines={1}>
+                            <Text className="text-xs font-black text-brand-dark" numberOfLines={1}>
                               {u.name}
                             </Text>
-                            <Text className="text-[10px] font-semibold text-[#7A76A6]">{u.empId}</Text>
+                            <Text className="text-[10px] font-semibold text-brand-muted">{u.empId}</Text>
                           </View>
                           {!isRange ? (
                             <Pill
@@ -2546,7 +2557,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                   )}
                 </View>
               ) : isRange ? (
-                <Text className="text-[11px] font-semibold text-[#7A76A6] pt-2.5 px-1">
+                <Text className="text-[11px] font-semibold text-brand-muted pt-2.5 px-1">
                   {selected
                     ? `Showing ${selectedName}'s locations for ${rangeLabel}. Clear the search to see everyone.`
                     : `Showing everyone for ${rangeLabel}. Search an employee to see only their locations.`}
@@ -2559,7 +2570,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={{ paddingTop: 10, paddingRight: 4, alignItems: "center" }}
                   >
-                    <Text className="text-[11px] font-black text-[#7A76A6] mr-2">Department</Text>
+                    <Text className="text-[11px] font-black text-brand-muted mr-2">Department</Text>
                     {[{ name: null as string | null, label: "All", count: staff.length }, ...departments.map((d) => ({ name: d.name as string | null, label: d.name, count: d.count }))].map((d) => {
                       const on = activeDept === d.name;
                       return (
@@ -2569,11 +2580,11 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                           accessibilityRole="button"
                           accessibilityState={{ selected: on }}
                           className={`mr-2 px-3 py-1.5 rounded-full border flex-row items-center ${
-                            on ? "bg-[#EEECFA] border-[#5B4FD1]" : "bg-white border-[#E7E4F5]"
+                            on ? "bg-brand-cardTint border-brand-primary" : "bg-white border-brand-border"
                           }`}
                         >
-                          <Text className={`text-xs font-bold ${on ? "text-[#5B4FD1]" : "text-[#1F1B3D]"}`}>{d.label}</Text>
-                          <Text className={`text-[11px] font-bold ml-1.5 ${on ? "text-[#5B4FD1]" : "text-[#7A76A6]"}`}>{d.count}</Text>
+                          <Text className={`text-xs font-bold ${on ? "text-brand-primary" : "text-brand-dark"}`}>{d.label}</Text>
+                          <Text className={`text-[11px] font-bold ml-1.5 ${on ? "text-brand-primary" : "text-brand-muted"}`}>{d.count}</Text>
                         </TouchableOpacity>
                       );
                     })}
@@ -2587,11 +2598,11 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                   <TouchableOpacity
                     onPress={() => setSelected(null)}
                     className={`mr-2 px-3.5 py-2 rounded-2xl border justify-center ${
-                      !selected ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-[#F6F5FC] border-[#E7E4F5]"
+                      !selected ? "bg-brand-primary border-brand-primary" : "bg-brand-canvas border-brand-border"
                     }`}
                   >
-                    <Text className={`text-xs font-black ${!selected ? "text-white" : "text-[#1F1B3D]"}`}>All staff</Text>
-                    <Text className={`text-[9px] font-bold ${!selected ? "text-purple-200" : "text-[#7A76A6]"}`}>
+                    <Text className={`text-xs font-black ${!selected ? "text-white" : "text-brand-dark"}`}>All staff</Text>
+                    <Text className={`text-[9px] font-bold ${!selected ? "text-purple-200" : "text-brand-muted"}`}>
                       {shownStaff.length} with data
                     </Text>
                   </TouchableOpacity>
@@ -2604,7 +2615,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                         onPress={() => (active ? setSelected(null) : selectEmployee(s.empId, s.userName))}
                         activeOpacity={0.8}
                         className={`mr-2 px-3.5 py-2 rounded-2xl border flex-row items-center ${
-                          active ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-[#F6F5FC] border-[#E7E4F5]"
+                          active ? "bg-brand-primary border-brand-primary" : "bg-brand-canvas border-brand-border"
                         }`}
                       >
                         <View
@@ -2613,8 +2624,8 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                           }`}
                         />
                         <View>
-                          <Text className={`text-xs font-black ${active ? "text-white" : "text-[#1F1B3D]"}`}>{s.userName}</Text>
-                          <Text className={`text-[9px] font-bold ${active ? "text-purple-200" : "text-[#7A76A6]"}`}>
+                          <Text className={`text-xs font-black ${active ? "text-white" : "text-brand-dark"}`}>{s.userName}</Text>
+                          <Text className={`text-[9px] font-bold ${active ? "text-purple-200" : "text-brand-muted"}`}>
                             {s.empId}
                             {s.pointCount ? `  ·  ${s.pointCount} pts` : ""}
                           </Text>
@@ -2635,16 +2646,16 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                 <View className="flex-row items-center">
                   <Avatar name={selectedName} dot={selectedFresh.dot} size={54} />
                   <View className="flex-1 ml-3 pr-2">
-                    <Text className="text-base font-black text-[#1F1B3D]" numberOfLines={1}>
+                    <Text className="text-base font-black text-brand-dark" numberOfLines={1}>
                       {selectedName}
                     </Text>
                     <View className="flex-row items-center mt-0.5">
                       <Phone size={12} color="#7A76A6" />
-                      <Text className="text-xs font-bold text-[#1F1B3D] ml-1" numberOfLines={1}>
+                      <Text className="text-xs font-bold text-brand-dark ml-1" numberOfLines={1}>
                         {phoneOf(selected.empId) || "No phone number"}
                       </Text>
                     </View>
-                    <Text className="text-[11px] font-bold text-[#7A76A6] mt-0.5" numberOfLines={1}>
+                    <Text className="text-[11px] font-bold text-brand-muted mt-0.5" numberOfLines={1}>
                       {selected.empId}
                       {selectedDept ? `  ·  ${selectedDept}` : ""}
                     </Text>
@@ -2652,7 +2663,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                   <View className="items-end">
                     <Pill text={selectedFresh.label} tone={selectedFresh.tone} />
                     {lastSeenMins != null && (
-                      <Text className="text-[10px] font-bold text-[#7A76A6] mt-1.5">
+                      <Text className="text-[10px] font-bold text-brand-muted mt-1.5">
                         Last seen {fmtDuration(lastSeenMins)} ago
                       </Text>
                     )}
@@ -2666,7 +2677,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                 ) : null}
                 {canPing && isToday ? renderPingResults() : null}
                 {isRange && rangeData?.kind === "points" ? (
-                  <Text className="text-[11px] font-bold text-[#7A76A6] mt-3 pt-3 border-t border-[#F1EFFB]">
+                  <Text className="text-[11px] font-bold text-brand-muted mt-3 pt-3 border-t border-[#F1EFFB]">
                     {rangeData.total} location{rangeData.total === 1 ? "" : "s"}  ·  {rangeLabel}  ·  tap "Open day" for the map
                   </Text>
                 ) : null}
@@ -2693,13 +2704,13 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                     {summary.battery !== "—" && (
                       <View className="flex-row items-center">
                         <Battery size={13} color="#7A76A6" />
-                        <Text className="text-[11px] font-bold text-[#7A76A6] ml-2">Battery {summary.battery}</Text>
+                        <Text className="text-[11px] font-bold text-brand-muted ml-2">Battery {summary.battery}</Text>
                       </View>
                     )}
                     {summary.stops > 0 && (
                       <View className={`flex-row items-start ${summary.battery !== "—" ? "mt-2" : ""}`}>
                         <Navigation size={13} color="#7A76A6" style={{ marginTop: 2 }} />
-                        <Text className="text-[11px] font-bold text-[#7A76A6] ml-2 flex-1">
+                        <Text className="text-[11px] font-bold text-brand-muted ml-2 flex-1">
                           {summary.stops} stop{summary.stops === 1 ? "" : "s"}  ·  {fmtDuration(summary.stoppedMin)} at stops
                           {summary.longest
                             ? `  ·  longest: ${summary.longest.place} (${fmtDuration(
@@ -2719,7 +2730,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
 
           {/* View switch (one day only: a range is a paged list; "Open day" shows its map) */}
           {!isRange && (
-          <View className="mx-4 web:lg:mx-8 mt-4 web:lg:self-start web:lg:w-[320px] flex-row bg-[#EEECFA] rounded-2xl p-1">
+          <View className="mx-4 web:lg:mx-8 mt-4 web:lg:self-start web:lg:w-[320px] flex-row bg-brand-cardTint rounded-2xl p-1">
             {(["timeline", "map"] as const).map((t) => {
               const active = tab === t;
               const Icon = t === "timeline" ? ListIcon : MapIcon;
@@ -2727,10 +2738,10 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                 <TouchableOpacity
                   key={t}
                   onPress={() => setTab(t)}
-                  className={`flex-1 py-2.5 rounded-xl flex-row items-center justify-center ${active ? "bg-[#5B4FD1]" : ""}`}
+                  className={`flex-1 py-2.5 rounded-xl flex-row items-center justify-center ${active ? "bg-brand-primary" : ""}`}
                 >
                   <Icon size={14} color={active ? "#FFFFFF" : "#7A76A6"} />
-                  <Text className={`text-xs font-black ml-1.5 ${active ? "text-white" : "text-[#7A76A6]"}`}>
+                  <Text className={`text-xs font-black ml-1.5 ${active ? "text-white" : "text-brand-muted"}`}>
                     {t === "timeline" ? (selected ? "Timeline" : "Staff list") : "Map"}
                   </Text>
                 </TouchableOpacity>

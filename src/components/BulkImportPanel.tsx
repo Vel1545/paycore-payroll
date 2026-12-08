@@ -173,27 +173,27 @@ export default function BulkImportPanel({ isDesktop }: { isDesktop?: boolean }) 
         const isBusy = (k: string) => busy === `${s.table}:${k}`;
         const anyBusy = busy !== null;
         return (
-          <View key={s.table} className="bg-white border border-[#E7E4F5] rounded-3xl p-5 gap-3 shadow-xs">
+          <View key={s.table} className="bg-white border border-brand-border rounded-3xl p-5 gap-3 shadow-xs">
             <View className="flex-row items-center gap-3 pb-3 border-b border-slate-100">
-              <View className="w-10 h-10 rounded-xl bg-[#EEECFA] items-center justify-center">
+              <View className="w-10 h-10 rounded-xl bg-brand-cardTint items-center justify-center">
                 <FileSpreadsheet size={20} color="#5B4FD1" />
               </View>
               <View className="flex-1">
-                <Text className="text-[10px] font-black text-[#5B4FD1] uppercase tracking-wider">{s.step}</Text>
-                <Text className="text-base font-black text-[#1F1B3D]">{s.title}</Text>
-                <Text className="text-[11px] font-semibold text-[#7A76A6]">{s.note}</Text>
+                <Text className="text-[10px] font-black text-brand-primary uppercase tracking-wider">{s.step}</Text>
+                <Text className="text-base font-black text-brand-dark">{s.title}</Text>
+                <Text className="text-[11px] font-semibold text-brand-muted">{s.note}</Text>
               </View>
             </View>
 
             <TouchableOpacity
               onPress={() => downloadTemplate(s.table)}
               disabled={anyBusy}
-              className="self-start flex-row items-center border border-[#5B4FD1]/30 rounded-xl px-3 py-2 active:opacity-80"
+              className="self-start flex-row items-center border border-brand-primary/30 rounded-xl px-3 py-2 active:opacity-80"
             >
               {isBusy("template") ? <ActivityIndicator size="small" color="#5B4FD1" /> : <Download size={13} color="#5B4FD1" />}
-              <Text className="text-[11px] font-black text-[#5B4FD1] ml-1.5">Download template</Text>
+              <Text className="text-[11px] font-black text-brand-primary ml-1.5">Download template</Text>
             </TouchableOpacity>
-            <Text className="text-[10.5px] font-semibold text-[#A6A2CE]">Main columns: {s.columns}</Text>
+            <Text className="text-[10.5px] font-semibold text-brand-low">Main columns: {s.columns}</Text>
 
             <TouchableOpacity
               onPress={() => pick(s.table)}
@@ -202,13 +202,13 @@ export default function BulkImportPanel({ isDesktop }: { isDesktop?: boolean }) 
             >
               {f ? (
                 <>
-                  <Text className="text-xs font-black text-[#1F1B3D]" numberOfLines={1}>{f.name}</Text>
-                  <Text className="text-[10.5px] font-semibold text-[#7A76A6] mt-0.5">{kb(f.size)} • tap to choose another file</Text>
+                  <Text className="text-xs font-black text-brand-dark" numberOfLines={1}>{f.name}</Text>
+                  <Text className="text-[10.5px] font-semibold text-brand-muted mt-0.5">{kb(f.size)} • tap to choose another file</Text>
                 </>
               ) : (
                 <>
                   <Upload size={18} color="#5B4FD1" />
-                  <Text className="text-xs font-black text-[#5B4FD1] mt-1">Choose Excel file (.xlsx)</Text>
+                  <Text className="text-xs font-black text-brand-primary mt-1">Choose Excel file (.xlsx)</Text>
                 </>
               )}
             </TouchableOpacity>
@@ -218,7 +218,7 @@ export default function BulkImportPanel({ isDesktop }: { isDesktop?: boolean }) 
                 onPress={() => send(s.table, true)}
                 disabled={!f || anyBusy}
                 className={`flex-1 rounded-xl py-3 flex-row items-center justify-center border ${
-                  f && !anyBusy ? "border-[#5B4FD1] bg-white active:opacity-80" : "border-slate-200 bg-slate-50"
+                  f && !anyBusy ? "border-brand-primary bg-white active:opacity-80" : "border-slate-200 bg-slate-50"
                 }`}
               >
                 {isBusy("check") ? (
@@ -226,7 +226,7 @@ export default function BulkImportPanel({ isDesktop }: { isDesktop?: boolean }) 
                 ) : (
                   <>
                     <ShieldCheck size={14} color={f && !anyBusy ? "#5B4FD1" : "#94A3B8"} />
-                    <Text className={`text-xs font-black uppercase ml-1.5 ${f && !anyBusy ? "text-[#5B4FD1]" : "text-slate-400"}`}>
+                    <Text className={`text-xs font-black uppercase ml-1.5 ${f && !anyBusy ? "text-brand-primary" : "text-slate-400"}`}>
                       Check file
                     </Text>
                   </>
@@ -236,7 +236,7 @@ export default function BulkImportPanel({ isDesktop }: { isDesktop?: boolean }) 
                 onPress={() => upload(s.table)}
                 disabled={!f || anyBusy}
                 className={`flex-1 rounded-xl py-3 flex-row items-center justify-center ${
-                  f && !anyBusy ? "bg-[#5B4FD1] active:opacity-90" : "bg-slate-300"
+                  f && !anyBusy ? "bg-brand-primary active:opacity-90" : "bg-slate-300"
                 }`}
               >
                 {isBusy("upload") ? (
@@ -280,8 +280,8 @@ export default function BulkImportPanel({ isDesktop }: { isDesktop?: boolean }) 
         );
       })}
 
-      <View className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-2xl p-4 gap-1">
-        <Text className="text-[11px] font-black text-[#1F1B3D] uppercase">Rules</Text>
+      <View className="bg-brand-canvas border border-brand-border rounded-2xl p-4 gap-1">
+        <Text className="text-[11px] font-black text-brand-dark uppercase">Rules</Text>
         {[
           "Use the template: row 1 must be the column names, exactly as in the template. Fill the first sheet only.",
           "Red columns in the template are required. An empty cell means no value.",
@@ -290,15 +290,15 @@ export default function BulkImportPanel({ isDesktop }: { isDesktop?: boolean }) 
           "Existing employees are never changed: a row with an emp_id that already exists stops the import.",
           "No welcome mail is sent for imported employees. Send it from Admin Hub > Policy Acceptance.",
         ].map((t) => (
-          <Text key={t} className="text-[11px] font-semibold text-[#7A76A6] leading-5">• {t}</Text>
+          <Text key={t} className="text-[11px] font-semibold text-brand-muted leading-5">• {t}</Text>
         ))}
       </View>
 
       {log.length > 0 && (
-        <View className="bg-white border border-[#E7E4F5] rounded-2xl p-4 gap-1.5">
-          <Text className="text-[11px] font-black text-[#1F1B3D] uppercase">Uploaded now</Text>
+        <View className="bg-white border border-brand-border rounded-2xl p-4 gap-1.5">
+          <Text className="text-[11px] font-black text-brand-dark uppercase">Uploaded now</Text>
           {log.map((l, i) => (
-            <Text key={`${l.at}-${i}`} className="text-[11px] font-semibold text-[#1F1B3D]">
+            <Text key={`${l.at}-${i}`} className="text-[11px] font-semibold text-brand-dark">
               {l.at} • {l.table} • {l.file} • <Text className="font-black text-emerald-700">{l.rows} rows</Text>
             </Text>
           ))}

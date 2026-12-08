@@ -137,14 +137,14 @@ export default function PolicyAcceptanceReportScreen({ navigation }: { navigatio
             {navigation && (
               <TouchableOpacity
                 onPress={goBack}
-                className="w-10 h-10 rounded-2xl bg-white border border-[#E7E4F5] items-center justify-center mr-3"
+                className="w-10 h-10 rounded-2xl bg-white border border-brand-border items-center justify-center mr-3"
               >
                 <ChevronLeft size={18} color="#1F1B3D" />
               </TouchableOpacity>
             )}
             <View className="flex-1">
-              <Text className="text-xl font-black text-[#1F1B3D]">Policy acceptance</Text>
-              <Text className="text-xs font-bold text-[#7A76A6]">{subtitle}</Text>
+              <Text className="text-xl font-black text-brand-dark">Policy acceptance</Text>
+              <Text className="text-xs font-bold text-brand-muted">{subtitle}</Text>
             </View>
           </View>
         )}
@@ -158,32 +158,32 @@ export default function PolicyAcceptanceReportScreen({ navigation }: { navigatio
             <TouchableOpacity
               key={f.k}
               onPress={() => setFilter(f.k)}
-              className={`px-3 py-2 rounded-xl border ${filter === f.k ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-white border-[#E7E4F5]"}`}
+              className={`px-3 py-2 rounded-xl border ${filter === f.k ? "bg-brand-primary border-brand-primary" : "bg-white border-brand-border"}`}
             >
-              <Text className={`text-[11px] font-black ${filter === f.k ? "text-white" : "text-[#7A76A6]"}`}>{f.label}</Text>
+              <Text className={`text-[11px] font-black ${filter === f.k ? "text-white" : "text-brand-muted"}`}>{f.label}</Text>
             </TouchableOpacity>
           ))}
           <TouchableOpacity
             onPress={load}
-            className="ml-auto w-9 h-9 rounded-xl bg-white border border-[#E7E4F5] items-center justify-center"
+            className="ml-auto w-9 h-9 rounded-xl bg-white border border-brand-border items-center justify-center"
           >
             {loading ? <ActivityIndicator size="small" color="#5B4FD1" /> : <RefreshCw size={15} color="#5B4FD1" />}
           </TouchableOpacity>
         </View>
 
-        <View className="flex-row items-center bg-white border border-[#E7E4F5] rounded-xl px-3 mb-3">
+        <View className="flex-row items-center bg-white border border-brand-border rounded-xl px-3 mb-3">
           <Search size={14} color="#A6A2CE" />
           <TextInput
             value={q}
             onChangeText={setQ}
             placeholder="Search name, ID or department"
             placeholderTextColor="#A6A2CE"
-            className="flex-1 py-2.5 px-2 text-xs font-semibold text-[#1F1B3D]"
+            className="flex-1 py-2.5 px-2 text-xs font-semibold text-brand-dark"
           />
         </View>
 
         {!!mode && (
-          <Text className="text-[10.5px] font-semibold text-[#7A76A6] mb-3">
+          <Text className="text-[10.5px] font-semibold text-brand-muted mb-3">
             Check-in before accepting:{" "}
             {mode.toUpperCase() === "ENFORCE" ? "blocked" : mode.toUpperCase() === "LOG" ? "allowed (logged only)" : "allowed"}.
             Employees who joined before the start date are not asked.
@@ -191,9 +191,9 @@ export default function PolicyAcceptanceReportScreen({ navigation }: { navigatio
         )}
 
         {!loading && shown.length === 0 && (
-          <View className="bg-white border border-[#E7E4F5] rounded-2xl p-6 items-center">
+          <View className="bg-white border border-brand-border rounded-2xl p-6 items-center">
             <ShieldCheck size={28} color="#A6A2CE" />
-            <Text className="text-xs font-bold text-[#7A76A6] mt-2">No new joiners here.</Text>
+            <Text className="text-xs font-bold text-brand-muted mt-2">No new joiners here.</Text>
           </View>
         )}
 
@@ -210,13 +210,13 @@ export default function PolicyAcceptanceReportScreen({ navigation }: { navigatio
               ? "Not sent"
               : "Sent when the login is switched on";
           return (
-            <View key={r.empId} className="bg-white border border-[#E7E4F5] rounded-2xl p-4 mb-3">
+            <View key={r.empId} className="bg-white border border-brand-border rounded-2xl p-4 mb-3">
               <View className="flex-row items-start justify-between">
                 <View className="flex-1 pr-2">
-                  <Text className="text-sm font-black text-[#1F1B3D]">
-                    {r.name || "-"} <Text className="text-[#5B4FD1]">• {r.empId}</Text>
+                  <Text className="text-sm font-black text-brand-dark">
+                    {r.name || "-"} <Text className="text-brand-primary">• {r.empId}</Text>
                   </Text>
-                  <Text className="text-[11px] font-semibold text-[#7A76A6] mt-0.5">
+                  <Text className="text-[11px] font-semibold text-brand-muted mt-0.5">
                     {[r.designation, r.department].filter(Boolean).join(" • ") || "-"} • Joined {fmtDay(r.doj)}
                   </Text>
                 </View>
@@ -226,28 +226,28 @@ export default function PolicyAcceptanceReportScreen({ navigation }: { navigatio
               </View>
 
               <View className="mt-3 gap-1">
-                <Text className="text-[11px] font-semibold text-[#1F1B3D]">
+                <Text className="text-[11px] font-semibold text-brand-dark">
                   Login: <Text className={r.loginEnabled ? "text-emerald-700 font-black" : "text-slate-500 font-black"}>
                     {r.loginEnabled ? "On" : "Off"}
                   </Text>
                 </Text>
-                <Text className="text-[11px] font-semibold text-[#1F1B3D]">
+                <Text className="text-[11px] font-semibold text-brand-dark">
                   Policies: {r.exempt ? "exempt" : `${Math.min(r.acceptedCount, r.requiredCount)} of ${r.requiredCount} accepted`}
                   {r.acceptedAt ? ` • ${fmt(r.acceptedAt)}` : ""}
                 </Text>
                 {!!r.signatureName && (
-                  <Text className="text-[11px] font-semibold text-[#1F1B3D]">
+                  <Text className="text-[11px] font-semibold text-brand-dark">
                     E-signature: <Text className="font-black italic">{r.signatureName}</Text>
-                    {r.deviceId ? <Text className="text-[#A6A2CE]"> • {r.deviceId}</Text> : null}
+                    {r.deviceId ? <Text className="text-brand-low"> • {r.deviceId}</Text> : null}
                   </Text>
                 )}
                 <Text
                   className={`text-[11px] font-semibold ${
-                    r.mailStatus === "FAILED" || r.mailStatus === "NO_EMAIL" ? "text-[#E4453C]" : "text-[#1F1B3D]"
+                    r.mailStatus === "FAILED" || r.mailStatus === "NO_EMAIL" ? "text-[#E4453C]" : "text-brand-dark"
                   }`}
                 >
                   Welcome mail: {mailText}
-                  {r.email ? <Text className="text-[#7A76A6]"> • {r.email}</Text> : null}
+                  {r.email ? <Text className="text-brand-muted"> • {r.email}</Text> : null}
                 </Text>
               </View>
 
@@ -255,14 +255,14 @@ export default function PolicyAcceptanceReportScreen({ navigation }: { navigatio
                 <TouchableOpacity
                   onPress={() => resend(r)}
                   disabled={sending === r.empId}
-                  className="mt-3 self-start flex-row items-center border border-[#5B4FD1]/30 rounded-xl px-3 py-2 active:opacity-80"
+                  className="mt-3 self-start flex-row items-center border border-brand-primary/30 rounded-xl px-3 py-2 active:opacity-80"
                 >
                   {sending === r.empId ? (
                     <ActivityIndicator size="small" color="#5B4FD1" />
                   ) : (
                     <>
                       <Mail size={13} color="#5B4FD1" />
-                      <Text className="text-[11px] font-black text-[#5B4FD1] ml-1.5">
+                      <Text className="text-[11px] font-black text-brand-primary ml-1.5">
                         {r.mailStatus === "SENT" ? "Resend welcome mail" : "Send welcome mail"}
                       </Text>
                     </>

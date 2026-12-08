@@ -141,19 +141,19 @@ export default function Permissionpunchcard({ kind }: Props) {
   const blockedReason = kind === "OD" ? data.odBlockedReason : data.permissionBlockedReason;
 
   return (
-    <View className="bg-[#EEECFA] border border-[#5B4FD1]/25 rounded-xl p-3 mb-3">
+    <View className="bg-brand-cardTint border border-brand-primary/25 rounded-xl p-3 mb-3">
       <View className="flex-row items-center mb-1">
         <MapPin size={14} color="#5B4FD1" />
-        <Text className="text-xs font-black text-[#5B4FD1] ml-1.5">Punch {label}</Text>
+        <Text className="text-xs font-black text-brand-primary ml-1.5">Punch {label}</Text>
       </View>
 
       {kind === "PERMISSION" ? (
         <>
-          <Text className="text-[10.5px] font-semibold text-[#7A76A6] mb-1">
+          <Text className="text-[10.5px] font-semibold text-brand-muted mb-1">
             Paid permission left this month: {balance} hr. After check-in you can start a permission any time in your shift - no
             request needed. Before check-in, or in the last hour of your shift, raise a request first.
           </Text>
-          <Text className="text-[10.5px] font-semibold text-[#7A76A6] mb-2">
+          <Text className="text-[10.5px] font-semibold text-brand-muted mb-2">
             1 hour or less counts as 1 hour and is approved automatically; longer ones are checked by the admin. Time beyond your
             paid balance is unpaid.
             {data.dailyLimitMinutes > 0
@@ -162,7 +162,7 @@ export default function Permissionpunchcard({ kind }: Props) {
           </Text>
         </>
       ) : (
-        <Text className="text-[10.5px] font-semibold text-[#7A76A6] mb-2">
+        <Text className="text-[10.5px] font-semibold text-brand-muted mb-2">
           No limit on OD hours. Start when you leave for the work and End when you are back. The admin verifies every punch.
         </Text>
       )}
@@ -175,13 +175,13 @@ export default function Permissionpunchcard({ kind }: Props) {
               onChangeText={setPurpose}
               placeholder="Purpose of the OD (required)"
               placeholderTextColor="#A6A2CE"
-              className="bg-white border border-[#E7E4F5] rounded-xl p-2.5 text-xs font-medium text-[#1F1B3D] mb-2"
+              className="bg-white border border-brand-border rounded-xl p-2.5 text-xs font-medium text-brand-dark mb-2"
             />
           )}
           <TouchableOpacity
   onPress={handleStart}
   disabled={busy || !canStart}
-  className={`rounded-xl py-3 flex-row items-center justify-center ${canStart ? "bg-[#5B4FD1] active:opacity-90" : "bg-slate-300"}`}
+  className={`rounded-xl py-3 flex-row items-center justify-center ${canStart ? "bg-brand-primary active:opacity-90" : "bg-slate-300"}`}
 >
   {busy ? (
     <ActivityIndicator size="small" color="#FFFFFF" />
@@ -211,7 +211,7 @@ export default function Permissionpunchcard({ kind }: Props) {
       ) : (
         <View>
           <View className="bg-white rounded-xl p-2.5 mb-2 flex-row justify-between items-center">
-            <Text className="text-[11px] font-bold text-[#1F1B3D]">
+            <Text className="text-[11px] font-bold text-brand-dark">
               {runningKind === "OD" ? "OD" : "Permission"} running
             </Text>
             <Text className="text-xs font-black text-[#E4453C]">{running} min</Text>

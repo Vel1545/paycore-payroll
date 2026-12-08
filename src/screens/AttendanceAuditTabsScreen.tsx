@@ -32,6 +32,7 @@ import {
   MapPin,
 } from "lucide-react-native";
 import CrossPlatformDatePicker from "../components/CrossPlatformDatePicker";
+import MonthFilter from "../components/MonthFilter";
 import { BASE_HOST } from "../constants/config";
 import { authHeaders } from "../services/apiAuth";
 import { UserSession } from "../services/UserSession";
@@ -127,16 +128,16 @@ function PaginationBar({
   const atEnd = page >= totalPages;
   const btn = (disabled: boolean) =>
     `w-9 h-9 rounded-lg border items-center justify-center ${
-      disabled ? "bg-slate-50 border-slate-100" : "bg-white border-[#E7E4F5] active:bg-[#F6F5FC]"
+      disabled ? "bg-slate-50 border-slate-100" : "bg-white border-brand-border active:bg-brand-canvas"
     }`;
 
   return (
     <View className="flex-row items-center justify-between px-3 py-3 border-t border-slate-100 bg-[#FAF9FE]">
       <View>
-        <Text className="text-[11px] font-black text-[#1F1B3D]">
+        <Text className="text-[11px] font-black text-brand-dark">
           {from}–{to} of {total}
         </Text>
-        <Text className="text-[10px] font-bold text-[#7A76A6]">
+        <Text className="text-[10px] font-bold text-brand-muted">
           Page {page} / {totalPages}
         </Text>
       </View>
@@ -543,7 +544,7 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
       {/* 1. Top Header */}
       {isWebDesktop ? <WebPageHeader title="Workforce Lifecycle Audit" onBack={() => { if (adminView !== "menu") { setAdminView("menu"); } else { navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate("Home"); } }}><IconBtn label={isRecalculating ? "Recalculating…" : "Recalculate"} onPress={confirmRecalculate}>{isRecalculating ? <ActivityIndicator size="small" color={ui.color.ink} /> : <Calculator size={16} color={ui.color.ink} />}</IconBtn><IconBtn label="Refresh" onPress={fetchAuditData}><RefreshCw size={16} color={ui.color.ink} /></IconBtn></WebPageHeader> : null}
       {!isWebDesktop && (
-      <View className="bg-[#5B4FD1] pt-10 pb-4 px-4 shadow-sm">
+      <View className="bg-brand-primary pt-10 pb-4 px-4 shadow-sm">
         <View className="flex-row items-center justify-between">
           <TouchableOpacity
             onPress={() => {
@@ -583,9 +584,9 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
         contentContainerStyle={{ padding: 16, paddingBottom: 110 }}
       >
         {/* 2. Global Filter Panel */}
-        <View className="bg-white border border-[#E7E4F5] rounded-2xl p-4 mb-4 shadow-xs">
+        <View className="bg-white border border-brand-border rounded-2xl p-4 mb-4 shadow-xs">
           <View className="flex-row items-center justify-between mb-3">
-            <Text className="text-[11px] font-black text-[#1F1B3D] uppercase tracking-wider">Audit Parameters</Text>
+            <Text className="text-[11px] font-black text-brand-dark uppercase tracking-wider">Audit Parameters</Text>
             {isFiltered && (
               <TouchableOpacity
                 onPress={resetAllFilters}
@@ -606,16 +607,19 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                   key={p.id}
                   onPress={() => applyPreset(p.id)}
                   className={`px-3 py-1 rounded-full mr-2 border ${
-                    selected ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-[#F6F5FC] border-[#E7E4F5]"
+                    selected ? "bg-brand-primary border-brand-primary" : "bg-brand-canvas border-brand-border"
                   }`}
                 >
-                  <Text className={`text-[10px] font-black ${selected ? "text-white" : "text-[#7A76A6]"}`}>
+                  <Text className={`text-[10px] font-black ${selected ? "text-white" : "text-brand-muted"}`}>
                     {p.label}
                   </Text>
                 </TouchableOpacity>
               );
             })}
           </ScrollView>
+
+          {/* Whole month */}
+          <MonthFilter from={fromDate} to={toDate} onChange={(f, t) => { setFromDate(f); setToDate(t); }} />
 
           {/* Date Pickers */}
           <View className="flex-col md:flex-row gap-2 mb-3">
@@ -639,7 +643,7 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
 
           {/* Search by Emp ID / Emp Name */}
           <View className="mb-3">
-            <View className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 py-1.5 flex-row items-center">
+            <View className="bg-brand-canvas border border-brand-border rounded-xl px-3 py-1.5 flex-row items-center">
               <User size={14} color="#7A76A6" />
               <TextInput
                 value={empIdInput}
@@ -654,7 +658,7 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                 autoCorrect={false}
                 placeholder="Search Emp ID or Name"
                 placeholderTextColor="#9CA3AF"
-                className="text-xs font-bold text-[#1F1B3D] ml-2 flex-1 py-1"
+                className="text-xs font-bold text-brand-dark ml-2 flex-1 py-1"
               />
 
               {empIdInput.length > 0 && (
@@ -665,7 +669,7 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
 
               <TouchableOpacity
                 onPress={() => applySearch(empIdInput)}
-                className="bg-[#5B4FD1] px-3 py-1.5 rounded-lg active:opacity-80"
+                className="bg-brand-primary px-3 py-1.5 rounded-lg active:opacity-80"
               >
                 <Text className="text-[10px] font-black text-white uppercase">Search</Text>
               </TouchableOpacity>
@@ -673,21 +677,21 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
 
             {/* Suggestions: part of the layout (not floating), so every row can be tapped on Android */}
             {showSuggestions && filteredSuggestions.length > 0 && (
-              <View className="mt-1 bg-white border border-[#E7E4F5] rounded-xl overflow-hidden">
+              <View className="mt-1 bg-white border border-brand-border rounded-xl overflow-hidden">
                 {filteredSuggestions.map((item) => (
                   <TouchableOpacity
                     key={item.empId}
                     onPress={() => applySearch(item.empId)}
-                    className="flex-row items-center justify-between px-3 py-2.5 border-b border-slate-100 active:bg-[#F6F5FC]"
+                    className="flex-row items-center justify-between px-3 py-2.5 border-b border-slate-100 active:bg-brand-canvas"
                   >
                     <View className="flex-1 pr-2">
-                      <Text className="text-xs font-black text-[#1F1B3D]" numberOfLines={1}>
+                      <Text className="text-xs font-black text-brand-dark" numberOfLines={1}>
                         {item.empName}
                       </Text>
                       <Text className="text-[10px] font-bold text-slate-400">{item.empId}</Text>
                     </View>
                     <View className="bg-purple-50 px-2 py-0.5 rounded">
-                      <Text className="text-[9px] font-black text-[#5B4FD1] uppercase">Select</Text>
+                      <Text className="text-[9px] font-black text-brand-primary uppercase">Select</Text>
                     </View>
                   </TouchableOpacity>
                 ))}
@@ -696,8 +700,8 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
 
             {/* The search that is applied, with its own clear button */}
             {appliedEmp !== "" && (
-              <View className="flex-row items-center self-start mt-2 bg-purple-50 border border-[#5B4FD1]/30 rounded-full pl-3 pr-1.5 py-1">
-                <Text className="text-[11px] font-black text-[#5B4FD1]" numberOfLines={1}>
+              <View className="flex-row items-center self-start mt-2 bg-purple-50 border border-brand-primary/30 rounded-full pl-3 pr-1.5 py-1">
+                <Text className="text-[11px] font-black text-brand-primary" numberOfLines={1}>
                   Showing: {appliedLabel}
                 </Text>
                 <TouchableOpacity onPress={clearSearch} className="ml-1.5 p-1">
@@ -717,10 +721,10 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                   key={dept}
                   onPress={() => setSelectedDept(dept)}
                   className={`px-3 py-1 rounded-full mr-2 border ${
-                    isSelected ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-[#F6F5FC] border-[#E7E4F5]"
+                    isSelected ? "bg-brand-primary border-brand-primary" : "bg-brand-canvas border-brand-border"
                   }`}
                 >
-                  <Text className={`text-[10px] font-black ${isSelected ? "text-white" : "text-[#7A76A6]"}`}>
+                  <Text className={`text-[10px] font-black ${isSelected ? "text-white" : "text-brand-muted"}`}>
                     {dept}
                   </Text>
                 </TouchableOpacity>
@@ -730,14 +734,14 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
         </View>
 
         {/* 3. Segmented Tab Selector */}
-        <View className="web:lg:self-start web:lg:w-[520px] flex-row bg-white border border-[#E7E4F5] p-1 rounded-xl mb-4 shadow-xs">
+        <View className="web:lg:self-start web:lg:w-[520px] flex-row bg-white border border-brand-border p-1 rounded-xl mb-4 shadow-xs">
           <TouchableOpacity
             onPress={() => setActiveTab("ATTENDANCE")}
             className={`flex-1 py-2 rounded-lg items-center justify-center ${
-              activeTab === "ATTENDANCE" ? "bg-[#5B4FD1]" : ""
+              activeTab === "ATTENDANCE" ? "bg-brand-primary" : ""
             }`}
           >
-            <Text className={`text-xs font-black ${activeTab === "ATTENDANCE" ? "text-white" : "text-[#7A76A6]"}`}>
+            <Text className={`text-xs font-black ${activeTab === "ATTENDANCE" ? "text-white" : "text-brand-muted"}`}>
               Attendance ({filteredAttendanceList.length})
             </Text>
           </TouchableOpacity>
@@ -745,10 +749,10 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
           <TouchableOpacity
             onPress={() => setActiveTab("LEAVE")}
             className={`flex-1 py-2 rounded-lg items-center justify-center ${
-              activeTab === "LEAVE" ? "bg-[#5B4FD1]" : ""
+              activeTab === "LEAVE" ? "bg-brand-primary" : ""
             }`}
           >
-            <Text className={`text-xs font-black ${activeTab === "LEAVE" ? "text-white" : "text-[#7A76A6]"}`}>
+            <Text className={`text-xs font-black ${activeTab === "LEAVE" ? "text-white" : "text-brand-muted"}`}>
               Leaves ({auditData.leaveList?.length || 0})
             </Text>
           </TouchableOpacity>
@@ -756,10 +760,10 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
           <TouchableOpacity
             onPress={() => setActiveTab("CLAIMS")}
             className={`flex-1 py-2 rounded-lg items-center justify-center ${
-              activeTab === "CLAIMS" ? "bg-[#5B4FD1]" : ""
+              activeTab === "CLAIMS" ? "bg-brand-primary" : ""
             }`}
           >
-            <Text className={`text-xs font-black ${activeTab === "CLAIMS" ? "text-white" : "text-[#7A76A6]"}`}>
+            <Text className={`text-xs font-black ${activeTab === "CLAIMS" ? "text-white" : "text-brand-muted"}`}>
               Claims ({claimList.length})
             </Text>
           </TouchableOpacity>
@@ -776,10 +780,10 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                     key={status}
                     onPress={() => setSelectedAttendanceStatus(status)}
                     className={`px-3 py-1 rounded-full mr-2 border ${
-                      isSelected ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-white border-[#E7E4F5]"
+                      isSelected ? "bg-brand-primary border-brand-primary" : "bg-white border-brand-border"
                     }`}
                   >
-                    <Text className={`text-[10px] font-black uppercase ${isSelected ? "text-white" : "text-[#7A76A6]"}`}>
+                    <Text className={`text-[10px] font-black uppercase ${isSelected ? "text-white" : "text-brand-muted"}`}>
                       {status.replace("_", " ")} ({attendanceStatusCounts[status] || 0})
                     </Text>
                   </TouchableOpacity>
@@ -800,16 +804,16 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
         {/* Punch source filter (Biometric machine / Phone app) */}
         {activeTab === "ATTENDANCE" && (
           <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
-            <Text className="text-[10px] font-black text-[#7A76A6] uppercase mr-1">Punch source</Text>
+            <Text className="text-[10px] font-black text-brand-muted uppercase mr-1">Punch source</Text>
             {(["ALL", "BIOMETRIC", "PHONE"] as const).map((src) => {
               const on = selectedSource === src;
               return (
                 <TouchableOpacity
                   key={src}
                   onPress={() => setSelectedSource(src)}
-                  className={`px-3 py-1 rounded-full border ${on ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-white border-[#E7E4F5]"}`}
+                  className={`px-3 py-1 rounded-full border ${on ? "bg-brand-primary border-brand-primary" : "bg-white border-brand-border"}`}
                 >
-                  <Text className={`text-[10px] font-black uppercase ${on ? "text-white" : "text-[#7A76A6]"}`}>
+                  <Text className={`text-[10px] font-black uppercase ${on ? "text-white" : "text-brand-muted"}`}>
                     {src === "ALL" ? "All" : src === "BIOMETRIC" ? "Biometric" : "Phone"}
                   </Text>
                 </TouchableOpacity>
@@ -826,12 +830,12 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                 key={cat}
                 onPress={() => setSelectedLeaveCategory(cat)}
                 className={`px-3 py-1 rounded-full mr-2 border ${
-                  selectedLeaveCategory === cat ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-white border-[#E7E4F5]"
+                  selectedLeaveCategory === cat ? "bg-brand-primary border-brand-primary" : "bg-white border-brand-border"
                 }`}
               >
                 <Text
                   className={`text-[10px] font-black uppercase ${
-                    selectedLeaveCategory === cat ? "text-white" : "text-[#7A76A6]"
+                    selectedLeaveCategory === cat ? "text-white" : "text-brand-muted"
                   }`}
                 >
                   {cat.replace("_", " ")}
@@ -845,14 +849,14 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
         {isLoading && (
           <View className="py-12 items-center">
             <ActivityIndicator color="#5B4FD1" size="small" />
-            <Text className="text-xs font-bold text-[#7A76A6] mt-2">Loading table records...</Text>
+            <Text className="text-xs font-bold text-brand-muted mt-2">Loading table records...</Text>
           </View>
         )}
 
         {/* 4. DATA GRID VIEW (Table), 100 rows per page */}
         {!isLoading && (
           <View
-            className="bg-white border border-[#E7E4F5] rounded-2xl overflow-hidden shadow-xs"
+            className="bg-white border border-brand-border rounded-2xl overflow-hidden shadow-xs"
             onLayout={(e) => {
               tableTop.current = e.nativeEvent.layout.y;
             }}
@@ -866,16 +870,16 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                 {/* -------------------- TAB 1: ATTENDANCE GRID -------------------- */}
                 {activeTab === "ATTENDANCE" && (
                   <View className="w-full">
-                    <View className="flex-row items-center bg-[#F0EEFB] border-b border-[#E7E4F5] py-3.5 px-4">
-                      <Text className="w-[70px] text-[11px] font-black text-[#5B4FD1] uppercase">Date</Text>
-                      <Text className="flex-1 min-w-[150px] text-[11px] font-black text-[#5B4FD1] uppercase">Employee</Text>
-                      <Text className="flex-1 min-w-[120px] text-[11px] font-black text-[#5B4FD1] uppercase">Department</Text>
-                      <Text className="w-[100px] text-[11px] font-black text-[#5B4FD1] uppercase">Status</Text>
-                      <Text className="flex-1 min-w-[150px] text-[11px] font-black text-[#5B4FD1] uppercase">In / Out (Tap)</Text>
-                      <Text className="w-[90px] text-[11px] font-black text-[#5B4FD1] uppercase text-right">Worked</Text>
-                      <Text className="w-[110px] text-[11px] font-black text-[#5B4FD1] uppercase text-center">Breaks (Tap)</Text>
-                      <Text className="w-[70px] text-[11px] font-black text-[#5B4FD1] uppercase text-center">OT</Text>
-                      <Text className="w-[110px] text-[11px] font-black text-[#5B4FD1] uppercase text-right pr-2">Penalty</Text>
+                    <View className="flex-row items-center bg-[#F0EEFB] border-b border-brand-border py-3.5 px-4">
+                      <Text className="w-[70px] text-[11px] font-black text-brand-primary uppercase">Date</Text>
+                      <Text className="flex-1 min-w-[150px] text-[11px] font-black text-brand-primary uppercase">Employee</Text>
+                      <Text className="flex-1 min-w-[120px] text-[11px] font-black text-brand-primary uppercase">Department</Text>
+                      <Text className="w-[100px] text-[11px] font-black text-brand-primary uppercase">Status</Text>
+                      <Text className="flex-1 min-w-[150px] text-[11px] font-black text-brand-primary uppercase">In / Out (Tap)</Text>
+                      <Text className="w-[90px] text-[11px] font-black text-brand-primary uppercase text-right">Worked</Text>
+                      <Text className="w-[110px] text-[11px] font-black text-brand-primary uppercase text-center">Breaks (Tap)</Text>
+                      <Text className="w-[70px] text-[11px] font-black text-brand-primary uppercase text-center">OT</Text>
+                      <Text className="w-[110px] text-[11px] font-black text-brand-primary uppercase text-right pr-2">Penalty</Text>
                     </View>
 
                     {filteredAttendanceList.length === 0 ? (
@@ -898,12 +902,12 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                               isEven ? "bg-white" : "bg-[#FAF9FE]"
                             }`}
                           >
-                            <Text className="w-[70px] text-xs font-bold text-[#1F1B3D]">
+                            <Text className="w-[70px] text-xs font-bold text-brand-dark">
                               {row.date ? row.date.slice(5) : "-"}
                             </Text>
 
                             <View className="flex-1 min-w-[150px]">
-                              <Text className="text-xs font-black text-[#1F1B3D]" numberOfLines={1}>
+                              <Text className="text-xs font-black text-brand-dark" numberOfLines={1}>
                                 {row.empName}
                               </Text>
                               <Text className="text-[10px] font-bold text-slate-400">{row.empId}</Text>
@@ -950,7 +954,7 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                             >
                               <Text
                                 className={`text-xs font-semibold ${
-                                  isAbsent ? "text-slate-400" : "text-[#5B4FD1] underline"
+                                  isAbsent ? "text-slate-400" : "text-brand-primary underline"
                                 }`}
                               >
                                 {row.checkIn || "--:--"} → {row.checkOut || "--:--"}
@@ -968,7 +972,7 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                               ) : null}
                             </TouchableOpacity>
 
-                            <Text className="w-[90px] text-xs font-black text-[#5B4FD1] text-right">
+                            <Text className="w-[90px] text-xs font-black text-brand-primary text-right">
                               {row.totalWorkedHours || "00h 00m"}
                             </Text>
 
@@ -980,7 +984,7 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                             >
                               <Text
                                 className={`text-[11px] font-semibold ${
-                                  row.totalBreakCount > 0 ? "text-[#5B4FD1] underline font-bold" : "text-slate-400"
+                                  row.totalBreakCount > 0 ? "text-brand-primary underline font-bold" : "text-slate-400"
                                 }`}
                               >
                                 {row.totalBreakCount || 0} ({row.totalBreakMinutes || 0}m)
@@ -1015,12 +1019,12 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                 {/* -------------------- TAB 2: LEAVE & PERMISSION GRID -------------------- */}
                 {activeTab === "LEAVE" && (
                   <View className="w-full">
-                    <View className="flex-row items-center bg-[#F0EEFB] border-b border-[#E7E4F5] py-3.5 px-4">
-                      <Text className="w-[90px] text-[11px] font-black text-[#5B4FD1] uppercase">Date</Text>
-                      <Text className="flex-1 min-w-[160px] text-[11px] font-black text-[#5B4FD1] uppercase">Employee</Text>
-                      <Text className="w-[130px] text-[11px] font-black text-[#5B4FD1] uppercase">Category</Text>
-                      <Text className="w-[120px] text-[11px] font-black text-[#5B4FD1] uppercase">Time / Window</Text>
-                      <Text className="flex-2 min-w-[260px] text-[11px] font-black text-[#5B4FD1] uppercase pr-2">Reason</Text>
+                    <View className="flex-row items-center bg-[#F0EEFB] border-b border-brand-border py-3.5 px-4">
+                      <Text className="w-[90px] text-[11px] font-black text-brand-primary uppercase">Date</Text>
+                      <Text className="flex-1 min-w-[160px] text-[11px] font-black text-brand-primary uppercase">Employee</Text>
+                      <Text className="w-[130px] text-[11px] font-black text-brand-primary uppercase">Category</Text>
+                      <Text className="w-[120px] text-[11px] font-black text-brand-primary uppercase">Time / Window</Text>
+                      <Text className="flex-2 min-w-[260px] text-[11px] font-black text-brand-primary uppercase pr-2">Reason</Text>
                     </View>
 
                     {filteredLeaves.length === 0 ? (
@@ -1038,16 +1042,16 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                               isEven ? "bg-white" : "bg-[#FAF9FE]"
                             }`}
                           >
-                            <Text className="w-[90px] text-xs font-bold text-[#1F1B3D]">{row.date}</Text>
+                            <Text className="w-[90px] text-xs font-bold text-brand-dark">{row.date}</Text>
                             <View className="flex-1 min-w-[160px]">
-                              <Text className="text-xs font-black text-[#1F1B3D]" numberOfLines={1}>
+                              <Text className="text-xs font-black text-brand-dark" numberOfLines={1}>
                                 {row.empName}
                               </Text>
                               <Text className="text-[10px] font-bold text-slate-400">{row.empId}</Text>
                             </View>
                             <View className="w-[130px]">
                               <View className="self-start bg-purple-100 px-2.5 py-0.5 rounded">
-                                <Text className="text-[10px] font-black text-[#5B4FD1] uppercase">
+                                <Text className="text-[10px] font-black text-brand-primary uppercase">
                                   {row.category?.replace("_", " ")}
                                 </Text>
                               </View>
@@ -1068,13 +1072,13 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                 {/* -------------------- TAB 3: CLAIMS GRID -------------------- */}
                 {activeTab === "CLAIMS" && (
                   <View className="w-full">
-                    <View className="flex-row items-center bg-[#F0EEFB] border-b border-[#E7E4F5] py-3.5 px-4">
-                      <Text className="w-[90px] text-[11px] font-black text-[#5B4FD1] uppercase">Approved Date</Text>
-                      <Text className="flex-1 min-w-[160px] text-[11px] font-black text-[#5B4FD1] uppercase">Employee</Text>
-                      <Text className="flex-1 min-w-[120px] text-[11px] font-black text-[#5B4FD1] uppercase">Department</Text>
-                      <Text className="w-[110px] text-[11px] font-black text-[#5B4FD1] uppercase text-right">Amount</Text>
-                      <Text className="flex-2 min-w-[220px] text-[11px] font-black text-[#5B4FD1] uppercase pl-4">Purpose</Text>
-                      <Text className="w-[130px] text-[11px] font-black text-[#5B4FD1] uppercase text-right pr-2">Approved By</Text>
+                    <View className="flex-row items-center bg-[#F0EEFB] border-b border-brand-border py-3.5 px-4">
+                      <Text className="w-[90px] text-[11px] font-black text-brand-primary uppercase">Approved Date</Text>
+                      <Text className="flex-1 min-w-[160px] text-[11px] font-black text-brand-primary uppercase">Employee</Text>
+                      <Text className="flex-1 min-w-[120px] text-[11px] font-black text-brand-primary uppercase">Department</Text>
+                      <Text className="w-[110px] text-[11px] font-black text-brand-primary uppercase text-right">Amount</Text>
+                      <Text className="flex-2 min-w-[220px] text-[11px] font-black text-brand-primary uppercase pl-4">Purpose</Text>
+                      <Text className="w-[130px] text-[11px] font-black text-brand-primary uppercase text-right pr-2">Approved By</Text>
                     </View>
 
                     {claimList.length === 0 ? (
@@ -1092,9 +1096,9 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                               isEven ? "bg-white" : "bg-[#FAF9FE]"
                             }`}
                           >
-                            <Text className="w-[90px] text-xs font-bold text-[#1F1B3D]">{row.approvedDate}</Text>
+                            <Text className="w-[90px] text-xs font-bold text-brand-dark">{row.approvedDate}</Text>
                             <View className="flex-1 min-w-[160px]">
-                              <Text className="text-xs font-black text-[#1F1B3D]" numberOfLines={1}>
+                              <Text className="text-xs font-black text-brand-dark" numberOfLines={1}>
                                 {row.empName}
                               </Text>
                               <Text className="text-[10px] font-bold text-slate-400">{row.empId}</Text>
@@ -1113,7 +1117,7 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                             <Text className="flex-2 min-w-[220px] text-xs font-medium text-slate-700 pl-4" numberOfLines={2}>
                               {row.purpose || "-"}
                             </Text>
-                            <Text className="w-[130px] text-[11px] font-bold text-[#5B4FD1] text-right pr-2">
+                            <Text className="w-[130px] text-[11px] font-bold text-brand-primary text-right pr-2">
                               {row.approvedBy || "Admin"}
                             </Text>
                           </View>
@@ -1149,7 +1153,7 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
         <View className="flex-1 bg-black/50 justify-center items-center px-4">
           <View className="bg-white rounded-2xl w-full max-w-[420px] overflow-hidden shadow-2xl border border-slate-100">
             {/* Modal Header */}
-            <View className="bg-[#5B4FD1] px-4 py-3.5 flex-row items-center justify-between">
+            <View className="bg-brand-primary px-4 py-3.5 flex-row items-center justify-between">
               <View className="flex-row items-center space-x-2">
                 {modalType === "PUNCH" && <Clock size={16} color="#FFFFFF" />}
                 {modalType === "BREAK" && <Coffee size={16} color="#FFFFFF" />}
@@ -1199,7 +1203,7 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                         >
                           <Text
                             className={`text-[10px] font-black ${
-                              event.type === "CHECK_IN" ? "text-emerald-800" : "text-[#5B4FD1]"
+                              event.type === "CHECK_IN" ? "text-emerald-800" : "text-brand-primary"
                             }`}
                           >
                             {event.type}
@@ -1252,7 +1256,7 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                           <View className="flex-row items-center justify-between mb-1.5">
                             <Text className="text-xs font-black text-slate-800">{breakTitle}</Text>
                             <View className="bg-purple-100 px-2 py-0.5 rounded">
-                              <Text className="text-[10px] font-black text-[#5B4FD1] uppercase">
+                              <Text className="text-[10px] font-black text-brand-primary uppercase">
                                 {brk.type || "BREAK"}
                               </Text>
                             </View>
@@ -1277,7 +1281,7 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
 
                             <View className="items-end">
                               <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Duration</Text>
-                              <Text className="text-xs font-black text-[#5B4FD1] mt-0.5">{duration} mins</Text>
+                              <Text className="text-xs font-black text-brand-primary mt-0.5">{duration} mins</Text>
                             </View>
                           </View>
                         </View>
@@ -1346,7 +1350,7 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
             <View className="bg-slate-50 p-3 border-t border-slate-100 items-end">
               <TouchableOpacity
                 onPress={handleCloseModal}
-                className="bg-[#5B4FD1] px-4 py-1.5 rounded-lg active:opacity-80"
+                className="bg-brand-primary px-4 py-1.5 rounded-lg active:opacity-80"
               >
                 <Text className="text-xs font-black text-white uppercase">Close</Text>
               </TouchableOpacity>
@@ -1365,7 +1369,7 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
         <View className="flex-1 bg-black/50 justify-center items-center px-4">
           <View className="bg-white rounded-2xl w-full max-w-[420px] overflow-hidden shadow-2xl border border-slate-100 p-5">
             <View className="flex-row justify-between items-center mb-3">
-              <Text className="text-sm font-black text-[#1F1B3D]">Select Columns for Export</Text>
+              <Text className="text-sm font-black text-brand-dark">Select Columns for Export</Text>
               <TouchableOpacity onPress={() => setIsExportModalVisible(false)}>
                 <X size={18} color="#7A76A6" />
               </TouchableOpacity>
@@ -1386,11 +1390,11 @@ export default function AttendanceAuditTabsScreen({ navigation }: any) {
                     key={col.id}
                     onPress={() => toggleColumn(col.id)}
                     className={`flex-row items-center px-3 py-2 rounded-xl border ${
-                      isChecked ? "bg-purple-50 border-[#5B4FD1]" : "bg-slate-50 border-slate-200"
+                      isChecked ? "bg-purple-50 border-brand-primary" : "bg-slate-50 border-slate-200"
                     }`}
                   >
                     {isChecked ? <CheckSquare size={14} color="#5B4FD1" /> : <Square size={14} color="#9CA3AF" />}
-                    <Text className={`text-xs ml-1.5 font-bold ${isChecked ? "text-[#5B4FD1]" : "text-slate-600"}`}>
+                    <Text className={`text-xs ml-1.5 font-bold ${isChecked ? "text-brand-primary" : "text-slate-600"}`}>
                       {col.label}
                     </Text>
                   </TouchableOpacity>

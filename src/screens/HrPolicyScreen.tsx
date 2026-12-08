@@ -104,15 +104,15 @@ export default function HrPolicyAndTermsScreen({ navigation }: HrPolicyScreenPro
         <View className="mb-5 flex-row items-center gap-3.5">
           <TouchableOpacity 
             onPress={() => (navigation?.canGoBack?.() ? navigation.goBack?.() : navigation?.navigate?.("Home"))}
-            className="w-11 h-11 bg-white border border-[#E7E4F5] rounded-2xl items-center justify-center shadow-xs shrink-0"
+            className="w-11 h-11 bg-white border border-brand-border rounded-2xl items-center justify-center shadow-xs shrink-0"
           >
             <ChevronLeft size={22} color="#1F1B3D" />
           </TouchableOpacity>
           <View className="flex-1 pr-2">
-            <Text className="text-xl md:text-2xl font-black text-[#1F1B3D] tracking-tight" numberOfLines={1}>
+            <Text className="text-xl md:text-2xl font-black text-brand-dark tracking-tight" numberOfLines={1}>
               HR Policy & Terms
             </Text>
-            <Text className="text-xs font-bold text-[#7A76A6] mt-0.5" numberOfLines={1}>
+            <Text className="text-xs font-bold text-brand-muted mt-0.5" numberOfLines={1}>
               Corporate guidelines, compliance, and terms of service
             </Text>
           </View>
@@ -120,20 +120,20 @@ export default function HrPolicyAndTermsScreen({ navigation }: HrPolicyScreenPro
         )}
 
         {/* Clean Segmented Switcher Tabs */}
-        <View className="web:lg:self-start web:lg:w-[420px] flex-row bg-[#EEECFA]/70 p-1.5 rounded-2xl border border-[#E7E4F5] mb-5">
+        <View className="web:lg:self-start web:lg:w-[420px] flex-row bg-brand-cardTint/70 p-1.5 rounded-2xl border border-brand-border mb-5">
           <TouchableOpacity
             onPress={() => setActiveTab("policy")}
-            className={`flex-1 py-3 rounded-xl items-center justify-center ${activeTab === "policy" ? "bg-[#5B4FD1] shadow-xs" : ""}`}
+            className={`flex-1 py-3 rounded-xl items-center justify-center ${activeTab === "policy" ? "bg-brand-primary shadow-xs" : ""}`}
           >
-            <Text className={`text-xs font-black uppercase tracking-wider ${activeTab === "policy" ? "text-white" : "text-[#7A76A6]"}`}>
+            <Text className={`text-xs font-black uppercase tracking-wider ${activeTab === "policy" ? "text-white" : "text-brand-muted"}`}>
               HR Policies
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => setActiveTab("terms")}
-            className={`flex-1 py-3 rounded-xl items-center justify-center ${activeTab === "terms" ? "bg-[#5B4FD1] shadow-xs" : ""}`}
+            className={`flex-1 py-3 rounded-xl items-center justify-center ${activeTab === "terms" ? "bg-brand-primary shadow-xs" : ""}`}
           >
-            <Text className={`text-xs font-black uppercase tracking-wider ${activeTab === "terms" ? "text-white" : "text-[#7A76A6]"}`}>
+            <Text className={`text-xs font-black uppercase tracking-wider ${activeTab === "terms" ? "text-white" : "text-brand-muted"}`}>
               Terms & Conditions
             </Text>
           </TouchableOpacity>
@@ -153,8 +153,8 @@ export default function HrPolicyAndTermsScreen({ navigation }: HrPolicyScreenPro
                 <View className="bg-indigo-50/80 border border-indigo-100 rounded-2xl p-4 flex-row items-center gap-3">
                   <Briefcase size={22} color="#5B4FD1" className="shrink-0" />
                   <View className="flex-1">
-                    <Text className="text-xs font-black text-[#1F1B3D]">Workplace Guidelines</Text>
-                    <Text className="text-[11px] font-semibold text-[#7A76A6] mt-0.5 leading-snug">
+                    <Text className="text-xs font-black text-brand-dark">Workplace Guidelines</Text>
+                    <Text className="text-[11px] font-semibold text-brand-muted mt-0.5 leading-snug">
                       All employees are required to review and comply with active company policies.
                     </Text>
                   </View>
@@ -165,12 +165,12 @@ export default function HrPolicyAndTermsScreen({ navigation }: HrPolicyScreenPro
                   {hrPolicies.map((policy) => (
                     <View 
                       key={policy.id}
-                      className="bg-white border border-[#E7E4F5] rounded-3xl p-5 md:p-6 shadow-xs justify-between"
+                      className="bg-white border border-brand-border rounded-3xl p-5 md:p-6 shadow-xs justify-between"
                       style={{ width: isDesktop ? "48%" : "100%", minHeight: 180 }}
                     >
                       <View>
                         <View className="flex-row items-center justify-between mb-3.5">
-                          <View className="w-11 h-11 rounded-2xl bg-[#EEECFA] items-center justify-center border border-[#5B4FD1]/20">
+                          <View className="w-11 h-11 rounded-2xl bg-brand-cardTint items-center justify-center border border-brand-primary/20">
                             {policy.icon}
                           </View>
                           <View className="bg-slate-100 px-3 py-1 rounded-full">
@@ -178,10 +178,10 @@ export default function HrPolicyAndTermsScreen({ navigation }: HrPolicyScreenPro
                           </View>
                         </View>
 
-                        <Text className="text-base font-black text-[#1F1B3D] tracking-tight mb-2">
+                        <Text className="text-base font-black text-brand-dark tracking-tight mb-2">
                           {policy.title}
                         </Text>
-                        <Text className="text-xs font-semibold text-[#7A76A6] leading-relaxed">
+                        <Text className="text-xs font-semibold text-brand-muted leading-relaxed">
                           {policy.description}
                         </Text>
                       </View>
@@ -203,8 +203,8 @@ export default function HrPolicyAndTermsScreen({ navigation }: HrPolicyScreenPro
                 <View className="bg-amber-50/80 border border-amber-100 rounded-2xl p-4 flex-row items-center gap-3">
                   <FileText size={22} color="#D97706" className="shrink-0" />
                   <View className="flex-1">
-                    <Text className="text-xs font-black text-[#1F1B3D]">Legal Terms of Service</Text>
-                    <Text className="text-[11px] font-semibold text-[#7A76A6] mt-0.5 leading-snug">
+                    <Text className="text-xs font-black text-brand-dark">Legal Terms of Service</Text>
+                    <Text className="text-[11px] font-semibold text-brand-muted mt-0.5 leading-snug">
                       Binding terms governing employment relationship and corporate responsibilities.
                     </Text>
                   </View>
@@ -215,7 +215,7 @@ export default function HrPolicyAndTermsScreen({ navigation }: HrPolicyScreenPro
                   {companyTerms.map((term) => (
                     <View 
                       key={term.id}
-                      className="bg-white border border-[#E7E4F5] rounded-3xl p-5 md:p-6 shadow-xs gap-3.5"
+                      className="bg-white border border-brand-border rounded-3xl p-5 md:p-6 shadow-xs gap-3.5"
                     >
                       <View className="flex-row items-center justify-between pb-3 border-b border-slate-100 gap-3">
                         <View className="flex-row items-center gap-3 flex-1">
@@ -225,7 +225,7 @@ export default function HrPolicyAndTermsScreen({ navigation }: HrPolicyScreenPro
                             </Text>
                           </View>
                           <Text 
-                            className="text-sm md:text-base font-black text-[#1F1B3D] flex-1 leading-snug"
+                            className="text-sm md:text-base font-black text-brand-dark flex-1 leading-snug"
                             numberOfLines={2}
                           >
                             {term.title}
@@ -233,11 +233,11 @@ export default function HrPolicyAndTermsScreen({ navigation }: HrPolicyScreenPro
                         </View>
 
                         <View className="bg-indigo-50 px-3 py-1 rounded-lg border border-indigo-100 shrink-0">
-                          <Text className="text-[10px] font-black text-[#5B4FD1]">{term.clause}</Text>
+                          <Text className="text-[10px] font-black text-brand-primary">{term.clause}</Text>
                         </View>
                       </View>
 
-                      <Text className="text-xs font-semibold text-[#7A76A6] leading-relaxed">
+                      <Text className="text-xs font-semibold text-brand-muted leading-relaxed">
                         {term.detail}
                       </Text>
                     </View>

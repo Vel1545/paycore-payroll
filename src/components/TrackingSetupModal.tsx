@@ -48,12 +48,12 @@ export default function TrackingSetupModal({ visible, onClose }: Props) {
     <View className={`border rounded-2xl p-3 mb-2 ${good ? "border-emerald-200 bg-emerald-50" : unknown ? "border-slate-200 bg-slate-50" : "border-rose-200 bg-rose-50"}`}>
       <View className="flex-row items-center">
         {icon}
-        <Text className="text-xs font-black text-[#1F1B3D] ml-2 flex-1">{title}</Text>
+        <Text className="text-xs font-black text-brand-dark ml-2 flex-1">{title}</Text>
         {good ? <CheckCircle2 size={18} color="#059669" /> : unknown ? null : <XCircle size={18} color="#BE123C" />}
       </View>
-      <Text className="text-[10.5px] font-semibold text-[#7A76A6] mt-1">{hint}</Text>
+      <Text className="text-[10.5px] font-semibold text-brand-muted mt-1">{hint}</Text>
       {!good && (
-        <TouchableOpacity onPress={onPress} disabled={busy} className="self-start mt-2 bg-[#5B4FD1] rounded-xl px-3 py-2">
+        <TouchableOpacity onPress={onPress} disabled={busy} className="self-start mt-2 bg-brand-primary rounded-xl px-3 py-2">
           <Text className="text-[11px] font-black text-white">{action}</Text>
         </TouchableOpacity>
       )}
@@ -65,10 +65,10 @@ export default function TrackingSetupModal({ visible, onClose }: Props) {
       <View className="flex-1 bg-black/50 justify-end">
         <View className="bg-white rounded-t-3xl p-5" style={{ maxHeight: "92%" }}>
           <View className="flex-row items-center justify-between mb-1">
-            <Text className="text-base font-black text-[#1F1B3D]">Set up shift tracking</Text>
+            <Text className="text-base font-black text-brand-dark">Set up shift tracking</Text>
             <TouchableOpacity onPress={() => onClose(ok)}><X size={18} color="#7A76A6" /></TouchableOpacity>
           </View>
-          <Text className="text-[11px] font-semibold text-[#7A76A6] mb-3">
+          <Text className="text-[11px] font-semibold text-brand-muted mb-3">
             Your route is recorded only between check-in and check-out. Fix the red items so the phone does not stop it.
           </Text>
 
@@ -111,18 +111,18 @@ export default function TrackingSetupModal({ visible, onClose }: Props) {
                 onPress={() => run(fixBattery)}
               />
 
-              <View className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-2xl p-3 mt-1 mb-3">
-                <Text className="text-xs font-black text-[#1F1B3D] mb-1">{brand.title}: also check</Text>
+              <View className="bg-brand-canvas border border-brand-border rounded-2xl p-3 mt-1 mb-3">
+                <Text className="text-xs font-black text-brand-dark mb-1">{brand.title}: also check</Text>
                 {brand.steps.map((s) => (
-                  <Text key={s} className="text-[11px] font-semibold text-[#7A76A6] mb-0.5">• {s}</Text>
+                  <Text key={s} className="text-[11px] font-semibold text-brand-muted mb-0.5">• {s}</Text>
                 ))}
-                <TouchableOpacity onPress={() => run(openAppSettings)} className="flex-row items-center self-start mt-2 border border-[#5B4FD1]/30 rounded-xl px-3 py-2">
+                <TouchableOpacity onPress={() => run(openAppSettings)} className="flex-row items-center self-start mt-2 border border-brand-primary/30 rounded-xl px-3 py-2">
                   <Settings size={13} color="#5B4FD1" />
-                  <Text className="text-[11px] font-black text-[#5B4FD1] ml-1.5">Open PayCore app settings</Text>
+                  <Text className="text-[11px] font-black text-brand-primary ml-1.5">Open PayCore app settings</Text>
                 </TouchableOpacity>
               </View>
 
-              <TouchableOpacity onPress={() => onClose(ok)} className={`rounded-xl py-3.5 items-center mb-2 ${ok ? "bg-emerald-600" : "bg-[#5B4FD1]"}`}>
+              <TouchableOpacity onPress={() => onClose(ok)} className={`rounded-xl py-3.5 items-center mb-2 ${ok ? "bg-emerald-600" : "bg-brand-primary"}`}>
                 <Text className="text-white text-xs font-black uppercase">{ok ? "All set - continue" : "Continue (fix later)"}</Text>
               </TouchableOpacity>
             </ScrollView>

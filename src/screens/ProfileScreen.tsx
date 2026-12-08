@@ -95,7 +95,7 @@ const handleLogoutPress = () => {
 };
 
   return (
-    <View className="flex-1 bg-[#5B4FD1] web:lg:bg-[#F7F7FB]">
+    <View className="flex-1 bg-brand-primary web:lg:bg-[#F7F7FB]">
       {/* ========================================================================= */}
       {/* 1. TOP PURPLE HERO HEADER (Profile Avatar & Title)                         */}
       {/* ========================================================================= */}
@@ -113,7 +113,7 @@ const handleLogoutPress = () => {
                 resizeMode="cover"
               />
             ) : (
-              <Text className="text-lg font-black text-[#5B4FD1]">
+              <Text className="text-lg font-black text-brand-primary">
                 {String(UserSession.name || "").split(/\s+/).filter(Boolean).slice(0, 2).map((w: string) => w[0]).join("").toUpperCase() || "?"}
               </Text>
             )}
@@ -156,7 +156,7 @@ const handleLogoutPress = () => {
                 >
                   <View className="flex-row items-center gap-3.5">
                     <Icon size={20} color="#7A76A6" />
-                    <Text className="text-sm font-bold text-[#1F1B3D]">
+                    <Text className="text-sm font-bold text-brand-dark">
                       {item.title}
                     </Text>
                   </View>
@@ -187,9 +187,9 @@ const handleLogoutPress = () => {
       {/* ========================================================================= */}
       <Modal visible={!!activeModal} transparent animationType="fade">
         <View className="flex-1 bg-black/50 justify-center items-center p-4">
-          <View className="w-full max-w-md bg-white rounded-3xl p-5 border border-[#E7E4F5] shadow-2xl">
+          <View className="w-full max-w-md bg-white rounded-3xl p-5 border border-brand-border shadow-2xl">
             <View className="flex-row items-center justify-between pb-3 border-b border-slate-100 mb-3">
-              <Text className="text-sm font-black text-[#1F1B3D] uppercase tracking-wider">
+              <Text className="text-sm font-black text-brand-dark uppercase tracking-wider">
                 {activeModal === "personal" && "Personal Information"}
                 {activeModal === "bank" && "Verified Bank Account"}
                 {activeModal === "tax" && "Tax & Statutory Info"}
@@ -207,40 +207,40 @@ const handleLogoutPress = () => {
             {activeModal === "personal" && (
               <View className="space-y-2.5">
                 <View className="flex-row justify-between py-1.5 border-b border-slate-50">
-                  <Text className="text-xs font-bold text-[#7A76A6]">Employee ID</Text>
-                  <Text className="text-xs font-black text-[#1F1B3D]">{UserSession.empId}</Text>
+                  <Text className="text-xs font-bold text-brand-muted">Employee ID</Text>
+                  <Text className="text-xs font-black text-brand-dark">{UserSession.empId}</Text>
                 </View>
                 <View className="flex-row justify-between py-1.5 border-b border-slate-50">
-                  <Text className="text-xs font-bold text-[#7A76A6]">Department</Text>
-                  <Text className="text-xs font-black text-[#1F1B3D]">{dash(info?.department)}</Text>
+                  <Text className="text-xs font-bold text-brand-muted">Department</Text>
+                  <Text className="text-xs font-black text-brand-dark">{dash(info?.department)}</Text>
                 </View>
                 <View className="flex-row justify-between py-1.5 border-b border-slate-50">
-                  <Text className="text-xs font-bold text-[#7A76A6]">Official Email</Text>
-                  <Text className="text-xs font-black text-[#1F1B3D]">{dash(info?.officialEmail || UserSession.email)}</Text>
+                  <Text className="text-xs font-bold text-brand-muted">Official Email</Text>
+                  <Text className="text-xs font-black text-brand-dark">{dash(info?.officialEmail || UserSession.email)}</Text>
                 </View>
                 <View className="flex-row justify-between py-1.5">
-                  <Text className="text-xs font-bold text-[#7A76A6]">Phone</Text>
-                  <Text className="text-xs font-black text-[#1F1B3D]">{dash(info?.phone)}</Text>
+                  <Text className="text-xs font-bold text-brand-muted">Phone</Text>
+                  <Text className="text-xs font-black text-brand-dark">{dash(info?.phone)}</Text>
                 </View>
               </View>
             )}
 
             {activeModal === "bank" && (
               <View className="space-y-2 py-2">
-                <Text className="text-xs font-bold text-[#7A76A6]">Salary Credit Account</Text>
+                <Text className="text-xs font-bold text-brand-muted">Salary Credit Account</Text>
                 {info?.bankName || info?.bankAccount ? (
-                  <Text className="text-sm font-black text-[#1F1B3D]">
+                  <Text className="text-sm font-black text-brand-dark">
                     {dash(info?.bankName)}{info?.bankAccount ? ` •••• ${info.bankAccount}` : ""}
                   </Text>
                 ) : (
-                  <Text className="text-sm font-black text-[#1F1B3D]">Not added yet</Text>
+                  <Text className="text-sm font-black text-brand-dark">Not added yet</Text>
                 )}
               </View>
             )}
 
             {activeModal !== "personal" && activeModal !== "bank" && (
               <View className="py-4 items-center">
-                <Text className="text-xs font-medium text-[#7A76A6]">
+                <Text className="text-xs font-medium text-brand-muted">
                   Record details are synced with corporate enterprise servers.
                 </Text>
               </View>
@@ -248,7 +248,7 @@ const handleLogoutPress = () => {
 
             <TouchableOpacity 
               onPress={() => setActiveModal(null)}
-              className="mt-4 bg-[#5B4FD1] py-3 rounded-xl items-center"
+              className="mt-4 bg-brand-primary py-3 rounded-xl items-center"
             >
               <Text className="text-white text-xs font-black">Close</Text>
             </TouchableOpacity>

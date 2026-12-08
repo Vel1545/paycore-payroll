@@ -245,10 +245,10 @@ function PersonalEditor({ pd, setPd }: { pd: PersonalDraft; setPd: React.Dispatc
     <TextInput value={value} onChangeText={onChange} placeholder={opts?.placeholder} placeholderTextColor="#A6A2CE"
       keyboardType={opts?.numeric ? "number-pad" : "default"} autoCapitalize={opts?.caps ? "characters" : "words"}
       secureTextEntry={opts?.secure}
-      className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-lg px-3 py-2 text-xs font-bold text-[#1F1B3D]" />
+      className="bg-brand-canvas border border-brand-border rounded-lg px-3 py-2 text-xs font-bold text-brand-dark" />
   );
   const addrBlock = (which: "cur" | "perm") => (
-    <View className="bg-white border border-[#E7E4F5] rounded-2xl px-4 py-1">
+    <View className="bg-white border border-brand-border rounded-2xl px-4 py-1">
       {ADDR_KEYS.map((k) => {
         const set = (v: string) => setPd((p) => ({ ...p, [which]: { ...p[which], [k]: k === "pincode" ? v.replace(/\D/g, "").slice(0, 6) : v } }));
         const districts = districtsOf(pd[which].state);
@@ -261,7 +261,7 @@ function PersonalEditor({ pd, setPd }: { pd: PersonalDraft; setPd: React.Dispatc
               placeholder="Select state"
               options={INDIA_STATES}
               allowCustom
-              boxClassName="bg-[#F6F5FC] border border-[#E7E4F5] rounded-lg px-3 py-2"
+              boxClassName="bg-brand-canvas border border-brand-border rounded-lg px-3 py-2"
               onChange={(v) =>
                 setPd((p) => {
                   const list = districtsOf(v);
@@ -279,7 +279,7 @@ function PersonalEditor({ pd, setPd }: { pd: PersonalDraft; setPd: React.Dispatc
               placeholder="Select district"
               options={districts}
               allowCustom
-              boxClassName="bg-[#F6F5FC] border border-[#E7E4F5] rounded-lg px-3 py-2"
+              boxClassName="bg-brand-canvas border border-brand-border rounded-lg px-3 py-2"
               onChange={set}
             />
           );
@@ -287,8 +287,8 @@ function PersonalEditor({ pd, setPd }: { pd: PersonalDraft; setPd: React.Dispatc
           control = input(pd[which][k], set, { numeric: k === "pincode" });
         }
         return (
-          <View key={k} className="py-2 border-b border-[#EEECFA]">
-            <Text className="text-[10px] font-bold text-[#7A76A6] mb-1">{ADDR_LABELS[k]}</Text>
+          <View key={k} className="py-2 border-b border-brand-cardTint">
+            <Text className="text-[10px] font-bold text-brand-muted mb-1">{ADDR_LABELS[k]}</Text>
             {control}
           </View>
         );
@@ -296,45 +296,45 @@ function PersonalEditor({ pd, setPd }: { pd: PersonalDraft; setPd: React.Dispatc
     </View>
   );
   const bankRow = (key: keyof BankDraft, label: string, opts?: { numeric?: boolean; caps?: boolean; secure?: boolean; placeholder?: string }) => (
-    <View key={key} className="py-2 border-b border-[#EEECFA]">
-      <Text className="text-[10px] font-bold text-[#7A76A6] mb-1">{label}</Text>
+    <View key={key} className="py-2 border-b border-brand-cardTint">
+      <Text className="text-[10px] font-bold text-brand-muted mb-1">{label}</Text>
       {input(pd.bank[key], (v) => setPd((p) => ({ ...p, bank: { ...p.bank, [key]: opts?.numeric ? v.replace(/\D/g, "").slice(0, 18) : v } })), opts)}
     </View>
   );
   return (
     <View>
-      <Text className="text-[11px] font-black text-[#5B4FD1] uppercase tracking-wider mb-1">Current address</Text>
+      <Text className="text-[11px] font-black text-brand-primary uppercase tracking-wider mb-1">Current address</Text>
       <View className="mb-4">{addrBlock("cur")}</View>
 
       <View className="flex-row items-center justify-between mb-1">
-        <Text className="text-[11px] font-black text-[#5B4FD1] uppercase tracking-wider">Permanent address</Text>
+        <Text className="text-[11px] font-black text-brand-primary uppercase tracking-wider">Permanent address</Text>
         <TouchableOpacity onPress={() => setPd((p) => ({ ...p, same: !p.same }))} className="flex-row items-center">
           {pd.same ? <CheckSquare size={16} color="#5B4FD1" /> : <Square size={16} color="#CBD5E1" />}
-          <Text className="text-[10.5px] font-bold text-[#7A76A6] ml-1.5">Same as current address</Text>
+          <Text className="text-[10.5px] font-bold text-brand-muted ml-1.5">Same as current address</Text>
         </TouchableOpacity>
       </View>
       <View className="mb-4">{pd.same ? (
-        <View className="bg-white border border-[#E7E4F5] rounded-2xl px-4 py-3">
-          <Text className="text-[11px] font-semibold text-[#7A76A6]">Same as the current address.</Text>
+        <View className="bg-white border border-brand-border rounded-2xl px-4 py-3">
+          <Text className="text-[11px] font-semibold text-brand-muted">Same as the current address.</Text>
         </View>
       ) : addrBlock("perm")}</View>
 
-      <Text className="text-[11px] font-black text-[#5B4FD1] uppercase tracking-wider mb-1">Bank details</Text>
-      <View className="bg-white border border-[#E7E4F5] rounded-2xl px-4 py-1 mb-4">
+      <Text className="text-[11px] font-black text-brand-primary uppercase tracking-wider mb-1">Bank details</Text>
+      <View className="bg-white border border-brand-border rounded-2xl px-4 py-1 mb-4">
         {bankRow("accountHolderName", "Account holder name *")}
         {bankRow("bankName", "Bank name *")}
         {bankRow("branchName", "Branch")}
         {bankRow("ifscOrRoutingCode", "IFSC code *", { caps: true, placeholder: "e.g. UCBA0002935" })}
-        <View className="py-2 border-b border-[#EEECFA]">
-          <Text className="text-[10px] font-bold text-[#7A76A6]">Account number</Text>
-          <Text className="text-xs font-black text-[#1F1B3D] mt-0.5">
+        <View className="py-2 border-b border-brand-cardTint">
+          <Text className="text-[10px] font-bold text-brand-muted">Account number</Text>
+          <Text className="text-xs font-black text-brand-dark mt-0.5">
             {pd.maskedAcc ? `Saved: ${pd.maskedAcc}` : "Not saved yet"}
           </Text>
         </View>
         {bankRow("newAccountNumber", pd.maskedAcc ? "New account number (leave empty to keep)" : "Account number *", { numeric: true })}
         {!!pd.bank.newAccountNumber && bankRow("confirmAccountNumber", "Confirm account number *", { numeric: true })}
       </View>
-      <Text className="text-[10px] font-semibold text-[#A6A2CE] mb-4">Only an admin can change the address and bank details.</Text>
+      <Text className="text-[10px] font-semibold text-brand-low mb-4">Only an admin can change the address and bank details.</Text>
     </View>
   );
 }
@@ -682,8 +682,8 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
   // ---------------------------------------------------------------- pieces
   const Chip = ({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) => (
     <TouchableOpacity onPress={onPress}
-      className={`px-3.5 py-2 rounded-xl border ${on ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-[#F6F5FC] border-[#E7E4F5]"}`}>
-      <Text className={`text-xs font-bold ${on ? "text-white" : "text-[#1F1B3D]"}`}>{label}</Text>
+      className={`px-3.5 py-2 rounded-xl border ${on ? "bg-brand-primary border-brand-primary" : "bg-brand-canvas border-brand-border"}`}>
+      <Text className={`text-xs font-bold ${on ? "text-white" : "text-brand-dark"}`}>{label}</Text>
     </TouchableOpacity>
   );
 
@@ -694,8 +694,8 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
         const on = draft[f.key] === "true";
         return (
           <TouchableOpacity key={f.key} onPress={() => setDraft(d => ({ ...d, [f.key]: on ? "false" : "true" }))}
-            className="flex-row items-center justify-between py-2.5 border-b border-[#EEECFA]">
-            <Text className="text-xs font-bold text-[#7A76A6]">{f.label}</Text>
+            className="flex-row items-center justify-between py-2.5 border-b border-brand-cardTint">
+            <Text className="text-xs font-bold text-brand-muted">{f.label}</Text>
             {on ? <CheckSquare size={18} color="#5B4FD1" /> : <Square size={18} color="#CBD5E1" />}
           </TouchableOpacity>
         );
@@ -703,8 +703,8 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
       if (f.kind === "date") {
         const dob = f.key === "dob";
         return (
-          <View key={f.key} className="py-2 border-b border-[#EEECFA]">
-            <Text className="text-[10px] font-bold text-[#7A76A6] mb-1">{f.label.replace(" (YYYY-MM-DD)", "")}</Text>
+          <View key={f.key} className="py-2 border-b border-brand-cardTint">
+            <Text className="text-[10px] font-bold text-brand-muted mb-1">{f.label.replace(" (YYYY-MM-DD)", "")}</Text>
             <DateField
               value={draft[f.key] ?? ""}
               onChange={(v: string) => setDraft(d => ({ ...d, [f.key]: v }))}
@@ -712,21 +712,21 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
               clearable
               maximumDate={dob ? new Date() : undefined}
               openAt={dob ? yearsAgo(25) : undefined}
-              boxClassName="bg-[#F6F5FC] border border-[#E7E4F5] rounded-lg px-3 py-2"
+              boxClassName="bg-brand-canvas border border-brand-border rounded-lg px-3 py-2"
             />
           </View>
         );
       }
       return (
-        <View key={f.key} className="py-2 border-b border-[#EEECFA]">
-          <Text className="text-[10px] font-bold text-[#7A76A6] mb-1">{f.label}</Text>
+        <View key={f.key} className="py-2 border-b border-brand-cardTint">
+          <Text className="text-[10px] font-bold text-brand-muted mb-1">{f.label}</Text>
           <TextInput
             value={draft[f.key] ?? ""}
             onChangeText={(v: string) => setDraft(d => ({ ...d, [f.key]: v }))}
             keyboardType={f.kind === "money" || f.kind === "num" ? "decimal-pad" : "default"}
             multiline={f.kind === "json"}
             autoCapitalize="none"
-            className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-lg px-3 py-2 text-xs font-bold text-[#1F1B3D]"
+            className="bg-brand-canvas border border-brand-border rounded-lg px-3 py-2 text-xs font-bold text-brand-dark"
           />
         </View>
       );
@@ -738,9 +738,9 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
     else if (f.kind === "json") shown = raw ? JSON.stringify(raw) : "-";
     else if (raw !== null && raw !== undefined && raw !== "") shown = String(raw);
     return (
-      <View key={f.key} className="flex-row justify-between py-2.5 border-b border-[#EEECFA]">
-        <Text className="text-xs font-bold text-[#7A76A6] w-5/12">{f.label.replace(/ \(.*\)$/, "")}</Text>
-        <Text className="text-xs font-black text-[#1F1B3D] w-7/12 text-right">{shown}</Text>
+      <View key={f.key} className="flex-row justify-between py-2.5 border-b border-brand-cardTint">
+        <Text className="text-xs font-bold text-brand-muted w-5/12">{f.label.replace(/ \(.*\)$/, "")}</Text>
+        <Text className="text-xs font-black text-brand-dark w-7/12 text-right">{shown}</Text>
       </View>
     );
   };
@@ -750,12 +750,12 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
     const entries = typeof value === "object" ? Object.entries(value) : [["value", value]];
     return (
       <View key={title} className="mb-4">
-        <Text className="text-[11px] font-black text-[#5B4FD1] uppercase tracking-wider mb-1">{title}</Text>
-        <View className="bg-white border border-[#E7E4F5] rounded-2xl px-4">
+        <Text className="text-[11px] font-black text-brand-primary uppercase tracking-wider mb-1">{title}</Text>
+        <View className="bg-white border border-brand-border rounded-2xl px-4">
           {entries.map(([k, v]) => (
-            <View key={k} className="flex-row justify-between py-2.5 border-b border-[#EEECFA]">
-              <Text className="text-xs font-bold text-[#7A76A6] w-5/12">{k}</Text>
-              <Text className="text-xs font-black text-[#1F1B3D] w-7/12 text-right">
+            <View key={k} className="flex-row justify-between py-2.5 border-b border-brand-cardTint">
+              <Text className="text-xs font-bold text-brand-muted w-5/12">{k}</Text>
+              <Text className="text-xs font-black text-brand-dark w-7/12 text-right">
                 {v !== null && typeof v === "object" ? JSON.stringify(v) : String(v ?? "-")}
               </Text>
             </View>
@@ -770,7 +770,7 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
     <ScreenContainer webHeader={<WebPageHeader title="Employee Directory" subtitle={`${filtered.length} of ${rows.length} employees`} onBack={() => (navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate("Home"))}><Badge label="Admin only" tone="primary" /><Btn label="Add" variant="secondary" onPress={() => { setAddDraft(ADD_DEFAULTS); setShowAdd(true); }} /><Btn label="Export" onPress={() => setShowExportModal(true)} disabled={rows.length === 0} busy={isExporting} icon={<Download size={15} color="#FFFFFF" />} /></WebPageHeader>}>
       {/* header */}
       {!isWebDesktop && (
-      <View className="bg-[#5B4FD1] rounded-3xl pt-4 pb-6 px-5 mb-4 relative overflow-hidden">
+      <View className="bg-brand-primary rounded-3xl pt-4 pb-6 px-5 mb-4 relative overflow-hidden">
         <View className="flex-row items-center justify-between mb-3">
           <TouchableOpacity
             onPress={() => (navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate("Home"))}
@@ -799,7 +799,7 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
             {isExporting ? <ActivityIndicator size="small" color="#5B4FD1" /> : (
               <>
                 <Download size={14} color="#5B4FD1" />
-                <Text className="text-[#5B4FD1] text-xs font-black ml-1.5 uppercase">Export</Text>
+                <Text className="text-brand-primary text-xs font-black ml-1.5 uppercase">Export</Text>
               </>
             )}
           </TouchableOpacity>
@@ -809,22 +809,22 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
       )}
 
       {/* search */}
-      <View className="bg-white border border-[#E7E4F5] rounded-2xl px-4 py-3 flex-row items-center mb-4">
+      <View className="bg-white border border-brand-border rounded-2xl px-4 py-3 flex-row items-center mb-4">
         <Search size={18} color="#7A76A6" />
         <TextInput value={searchQuery} onChangeText={setSearchQuery}
           placeholder="Search by ID, name or designation..." placeholderTextColor="#A6A2CE"
-          className="flex-1 ml-2.5 text-xs font-bold text-[#1F1B3D]" />
+          className="flex-1 ml-2.5 text-xs font-bold text-brand-dark" />
         {searchQuery.length > 0 && (
           <TouchableOpacity onPress={() => setSearchQuery("")}><X size={16} color="#7A76A6" /></TouchableOpacity>
         )}
       </View>
 
       {/* filters */}
-      <View className="bg-white border border-[#E7E4F5] rounded-3xl p-4 mb-4 gap-4">
+      <View className="bg-white border border-brand-border rounded-3xl p-4 mb-4 gap-4">
         <View className="flex-row items-center justify-between pb-2 border-b border-slate-100">
           <View className="flex-row items-center gap-2">
             <SlidersHorizontal size={15} color="#5B4FD1" />
-            <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-wider">Filters</Text>
+            <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">Filters</Text>
           </View>
           {(selectedDept !== "All" || selectedSalRange !== "All" || selectedYear !== "All") && (
             <TouchableOpacity onPress={() => { setSelectedDept("All"); setSelectedSalRange("All"); setSelectedYear("All"); }}>
@@ -835,7 +835,7 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
         <View className="gap-1.5">
           <View className="flex-row items-center gap-1.5">
             <Building size={12} color="#7A76A6" />
-            <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider">Department</Text>
+            <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider">Department</Text>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
             {departments.map(d => <Chip key={d} on={selectedDept === d} label={d} onPress={() => setSelectedDept(d)} />)}
@@ -844,7 +844,7 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
         <View className="gap-1.5">
           <View className="flex-row items-center gap-1.5">
             <Calendar size={12} color="#7A76A6" />
-            <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider">Joining year</Text>
+            <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider">Joining year</Text>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
             {joinYears.map(y => <Chip key={y} on={selectedYear === y} label={y} onPress={() => setSelectedYear(y)} />)}
@@ -853,7 +853,7 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
         <View className="gap-1.5">
           <View className="flex-row items-center gap-1.5">
             <IndianRupee size={12} color="#7A76A6" />
-            <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider">Monthly salary</Text>
+            <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider">Monthly salary</Text>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
             {SAL_TIERS.map(s => <Chip key={s.value} on={selectedSalRange === s.value} label={s.label} onPress={() => setSelectedSalRange(s.value)} />)}
@@ -863,12 +863,12 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
 
       {/* sort */}
       <View className="flex-row items-center justify-between mb-3 px-1">
-        <Text className="text-[11px] font-black text-[#1F1B3D] uppercase tracking-wider">Sort ({sortOrder.toUpperCase()}):</Text>
+        <Text className="text-[11px] font-black text-brand-dark uppercase tracking-wider">Sort ({sortOrder.toUpperCase()}):</Text>
         <View className="flex-row gap-2">
           {([["name", "Name"], ["salary", "Salary"], ["joinDate", "Joining"]] as const).map(([k, l]) => (
             <TouchableOpacity key={k} onPress={() => handleSortToggle(k)}
-              className={`px-3 py-1 rounded-lg border ${sortBy === k ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-white border-[#E7E4F5]"}`}>
-              <Text className={`text-[10px] font-black ${sortBy === k ? "text-white" : "text-[#1F1B3D]"}`}>
+              className={`px-3 py-1 rounded-lg border ${sortBy === k ? "bg-brand-primary border-brand-primary" : "bg-white border-brand-border"}`}>
+              <Text className={`text-[10px] font-black ${sortBy === k ? "text-white" : "text-brand-dark"}`}>
                 {l} {sortBy === k ? (sortOrder === "asc" ? "↑" : "↓") : ""}
               </Text>
             </TouchableOpacity>
@@ -877,20 +877,20 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
       </View>
 
       {/* table */}
-      <View className="bg-white border border-[#E7E4F5] rounded-3xl overflow-hidden mb-8">
+      <View className="bg-white border border-brand-border rounded-3xl overflow-hidden mb-8">
         {loading ? (
           <View className="py-16 items-center"><ActivityIndicator color="#5B4FD1" /></View>
         ) : loadError ? (
           <View className="py-12 items-center px-6">
             <Text className="text-xs font-bold text-[#E4453C] text-center mb-3">{loadError}</Text>
-            <TouchableOpacity onPress={() => loadList()} className="bg-[#5B4FD1] px-5 py-2.5 rounded-xl">
+            <TouchableOpacity onPress={() => loadList()} className="bg-brand-primary px-5 py-2.5 rounded-xl">
               <Text className="text-white text-xs font-black">Try again</Text>
             </TouchableOpacity>
           </View>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={Platform.OS === "web" ? { minWidth: "100%" } : undefined}>
             <View className="web:lg:flex-1">
-              <View className="flex-row bg-[#150F38] px-4 py-3.5 items-center">
+              <View className="flex-row bg-brand-hero px-4 py-3.5 items-center">
                 <Text className="text-white text-[11px] font-black uppercase tracking-wider w-24 web:lg:flex-1">Emp ID</Text>
                 <Text className="text-white text-[11px] font-black uppercase tracking-wider w-44 web:lg:flex-[2]">Employee</Text>
                 <Text className="text-white text-[11px] font-black uppercase tracking-wider w-28 web:lg:flex-1">Department</Text>
@@ -900,19 +900,19 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
               </View>
               {filtered.length > 0 ? filtered.map((r, idx) => (
                 <TouchableOpacity key={r.empId} onPress={() => openDetail(r.empId)} activeOpacity={0.7}
-                  className={`flex-row px-4 py-3.5 items-center border-b border-[#E7E4F5] ${idx % 2 === 1 ? "bg-[#F6F5FC]" : "bg-white"}`}>
-                  <Text className="text-xs font-black text-[#5B4FD1] w-24 web:lg:flex-1">{r.empId}</Text>
+                  className={`flex-row px-4 py-3.5 items-center border-b border-brand-border ${idx % 2 === 1 ? "bg-brand-canvas" : "bg-white"}`}>
+                  <Text className="text-xs font-black text-brand-primary w-24 web:lg:flex-1">{r.empId}</Text>
                   <View className="w-44 web:lg:flex-[2] pr-2">
-                    <Text className="text-xs font-black text-[#1F1B3D]" numberOfLines={1}>{r.name}</Text>
-                    <Text className="text-[10px] font-semibold text-[#7A76A6]" numberOfLines={1}>{r.designation || "-"}</Text>
+                    <Text className="text-xs font-black text-brand-dark" numberOfLines={1}>{r.name}</Text>
+                    <Text className="text-[10px] font-semibold text-brand-muted" numberOfLines={1}>{r.designation || "-"}</Text>
                   </View>
                   <View className="w-28 web:lg:flex-1">
-                    <View className="bg-[#EEECFA] border border-[#5B4FD1]/20 self-start px-2.5 py-0.5 rounded-md">
-                      <Text className="text-[10px] font-bold text-[#5B4FD1]">{r.dept || "-"}</Text>
+                    <View className="bg-brand-cardTint border border-brand-primary/20 self-start px-2.5 py-0.5 rounded-md">
+                      <Text className="text-[10px] font-bold text-brand-primary">{r.dept || "-"}</Text>
                     </View>
                   </View>
-                  <Text className="text-xs font-semibold text-[#7A76A6] w-28 web:lg:flex-1">{r.joinDate || "-"}</Text>
-                  <Text className="text-xs font-black text-[#1F1B3D] w-28 web:lg:flex-1 text-right">{inr(r.salary)}</Text>
+                  <Text className="text-xs font-semibold text-brand-muted w-28 web:lg:flex-1">{r.joinDate || "-"}</Text>
+                  <Text className="text-xs font-black text-brand-dark w-28 web:lg:flex-1 text-right">{inr(r.salary)}</Text>
                   <View className="w-24 web:lg:flex-1 items-center ml-4">
                     <View className={`px-2.5 py-0.5 rounded-full border ${r.status === "Active" ? "bg-[#E7FAEE] border-[#1FAE5C]/20" : "bg-[#FDECEA] border-[#E4453C]/20"}`}>
                       <Text className={`text-[9.5px] font-black ${r.status === "Active" ? "text-[#1FAE5C]" : "text-[#E4453C]"}`}>{r.status}</Text>
@@ -921,7 +921,7 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
                 </TouchableOpacity>
               )) : (
                 <View className="py-12 items-center justify-center w-[700px] web:lg:w-full">
-                  <Text className="text-xs font-bold text-[#7A76A6]">No employees match your filters.</Text>
+                  <Text className="text-xs font-bold text-brand-muted">No employees match your filters.</Text>
                 </View>
               )}
             </View>
@@ -930,14 +930,14 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
       </View>
       {!loading && !loadError && (
         <TouchableOpacity onPress={() => loadList(true)} disabled={refreshing} className="items-center mb-8 -mt-4">
-          <Text className="text-[11px] font-black text-[#5B4FD1]">{refreshing ? "Refreshing..." : "Refresh list"}</Text>
+          <Text className="text-[11px] font-black text-brand-primary">{refreshing ? "Refreshing..." : "Refresh list"}</Text>
         </TouchableOpacity>
       )}
 
       {/* ============ employee detail popup ============ */}
       <Modal visible={openId !== null} animationType="slide" onRequestClose={closeDetail}>
-        <View className="flex-1 bg-[#F6F5FC]">
-          <View className="bg-[#5B4FD1] pt-12 pb-4 px-5 flex-row items-center justify-between">
+        <View className="flex-1 bg-brand-canvas">
+          <View className="bg-brand-primary pt-12 pb-4 px-5 flex-row items-center justify-between">
             <View className="flex-1 pr-3">
               <Text className="text-white text-base font-black" numberOfLines={1}>{detail?.name || openId}</Text>
               <Text className="text-white/80 text-[11px] font-semibold">{openId} · {detail?.designation || "Employee"}</Text>
@@ -952,7 +952,7 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
           ) : detailError ? (
             <View className="flex-1 items-center justify-center px-6">
               <Text className="text-xs font-bold text-[#E4453C] text-center mb-3">{detailError}</Text>
-              <TouchableOpacity onPress={() => openId && openDetail(openId)} className="bg-[#5B4FD1] px-5 py-2.5 rounded-xl">
+              <TouchableOpacity onPress={() => openId && openDetail(openId)} className="bg-brand-primary px-5 py-2.5 rounded-xl">
                 <Text className="text-white text-xs font-black">Try again</Text>
               </TouchableOpacity>
             </View>
@@ -961,8 +961,8 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
               <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 110 }} keyboardShouldPersistTaps="handled">
                 {SECTIONS.map(sec => (
                   <View key={sec.title} className="mb-4">
-                    <Text className="text-[11px] font-black text-[#5B4FD1] uppercase tracking-wider mb-1">{sec.title}</Text>
-                    <View className="bg-white border border-[#E7E4F5] rounded-2xl px-4">
+                    <Text className="text-[11px] font-black text-brand-primary uppercase tracking-wider mb-1">{sec.title}</Text>
+                    <View className="bg-white border border-brand-border rounded-2xl px-4">
                       {sec.fields.map(renderField)}
                     </View>
                   </View>
@@ -972,14 +972,14 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
                   : READ_ONLY_JSON.map(b => renderJsonBlock(b.title, detail[b.key]))}
                 {pwInfo && openId && (
                   <View className="mb-4">
-                    <Text className="text-[11px] font-black text-[#5B4FD1] uppercase tracking-wider mb-1">Login password</Text>
-                    <View className="bg-white border border-[#E7E4F5] rounded-2xl p-4 flex-row items-center justify-between">
+                    <Text className="text-[11px] font-black text-brand-primary uppercase tracking-wider mb-1">Login password</Text>
+                    <View className="bg-white border border-brand-border rounded-2xl p-4 flex-row items-center justify-between">
                       <View className="flex-1 pr-3">
-                        <Text className="text-xs font-black text-[#1F1B3D]">
+                        <Text className="text-xs font-black text-brand-dark">
                           {pwInfo.passwordSet ? "Password set" : "No password yet"}
                           {pwInfo.lockedUntil ? " • locked (wrong passwords)" : ""}
                         </Text>
-                        <Text className="text-[10.5px] font-semibold text-[#7A76A6] mt-0.5">
+                        <Text className="text-[10.5px] font-semibold text-brand-muted mt-0.5">
                           {pwInfo.passwordSet
                             ? `Since ${String(pwInfo.passwordSetAt || "").slice(0, 16).replace("T", " ")}`
                             : "Sets it at the next login with the OTP"}
@@ -995,20 +995,20 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
                     </View>
                   </View>
                 )}
-                <Text className="text-[10px] font-semibold text-[#7A76A6] text-center">
+                <Text className="text-[10px] font-semibold text-brand-muted text-center">
                   Address and bank details are edited with "Edit details" (admin only). Role and password are view-only here. Work settings (shift, leave quota) are on the Add / Edit User page.
                 </Text>
               </ScrollView>
 
-              <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-[#E7E4F5] p-4 flex-row gap-3">
+              <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-brand-border p-4 flex-row gap-3">
                 {editing ? (
                   <>
                     <TouchableOpacity onPress={() => setEditing(false)} disabled={saving}
-                      className="flex-1 py-3.5 rounded-xl items-center border border-[#E7E4F5]">
-                      <Text className="text-xs font-black text-[#1F1B3D]">Cancel</Text>
+                      className="flex-1 py-3.5 rounded-xl items-center border border-brand-border">
+                      <Text className="text-xs font-black text-brand-dark">Cancel</Text>
                     </TouchableOpacity>
                     <TouchableOpacity onPress={save} disabled={saving}
-                      className="flex-1 py-3.5 rounded-xl items-center bg-[#5B4FD1] flex-row justify-center">
+                      className="flex-1 py-3.5 rounded-xl items-center bg-brand-primary flex-row justify-center">
                       {saving ? <ActivityIndicator size="small" color="#FFFFFF" /> : (
                         <>
                           <Save size={14} color="#FFFFFF" />
@@ -1019,7 +1019,7 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
                   </>
                 ) : (
                   <TouchableOpacity onPress={startEdit}
-                    className="flex-1 py-3.5 rounded-xl items-center bg-[#5B4FD1] flex-row justify-center">
+                    className="flex-1 py-3.5 rounded-xl items-center bg-brand-primary flex-row justify-center">
                     <Pencil size={14} color="#FFFFFF" />
                     <Text className="text-xs font-black text-white ml-1.5">Edit details</Text>
                   </TouchableOpacity>
@@ -1032,53 +1032,53 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
 
       {/* ============ add employee ============ */}
       <Modal visible={showAdd} animationType="slide" onRequestClose={() => !adding && setShowAdd(false)}>
-        <View className="flex-1 bg-[#F6F5FC]">
-          <View className="bg-[#5B4FD1] pt-12 pb-4 px-5 flex-row items-center justify-between">
+        <View className="flex-1 bg-brand-canvas">
+          <View className="bg-brand-primary pt-12 pb-4 px-5 flex-row items-center justify-between">
             <Text className="text-white text-base font-black">Add new employee</Text>
             <TouchableOpacity onPress={() => !adding && setShowAdd(false)} className="w-9 h-9 rounded-xl bg-white/20 items-center justify-center">
               <X size={18} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 110 }} keyboardShouldPersistTaps="handled">
-            <View className="bg-white border border-[#E7E4F5] rounded-2xl px-4 mb-4">
+            <View className="bg-white border border-brand-border rounded-2xl px-4 mb-4">
               {ADD_FIELDS.map(f => f.kind === "flag" ? (
                 <TouchableOpacity key={f.key}
                   onPress={() => setAddDraft(d => ({ ...d, [f.key]: d[f.key] === "true" ? "false" : "true" }))}
-                  className="flex-row items-center justify-between py-2.5 border-b border-[#EEECFA]">
-                  <Text className="text-xs font-bold text-[#7A76A6]">{f.label}</Text>
+                  className="flex-row items-center justify-between py-2.5 border-b border-brand-cardTint">
+                  <Text className="text-xs font-bold text-brand-muted">{f.label}</Text>
                   {addDraft[f.key] === "true" ? <CheckSquare size={18} color="#5B4FD1" /> : <Square size={18} color="#CBD5E1" />}
                 </TouchableOpacity>
               ) : f.kind === "date" ? (
-                <View key={f.key} className="py-2 border-b border-[#EEECFA]">
-                  <Text className="text-[10px] font-bold text-[#7A76A6] mb-1">{f.label}</Text>
+                <View key={f.key} className="py-2 border-b border-brand-cardTint">
+                  <Text className="text-[10px] font-bold text-brand-muted mb-1">{f.label}</Text>
                   <DateField
                     value={addDraft[f.key] ?? ""}
                     onChange={(v: string) => setAddDraft(d => ({ ...d, [f.key]: v }))}
                     title={f.label}
                     clearable
-                    boxClassName="bg-[#F6F5FC] border border-[#E7E4F5] rounded-lg px-3 py-2"
+                    boxClassName="bg-brand-canvas border border-brand-border rounded-lg px-3 py-2"
                   />
                 </View>
               ) : (
-                <View key={f.key} className="py-2 border-b border-[#EEECFA]">
-                  <Text className="text-[10px] font-bold text-[#7A76A6] mb-1">{f.label}</Text>
+                <View key={f.key} className="py-2 border-b border-brand-cardTint">
+                  <Text className="text-[10px] font-bold text-brand-muted mb-1">{f.label}</Text>
                   <TextInput value={addDraft[f.key] ?? ""} placeholder={f.hint} placeholderTextColor="#A6A2CE"
                     onChangeText={(v: string) => setAddDraft(d => ({ ...d, [f.key]: v }))}
                     keyboardType={f.kind === "money" ? "decimal-pad" : "default"} autoCapitalize="none"
-                    className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-lg px-3 py-2 text-xs font-bold text-[#1F1B3D]" />
+                    className="bg-brand-canvas border border-brand-border rounded-lg px-3 py-2 text-xs font-bold text-brand-dark" />
                 </View>
               ))}
             </View>
 
             <PersonalEditor pd={addPd} setPd={setAddPd} />
 
-            <Text className="text-[10px] font-semibold text-[#7A76A6] text-center">
+            <Text className="text-[10px] font-semibold text-brand-muted text-center">
               Work settings are added on the Add / Edit User page. The login password is not set here.
             </Text>
           </ScrollView>
-          <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-[#E7E4F5] p-4">
+          <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-brand-border p-4">
             <TouchableOpacity onPress={submitAdd} disabled={adding}
-              className="py-3.5 rounded-xl items-center bg-[#5B4FD1] flex-row justify-center">
+              className="py-3.5 rounded-xl items-center bg-brand-primary flex-row justify-center">
               {adding ? <ActivityIndicator size="small" color="#FFFFFF" /> : (
                 <Text className="text-xs font-black text-white">Add employee</Text>
               )}
@@ -1091,24 +1091,24 @@ export default function UserDirectoryScreen({ navigation, route }: any) {
       <Modal visible={showExportModal} transparent animationType="fade">
         <TouchableOpacity activeOpacity={1} onPress={() => setShowExportModal(false)}
           className="flex-1 bg-black/40 justify-center items-center p-4">
-          <View className="w-full max-w-md bg-white border border-[#E7E4F5] rounded-3xl p-6 gap-4 max-h-[85%]">
+          <View className="w-full max-w-md bg-white border border-brand-border rounded-3xl p-6 gap-4 max-h-[85%]">
             <View className="flex-row items-center justify-between pb-3 border-b border-slate-100">
               <View>
-                <Text className="text-base font-black text-[#1F1B3D]">Select Columns</Text>
-                <Text className="text-[11px] font-semibold text-[#7A76A6]">Uses the filters you set above</Text>
+                <Text className="text-base font-black text-brand-dark">Select Columns</Text>
+                <Text className="text-[11px] font-semibold text-brand-muted">Uses the filters you set above</Text>
               </View>
               <TouchableOpacity onPress={() => setShowExportModal(false)}><X size={18} color="#7A76A6" /></TouchableOpacity>
             </View>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
               {exportColumns.map(col => (
                 <TouchableOpacity key={col.key} onPress={() => toggleColumn(col.key)}
-                  className="flex-row items-center justify-between bg-[#F6F5FC] border border-[#E7E4F5] p-3.5 rounded-xl">
-                  <Text className="text-xs font-black text-[#1F1B3D]">{col.label}</Text>
+                  className="flex-row items-center justify-between bg-brand-canvas border border-brand-border p-3.5 rounded-xl">
+                  <Text className="text-xs font-black text-brand-dark">{col.label}</Text>
                   {col.selected ? <CheckSquare size={18} color="#5B4FD1" /> : <Square size={18} color="#CBD5E1" />}
                 </TouchableOpacity>
               ))}
             </ScrollView>
-            <TouchableOpacity onPress={handleExport} className="bg-[#5B4FD1] py-4 rounded-xl items-center">
+            <TouchableOpacity onPress={handleExport} className="bg-brand-primary py-4 rounded-xl items-center">
               <Text className="text-white text-xs font-black uppercase tracking-wider">Download Excel File</Text>
             </TouchableOpacity>
           </View>

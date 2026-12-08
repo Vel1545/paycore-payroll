@@ -70,6 +70,9 @@ function openScreenFor(navigation: Nav, data: any) {
   else if (type === "SHIFT_REMINDER") navigation.navigate("PunchClock");
   // admin: a staff member raised a request
   else if (type === "REQUEST") navigation.navigate("Approvals");
+  // admin completed the salary payment -> My payslip of that month
+  else if (type === "PAYSLIP")
+    navigation.navigate("MyHub", { initialTab: "payslip", month: data?.month ? String(data.month) : undefined });
   // birthday of the day, a wish you received, a new achievement -> the Celebrations page
   else if (CELEBRATION_KINDS.has(String(data?.kind || ""))) navigation.navigate("Celebrations");
   // approval results, announcements, celebrations, "location shared" ...

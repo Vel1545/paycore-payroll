@@ -27,10 +27,12 @@ interface Data {
   weekLopDays: number; ledger: Record<string, any> | null; days: Day[];
 }
 
-type Filter = "ALL" | "ABSENT" | "OFFS" | "HOLIDAY" | "LEAVE";
+type Filter = "ALL" | "ABSENT" | "HALF" | "OFFS" | "HOLIDAY" | "LEAVE";
+// Same grouping as the cards above: a half day is a worked day (counted under Present), never under Absent.
 const FILTERS: { key: Filter; label: string; match: (s: string) => boolean }[] = [
   { key: "ALL", label: "All", match: () => true },
-  { key: "ABSENT", label: "Absent", match: (s) => ["ABSENT", "NO_PUNCH", "OPEN_CHECKOUT", "HALF_DAY"].includes(s) },
+  { key: "ABSENT", label: "Absent", match: (s) => ["ABSENT", "NO_PUNCH"].includes(s) },
+  { key: "HALF", label: "Half day", match: (s) => s === "HALF_DAY" },
   { key: "OFFS", label: "Week offs", match: (s) => ["FIXED_OFF", "FLEX_OFF", "FLEX_PENDING"].includes(s) },
   { key: "HOLIDAY", label: "Holidays", match: (s) => s === "HOLIDAY" },
   { key: "LEAVE", label: "Leave", match: (s) => s === "LEAVE" },

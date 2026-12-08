@@ -130,31 +130,31 @@ export default function PolicyAcceptanceScreen({ empId, onAccepted, onLogout }: 
 
   if (loading) {
     return (
-      <View className="flex-1 justify-center items-center bg-[#F6F5FC]">
+      <View className="flex-1 justify-center items-center bg-brand-canvas">
         <ActivityIndicator size="large" color="#5B4FD1" />
-        <Text className="text-xs font-bold text-[#7A76A6] mt-3">Loading company policies...</Text>
+        <Text className="text-xs font-bold text-brand-muted mt-3">Loading company policies...</Text>
       </View>
     );
   }
 
   if (loadError) {
     return (
-      <View className="flex-1 justify-center items-center bg-[#F6F5FC] px-8">
+      <View className="flex-1 justify-center items-center bg-brand-canvas px-8">
         <ShieldCheck size={40} color="#5B4FD1" />
-        <Text className="text-base font-black text-[#1F1B3D] mt-3 text-center">Company policies</Text>
-        <Text className="text-xs font-semibold text-[#7A76A6] mt-2 text-center">{loadError}</Text>
-        <TouchableOpacity onPress={load} className="bg-[#5B4FD1] rounded-xl px-6 py-3 mt-5 active:opacity-90">
+        <Text className="text-base font-black text-brand-dark mt-3 text-center">Company policies</Text>
+        <Text className="text-xs font-semibold text-brand-muted mt-2 text-center">{loadError}</Text>
+        <TouchableOpacity onPress={load} className="bg-brand-primary rounded-xl px-6 py-3 mt-5 active:opacity-90">
           <Text className="text-white font-black text-xs uppercase tracking-wider">Retry</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={onLogout} className="mt-4">
-          <Text className="text-xs font-bold text-[#7A76A6]">Log out</Text>
+          <Text className="text-xs font-bold text-brand-muted">Log out</Text>
         </TouchableOpacity>
       </View>
     );
   }
 
   return (
-    <KeyboardAvoidingView className="flex-1 bg-[#F6F5FC]" behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView className="flex-1 bg-brand-canvas" behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView
         contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 32, paddingHorizontal: 16 }}
         keyboardShouldPersistTaps="handled"
@@ -163,19 +163,19 @@ export default function PolicyAcceptanceScreen({ empId, onAccepted, onLogout }: 
           <View className="flex-row items-center justify-between mb-3">
             <View className="flex-row items-center">
               <ShieldCheck size={22} color="#5B4FD1" />
-              <Text className="text-lg font-black text-[#1F1B3D] ml-2">Company Policies</Text>
+              <Text className="text-lg font-black text-brand-dark ml-2">Company Policies</Text>
             </View>
             <TouchableOpacity onPress={onLogout} className="flex-row items-center px-2 py-1">
               <LogOut size={14} color="#7A76A6" />
-              <Text className="text-[11px] font-bold text-[#7A76A6] ml-1">Log out</Text>
+              <Text className="text-[11px] font-bold text-brand-muted ml-1">Log out</Text>
             </TouchableOpacity>
           </View>
 
-          <View className="bg-white border border-[#E7E4F5] rounded-2xl p-4 mb-4">
-            <Text className="text-sm font-black text-[#1F1B3D]">
+          <View className="bg-white border border-brand-border rounded-2xl p-4 mb-4">
+            <Text className="text-sm font-black text-brand-dark">
               Welcome{employeeName ? `, ${employeeName}` : ""}!
             </Text>
-            <Text className="text-xs font-semibold text-[#7A76A6] mt-1.5 leading-5">
+            <Text className="text-xs font-semibold text-brand-muted mt-1.5 leading-5">
               Before you start, please read the {companyName || "company"} policies below. Open each policy, tick "I have
               read and agree", then type your full name as your e-signature. You can check in after accepting.
             </Text>
@@ -187,25 +187,25 @@ export default function PolicyAcceptanceScreen({ empId, onAccepted, onLogout }: 
             return (
               <View
                 key={p.id}
-                className={`bg-white rounded-2xl mb-3 border ${isTicked ? "border-emerald-300" : "border-[#E7E4F5]"}`}
+                className={`bg-white rounded-2xl mb-3 border ${isTicked ? "border-emerald-300" : "border-brand-border"}`}
               >
                 <TouchableOpacity onPress={() => toggleOpen(p.id)} className="flex-row items-center p-4" activeOpacity={0.8}>
                   <View className="flex-1 pr-2">
-                    <Text className="text-[10px] font-black text-[#5B4FD1] uppercase tracking-wider">
+                    <Text className="text-[10px] font-black text-brand-primary uppercase tracking-wider">
                       {i + 1}. {p.category || "Policy"}
                     </Text>
-                    <Text className="text-sm font-black text-[#1F1B3D] mt-0.5">{p.title}</Text>
-                    {!!p.summary && <Text className="text-[11px] font-semibold text-[#7A76A6] mt-0.5">{p.summary}</Text>}
+                    <Text className="text-sm font-black text-brand-dark mt-0.5">{p.title}</Text>
+                    {!!p.summary && <Text className="text-[11px] font-semibold text-brand-muted mt-0.5">{p.summary}</Text>}
                   </View>
                   {isOpen ? <ChevronUp size={18} color="#7A76A6" /> : <ChevronDown size={18} color="#7A76A6" />}
                 </TouchableOpacity>
 
                 {isOpen && (
                   <View className="px-4 pb-3">
-                    <View className="bg-[#F6F5FC] rounded-xl p-3">
-                      <Text className="text-xs font-medium text-[#1F1B3D] leading-5">{p.body}</Text>
+                    <View className="bg-brand-canvas rounded-xl p-3">
+                      <Text className="text-xs font-medium text-brand-dark leading-5">{p.body}</Text>
                     </View>
-                    <Text className="text-[10px] font-semibold text-[#A6A2CE] mt-1.5">
+                    <Text className="text-[10px] font-semibold text-brand-low mt-1.5">
                       {p.code} - version {p.version}
                     </Text>
                   </View>
@@ -217,7 +217,7 @@ export default function PolicyAcceptanceScreen({ empId, onAccepted, onLogout }: 
                   activeOpacity={0.8}
                 >
                   {isTicked ? <CheckSquare size={18} color="#059669" /> : <Square size={18} color={opened[p.id] ? "#5B4FD1" : "#CBD5E1"} />}
-                  <Text className={`text-xs font-bold ml-2 ${opened[p.id] ? "text-[#1F1B3D]" : "text-slate-400"}`}>
+                  <Text className={`text-xs font-bold ml-2 ${opened[p.id] ? "text-brand-dark" : "text-slate-400"}`}>
                     I have read and agree{p.mandatory ? "" : " (optional)"}
                   </Text>
                 </TouchableOpacity>
@@ -225,12 +225,12 @@ export default function PolicyAcceptanceScreen({ empId, onAccepted, onLogout }: 
             );
           })}
 
-          <View className="bg-white border border-[#E7E4F5] rounded-2xl p-4 mt-1">
+          <View className="bg-white border border-brand-border rounded-2xl p-4 mt-1">
             <View className="flex-row items-center mb-1">
               <PenLine size={14} color="#5B4FD1" />
-              <Text className="text-xs font-black text-[#5B4FD1] ml-1.5">E-signature</Text>
+              <Text className="text-xs font-black text-brand-primary ml-1.5">E-signature</Text>
             </View>
-            <Text className="text-[11px] font-semibold text-[#7A76A6] mb-2">
+            <Text className="text-[11px] font-semibold text-brand-muted mb-2">
               Type your full name{employeeName ? ` exactly as: ${employeeName}` : ""}. This is recorded with the date, time and
               this phone as your acceptance.
             </Text>
@@ -241,7 +241,7 @@ export default function PolicyAcceptanceScreen({ empId, onAccepted, onLogout }: 
               placeholderTextColor="#A6A2CE"
               autoCapitalize="words"
               autoCorrect={false}
-              className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-sm font-bold text-[#1F1B3D]"
+              className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-sm font-bold text-brand-dark"
             />
 
             {mandatoryLeft > 0 && (
@@ -254,7 +254,7 @@ export default function PolicyAcceptanceScreen({ empId, onAccepted, onLogout }: 
             <TouchableOpacity
               onPress={submit}
               disabled={!canSubmit}
-              className={`rounded-xl py-3.5 mt-3 items-center ${canSubmit ? "bg-[#5B4FD1] active:opacity-90" : "bg-slate-300"}`}
+              className={`rounded-xl py-3.5 mt-3 items-center ${canSubmit ? "bg-brand-primary active:opacity-90" : "bg-slate-300"}`}
             >
               {busy ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />

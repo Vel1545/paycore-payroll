@@ -51,9 +51,9 @@ export default function PayslipScreen({ navigation }: PayslipScreenProps) {
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => navigation.navigate("SalaryView")}
-          className="flex-row items-center justify-between bg-[#EEECFA] border border-[#5B4FD1]/20 rounded-2xl px-4 py-3 mb-4"
+          className="flex-row items-center justify-between bg-brand-cardTint border border-brand-primary/20 rounded-2xl px-4 py-3 mb-4"
         >
-          <Text className="text-xs font-black text-[#5B4FD1] uppercase tracking-wider">View all employees' salary</Text>
+          <Text className="text-xs font-black text-brand-primary uppercase tracking-wider">View all employees' salary</Text>
           <ChevronRight size={16} color="#5B4FD1" />
         </TouchableOpacity>
       )}

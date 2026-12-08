@@ -19,7 +19,7 @@ export const getOrCreateDeviceId = async (): Promise<string> => {
 };
 
 export const saveUserSession = async (token: string, sessionToken: string, user: any) => {
-  await AsyncStorage.setItem("jwt_token", token);
+  await setAuthToken(token); // phone: encrypted store, never plain AsyncStorage
   await AsyncStorage.setItem(SESSION_TOKEN_KEY, sessionToken);
   await AsyncStorage.setItem(VERIFIED_EMP_ID_KEY, user.empId);
   await AsyncStorage.setItem("user_profile", JSON.stringify(user));
@@ -99,5 +99,6 @@ export const clearActiveSessionOnly = async () => {
 
 // Full wipe (e.g. app uninstall or unregister)
 export const fullReset = async () => {
+  await setAuthToken(null); // the token is in the secure store, which AsyncStorage.clear() does not touch
   await AsyncStorage.clear();
 };

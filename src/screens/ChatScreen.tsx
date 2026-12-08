@@ -895,14 +895,14 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
 
   // notice text with @Name highlighted
   const renderAnnouncementText = (text: string) => {
-    const base = "text-xs font-medium text-[#7A76A6] leading-relaxed mb-2.5";
+    const base = "text-xs font-medium text-brand-muted leading-relaxed mb-2.5";
     if (!mentionRegex || !text.includes("@")) return <Text className={base}>{text}</Text>;
     const parts = text.split(mentionRegex);
     return (
       <Text className={base}>
         {parts.map((part, i) =>
           i % 2 === 1 ? (
-            <Text key={i} className="font-black text-[#5B4FD1]">{part}</Text>
+            <Text key={i} className="font-black text-brand-primary">{part}</Text>
           ) : (
             part
           )
@@ -1095,14 +1095,14 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
   };
 
   const renderMessageText = (text: string, isSelf: boolean) => {
-    const base = `text-xs font-medium leading-relaxed ${isSelf ? "text-white" : "text-[#1F1B3D]"}`;
+    const base = `text-xs font-medium leading-relaxed ${isSelf ? "text-white" : "text-brand-dark"}`;
     if (!mentionRegex || !text.includes("@")) return <Text className={base}>{text}</Text>;
     const parts = text.split(mentionRegex); // odd positions are the @Name pieces
     return (
       <Text className={base}>
         {parts.map((part, i) =>
           i % 2 === 1 ? (
-            <Text key={i} className={isSelf ? "font-black underline text-white" : "font-black text-[#5B4FD1]"}>
+            <Text key={i} className={isSelf ? "font-black underline text-white" : "font-black text-brand-primary"}>
               {part}
             </Text>
           ) : (
@@ -1121,8 +1121,8 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
       <ScreenContainer scrollable={false} fullWidth={true}>
         <View className="flex-1 items-center justify-center p-8">
           <MessageSquare size={36} color="#A6A2CE" />
-          <Text className="text-sm font-black text-[#1F1B3D] mt-3 text-center">Please sign in again</Text>
-          <Text className="text-xs text-[#7A76A6] text-center mt-1">Your employee ID is missing, so chat cannot open.</Text>
+          <Text className="text-sm font-black text-brand-dark mt-3 text-center">Please sign in again</Text>
+          <Text className="text-xs text-brand-muted text-center mt-1">Your employee ID is missing, so chat cannot open.</Text>
         </View>
       </ScreenContainer>
     );
@@ -1161,7 +1161,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
         {/* 1. TOP PURPLE BANNER HEADER                                               */}
         {/* ========================================================================= */}
         {!isWebDesktop && (
-        <View className="bg-[#5B4FD1] rounded-3xl p-4 mb-3 shadow-xs flex-row items-center justify-between shrink-0">
+        <View className="bg-brand-primary rounded-3xl p-4 mb-3 shadow-xs flex-row items-center justify-between shrink-0">
           <View className="flex-row items-center gap-2.5">
             <TouchableOpacity
               onPress={() => {
@@ -1185,7 +1185,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                 className="bg-white px-3 py-1.5 rounded-full flex-row items-center shadow-xs active:opacity-90"
               >
                 <PlusCircle size={13} color="#5B4FD1" />
-                <Text className="text-[#5B4FD1] text-xs font-black ml-1">Post Notice</Text>
+                <Text className="text-brand-primary text-xs font-black ml-1">Post Notice</Text>
               </TouchableOpacity>
             )}
             <View className="bg-white/15 border border-white/25 px-2.5 py-1 rounded-full">
@@ -1199,15 +1199,15 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
         {/* 2. MODE SWITCH: CHATS vs ANNOUNCEMENTS                                    */}
         {/* ========================================================================= */}
         {!(activeTab === "channels" && chatOpen) && (
-        <View className="web:lg:self-start web:lg:w-[420px] flex-row bg-white p-1 rounded-2xl mb-3 border border-[#E7E4F5] shadow-xs shrink-0">
+        <View className="web:lg:self-start web:lg:w-[420px] flex-row bg-white p-1 rounded-2xl mb-3 border border-brand-border shadow-xs shrink-0">
           <TouchableOpacity
             onPress={() => setActiveTab("channels")}
             className={`flex-1 py-2 rounded-xl items-center flex-row justify-center ${
-              activeTab === "channels" ? "bg-[#5B4FD1] shadow-xs" : ""
+              activeTab === "channels" ? "bg-brand-primary shadow-xs" : ""
             }`}
           >
             <MessageSquare size={13} color={activeTab === "channels" ? "#FFFFFF" : "#7A76A6"} />
-            <Text className={`text-xs font-black ml-1.5 ${activeTab === "channels" ? "text-white" : "text-[#7A76A6]"}`}>
+            <Text className={`text-xs font-black ml-1.5 ${activeTab === "channels" ? "text-white" : "text-brand-muted"}`}>
               Chats & Groups
             </Text>
           </TouchableOpacity>
@@ -1215,12 +1215,12 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
           <TouchableOpacity
             onPress={() => setActiveTab("announcements")}
             className={`flex-1 py-2 rounded-xl items-center flex-row justify-center ${
-              activeTab === "announcements" ? "bg-[#5B4FD1] shadow-xs" : ""
+              activeTab === "announcements" ? "bg-brand-primary shadow-xs" : ""
             }`}
           >
             <Megaphone size={13} color={activeTab === "announcements" ? "#FFFFFF" : "#7A76A6"} />
             <Text
-              className={`text-xs font-black ml-1.5 ${activeTab === "announcements" ? "text-white" : "text-[#7A76A6]"}`}
+              className={`text-xs font-black ml-1.5 ${activeTab === "announcements" ? "text-white" : "text-brand-muted"}`}
             >
               Broadcasts ({announcements.length})
             </Text>
@@ -1234,21 +1234,21 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
         {activeTab === "channels" && !chatOpen && (
           <View className="flex-1 min-h-0 flex-col">
             <View className="flex-row items-center justify-between mb-2 px-1 shrink-0">
-              <Text className="text-[10px] font-black text-[#1F1B3D] uppercase tracking-wider">
+              <Text className="text-[10px] font-black text-brand-dark uppercase tracking-wider">
                 Chats ({channels.length + dmPartners.length})
               </Text>
               <View className="flex-row items-center">
                 <TouchableOpacity
                   onPress={() => setShowDmModal(true)}
-                  className="flex-row items-center px-3 py-1.5 rounded-2xl border border-[#5B4FD1] bg-[#EEECFA]"
+                  className="flex-row items-center px-3 py-1.5 rounded-2xl border border-brand-primary bg-brand-cardTint"
                 >
                   <Search size={13} color="#5B4FD1" />
-                  <Text className="text-xs font-black text-[#5B4FD1] ml-1.5">New chat</Text>
+                  <Text className="text-xs font-black text-brand-primary ml-1.5">New chat</Text>
                 </TouchableOpacity>
                 {isAdmin && (
                   <TouchableOpacity
                     onPress={openCreateGroup}
-                    className="w-8 h-8 bg-[#5B4FD1] rounded-xl items-center justify-center shadow-xs active:opacity-90 ml-2"
+                    className="w-8 h-8 bg-brand-primary rounded-xl items-center justify-center shadow-xs active:opacity-90 ml-2"
                   >
                     <Plus size={15} color="#FFFFFF" />
                   </TouchableOpacity>
@@ -1257,7 +1257,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
             </View>
 
             <ScrollView
-              className="flex-1 min-h-0 bg-white border border-[#E7E4F5] rounded-3xl"
+              className="flex-1 min-h-0 bg-white border border-brand-border rounded-3xl"
               contentContainerStyle={{ paddingVertical: 4 }}
               showsVerticalScrollIndicator={true}
             >
@@ -1268,9 +1268,9 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                   <TouchableOpacity
                     key={ch.id}
                     onPress={() => handleSelectChannel(ch.id)}
-                    className="flex-row items-center px-4 py-3 border-b border-[#F1EFFA] active:bg-[#F6F5FC]"
+                    className="flex-row items-center px-4 py-3 border-b border-[#F1EFFA] active:bg-brand-canvas"
                   >
-                    <View className="w-11 h-11 rounded-full bg-[#EEECFA] items-center justify-center mr-3">
+                    <View className="w-11 h-11 rounded-full bg-brand-cardTint items-center justify-center mr-3">
                       {ch.type === "GENERAL" ? (
                         <Globe size={18} color="#5B4FD1" />
                       ) : ch.type === "DEPARTMENT" ? (
@@ -1280,10 +1280,10 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                       )}
                     </View>
                     <View className="flex-1 min-w-0">
-                      <Text className={`text-sm text-[#1F1B3D] ${unread > 0 ? "font-black" : "font-bold"}`} numberOfLines={1}>
+                      <Text className={`text-sm text-brand-dark ${unread > 0 ? "font-black" : "font-bold"}`} numberOfLines={1}>
                         {ch.name}
                       </Text>
-                      <Text className="text-[11px] font-medium text-[#7A76A6]" numberOfLines={1}>
+                      <Text className="text-[11px] font-medium text-brand-muted" numberOfLines={1}>
                         {channelSubtitle(ch, ch.memberCount)}
                       </Text>
                     </View>
@@ -1299,7 +1299,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                 );
               })}
               {channelsLoaded && channels.length === 0 && (
-                <Text className="text-xs font-semibold text-[#7A76A6] px-4 py-3">No groups yet</Text>
+                <Text className="text-xs font-semibold text-brand-muted px-4 py-3">No groups yet</Text>
               )}
 
               {/* People you chat with */}
@@ -1309,17 +1309,17 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                   <TouchableOpacity
                     key={person.empId}
                     onPress={() => handleSelectDirectUser(person)}
-                    className="flex-row items-center px-4 py-3 border-b border-[#F1EFFA] active:bg-[#F6F5FC]"
+                    className="flex-row items-center px-4 py-3 border-b border-[#F1EFFA] active:bg-brand-canvas"
                   >
-                    <View className="w-11 h-11 rounded-full bg-[#EEECFA] items-center justify-center mr-3">
-                      <Text className="text-sm font-black text-[#5B4FD1]">{initial(person.name)}</Text>
+                    <View className="w-11 h-11 rounded-full bg-brand-cardTint items-center justify-center mr-3">
+                      <Text className="text-sm font-black text-brand-primary">{initial(person.name)}</Text>
                     </View>
                     <View className="flex-1 min-w-0">
-                      <Text className={`text-sm text-[#1F1B3D] ${unread > 0 ? "font-black" : "font-bold"}`} numberOfLines={1}>
+                      <Text className={`text-sm text-brand-dark ${unread > 0 ? "font-black" : "font-bold"}`} numberOfLines={1}>
                         {person.name}
                       </Text>
                       <Text
-                        className={`text-[11px] ${unread > 0 ? "font-bold text-[#1F1B3D]" : "font-medium text-[#7A76A6]"}`}
+                        className={`text-[11px] ${unread > 0 ? "font-bold text-brand-dark" : "font-medium text-brand-muted"}`}
                         numberOfLines={1}
                       >
                         {last || person.department || person.empId}
@@ -1337,7 +1337,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                 );
               })}
               {dmPartners.length === 0 && (
-                <Text className="text-[11px] font-semibold text-[#7A76A6] px-4 py-3">
+                <Text className="text-[11px] font-semibold text-brand-muted px-4 py-3">
                   No personal chats yet. Tap New chat to start one.
                 </Text>
               )}
@@ -1347,16 +1347,19 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
 
         {activeTab === "channels" && chatOpen && (
           <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : undefined}
+            // "padding" on BOTH platforms: Expo apps are edge-to-edge on Android, so the window no longer
+            // resizes for the keyboard - without a behavior the composer stays hidden under it.
+            // (Web has no on-screen keyboard to avoid.)
+            behavior={Platform.OS === "web" ? undefined : "padding"}
             className="flex-1 min-h-0 flex-col"
           >
             {/* Active conversation sub-header */}
-            <View className="bg-white border-t border-x border-[#E7E4F5] px-4 py-2.5 rounded-t-3xl flex-row items-center justify-between shrink-0 shadow-xs">
+            <View className="bg-white border-t border-x border-brand-border px-4 py-2.5 rounded-t-3xl flex-row items-center justify-between shrink-0 shadow-xs">
               <View className="flex-row items-center flex-1 mr-2">
                 <TouchableOpacity onPress={closeChat} className="w-8 h-8 items-center justify-center mr-1 active:opacity-70">
                   <ChevronLeft size={20} color="#5B4FD1" />
                 </TouchableOpacity>
-                <View className="w-8 h-8 rounded-full bg-[#EEECFA] items-center justify-center mr-2.5">
+                <View className="w-8 h-8 rounded-full bg-brand-cardTint items-center justify-center mr-2.5">
                   {chatType === "direct" ? (
                     <User size={15} color="#5B4FD1" />
                   ) : currentChannel?.type === "GENERAL" ? (
@@ -1368,10 +1371,10 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                   )}
                 </View>
                 <View className="flex-1">
-                  <Text className="text-xs font-black text-[#1F1B3D]" numberOfLines={1}>
+                  <Text className="text-xs font-black text-brand-dark" numberOfLines={1}>
                     {chatType === "direct" ? activeDirectUser?.name : currentChannel?.name || "Loading..."}
                   </Text>
-                  <Text className="text-[10px] text-[#7A76A6] font-semibold" numberOfLines={1}>
+                  <Text className="text-[10px] text-brand-muted font-semibold" numberOfLines={1}>
                     {chatType === "direct"
                       ? `${activeDirectUser?.department || "Employee"} • ${activeDirectUser?.empId}`
                       : channelSubtitle(currentChannel, memberCount)}
@@ -1390,38 +1393,40 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
               {chatType === "groups" && (
                 <TouchableOpacity
                   onPress={openMembers}
-                  className="bg-[#F6F5FC] border border-[#E7E4F5] px-2.5 py-1 rounded-xl flex-row items-center"
+                  className="bg-brand-canvas border border-brand-border px-2.5 py-1 rounded-xl flex-row items-center"
                 >
                   <Users size={12} color="#5B4FD1" />
-                  <Text className="text-[10px] text-[#5B4FD1] font-black ml-1">Members</Text>
+                  <Text className="text-[10px] text-brand-primary font-black ml-1">Members</Text>
                 </TouchableOpacity>
               )}
             </View>
 
             {/* Main chat stream */}
-            <View className="flex-1 min-h-0 bg-[#F6F5FC] border-x border-b border-[#E7E4F5] rounded-b-3xl p-3 flex-col justify-between overflow-hidden shadow-xs">
+            <View className="flex-1 min-h-0 bg-brand-canvas border-x border-b border-brand-border rounded-b-3xl p-3 flex-col justify-between overflow-hidden shadow-xs">
               <ScrollView
                 ref={scrollViewRef}
                 showsVerticalScrollIndicator={true}
                 className="flex-1 min-h-0"
                 contentContainerStyle={{ paddingBottom: 16, flexGrow: 1 }}
                 onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
+                // the keyboard opening shrinks the list: keep the latest messages in view above the composer
+                onLayout={() => scrollViewRef.current?.scrollToEnd({ animated: false })}
               >
                 {roomError ? (
                   <View className="flex-1 py-14 items-center justify-center">
                     <Lock size={22} color="#A6A2CE" />
-                    <Text className="text-xs font-black text-[#1F1B3D] mt-2">{roomError}</Text>
-                    <Text className="text-[11px] font-semibold text-[#7A76A6] mt-0.5">
+                    <Text className="text-xs font-black text-brand-dark mt-2">{roomError}</Text>
+                    <Text className="text-[11px] font-semibold text-brand-muted mt-0.5">
                       Ask an administrator to add you.
                     </Text>
                   </View>
                 ) : messages.length === 0 ? (
                   <View className="flex-1 py-14 items-center justify-center">
-                    <View className="w-12 h-12 rounded-full bg-white border border-[#E7E4F5] items-center justify-center mb-2 shadow-xs">
+                    <View className="w-12 h-12 rounded-full bg-white border border-brand-border items-center justify-center mb-2 shadow-xs">
                       <MessageSquare size={22} color="#A6A2CE" />
                     </View>
-                    <Text className="text-xs font-black text-[#1F1B3D]">Start the conversation</Text>
-                    <Text className="text-[11px] font-semibold text-[#7A76A6] mt-0.5">
+                    <Text className="text-xs font-black text-brand-dark">Start the conversation</Text>
+                    <Text className="text-[11px] font-semibold text-brand-muted mt-0.5">
                       {chatType === "groups" ? "Type @ to tag a teammate." : "Only you two can see this chat."}
                     </Text>
                   </View>
@@ -1433,14 +1438,14 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                         <View
                           className={`rounded-2xl px-3.5 py-2.5 max-w-[84%] shadow-xs ${
                             m.isSelf
-                              ? "bg-[#5B4FD1] rounded-tr-none"
+                              ? "bg-brand-primary rounded-tr-none"
                               : mentionsMe
                               ? "bg-amber-50 rounded-tl-none border border-amber-300"
                               : "bg-white rounded-tl-none border border-slate-100"
                           }`}
                         >
                           {!m.isSelf && chatType === "groups" && (
-                            <Text className="text-[10px] font-black text-[#5B4FD1] mb-0.5">{m.senderName}</Text>
+                            <Text className="text-[10px] font-black text-brand-primary mb-0.5">{m.senderName}</Text>
                           )}
 
                           {mentionsMe && (
@@ -1464,12 +1469,12 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                                 <FileText size={16} color={m.isSelf ? "#FFFFFF" : "#5B4FD1"} />
                                 <View className="ml-2 flex-1 justify-center min-w-0">
                                   <Text
-                                    className={`text-[11px] font-black ${m.isSelf ? "text-white" : "text-[#1F1B3D]"}`}
+                                    className={`text-[11px] font-black ${m.isSelf ? "text-white" : "text-brand-dark"}`}
                                     numberOfLines={1}
                                   >
                                     {m.attachment.name}
                                   </Text>
-                                  <Text className={`text-[9px] font-bold ${m.isSelf ? "text-purple-200" : "text-[#7A76A6]"}`}>
+                                  <Text className={`text-[9px] font-bold ${m.isSelf ? "text-purple-200" : "text-brand-muted"}`}>
                                     {m.attachment.sizeMb} MB • Tap to open
                                   </Text>
                                 </View>
@@ -1493,7 +1498,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
 
               {/* @tag suggestions: real members of this group */}
               {showMentionSuggestions && filteredMentions.length > 0 && (
-                <View className="bg-white border border-[#E7E4F5] rounded-2xl p-2 mb-2 shadow-lg max-h-40 shrink-0">
+                <View className="bg-white border border-brand-border rounded-2xl p-2 mb-2 shadow-lg max-h-40 shrink-0">
                   <ScrollView keyboardShouldPersistTaps="handled">
                     {filteredMentions.map((member) => (
                       <TouchableOpacity
@@ -1501,8 +1506,8 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                         onPress={() => handleSelectMention(member)}
                         className="flex-row items-center justify-between p-2 rounded-xl"
                       >
-                        <Text className="text-xs font-bold text-[#1F1B3D]">@{member.name}</Text>
-                        <Text className="text-[9px] font-medium text-[#7A76A6]">
+                        <Text className="text-xs font-bold text-brand-dark">@{member.name}</Text>
+                        <Text className="text-[9px] font-medium text-brand-muted">
                           {member.department || member.empId}
                         </Text>
                       </TouchableOpacity>
@@ -1512,10 +1517,10 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
               )}
 
               {pendingAttachment && (
-                <View className="bg-white border border-[#5B4FD1]/30 rounded-2xl p-2.5 mb-2 flex-row items-center justify-between shrink-0 shadow-xs">
+                <View className="bg-white border border-brand-primary/30 rounded-2xl p-2.5 mb-2 flex-row items-center justify-between shrink-0 shadow-xs">
                   <View className="flex-row items-center flex-1 mr-2 min-w-0">
                     <FileText size={16} color="#5B4FD1" />
-                    <Text className="text-xs font-bold text-[#1F1B3D] ml-2 flex-1" numberOfLines={1}>
+                    <Text className="text-xs font-bold text-brand-dark ml-2 flex-1" numberOfLines={1}>
                       {pendingAttachment.name} ({pendingAttachment.sizeMb} MB)
                     </Text>
                   </View>
@@ -1531,7 +1536,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                   onPress={handlePickDeviceDocument}
                   disabled={!!roomError}
                   className={`w-10 h-10 border rounded-2xl items-center justify-center mr-2 active:opacity-80 bg-white shadow-xs ${
-                    pendingAttachment ? "border-[#5B4FD1] bg-[#EEECFA]" : "border-[#E7E4F5]"
+                    pendingAttachment ? "border-brand-primary bg-brand-cardTint" : "border-brand-border"
                   }`}
                 >
                   <Paperclip size={18} color="#5B4FD1" />
@@ -1549,7 +1554,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                         }${chatType === "groups" ? "  (type @ to tag)" : ""}`
                   }
                   placeholderTextColor="#A6A2CE"
-                  className="flex-1 bg-white border border-[#E7E4F5] rounded-2xl px-4 py-2.5 text-xs font-semibold text-[#1F1B3D] mr-2 shadow-xs"
+                  className="flex-1 bg-white border border-brand-border rounded-2xl px-4 py-2.5 text-xs font-semibold text-brand-dark mr-2 shadow-xs"
                   multiline
                   blurOnSubmit={false}
                   style={{ height: inputHeight, maxHeight: 120, ...(Platform.OS === "web" ? ({ resize: "none" } as any) : {}) }}
@@ -1568,7 +1573,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                 <TouchableOpacity
                   onPress={handleSendMessage}
                   disabled={!!roomError}
-                  className="w-10 h-10 bg-[#5B4FD1] rounded-2xl items-center justify-center active:opacity-90 shadow-md shadow-purple-600/20"
+                  className="w-10 h-10 bg-brand-primary rounded-2xl items-center justify-center active:opacity-90 shadow-md shadow-purple-600/20"
                 >
                   <Send size={16} color="#FFFFFF" />
                 </TouchableOpacity>
@@ -1587,9 +1592,9 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
             contentContainerStyle={{ paddingBottom: 20 }}
           >
             {showNewAnnouncementModal && isAdmin && (
-              <View className="bg-white border border-[#5B4FD1]/30 rounded-3xl p-4 mb-3 shadow-xs space-y-3">
+              <View className="bg-white border border-brand-primary/30 rounded-3xl p-4 mb-3 shadow-xs space-y-3">
                 <View className="flex-row items-center justify-between pb-2 border-b border-slate-100">
-                  <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-wider">
+                  <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">
                     Create Corporate Notice
                   </Text>
                   <TouchableOpacity onPress={() => setShowNewAnnouncementModal(false)}>
@@ -1602,7 +1607,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                   onChangeText={setNewTitle}
                   placeholder="Notice Title"
                   placeholderTextColor="#A6A2CE"
-                  className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-bold text-[#1F1B3D]"
+                  className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-bold text-brand-dark"
                 />
 
                 <TextInput
@@ -1612,12 +1617,12 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                   numberOfLines={3}
                   placeholder="Detailed announcement content... (type @ to tag a person)"
                   placeholderTextColor="#A6A2CE"
-                  className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-medium text-[#1F1B3D] min-h-[75px]"
+                  className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-medium text-brand-dark min-h-[75px]"
                 />
 
                 {/* @tag suggestions: every employee */}
                 {annMentionList.length > 0 && (
-                  <View className="bg-white border border-[#E7E4F5] rounded-2xl p-2 shadow-lg max-h-40">
+                  <View className="bg-white border border-brand-border rounded-2xl p-2 shadow-lg max-h-40">
                     <ScrollView keyboardShouldPersistTaps="handled">
                       {annMentionList.map((p) => (
                         <TouchableOpacity
@@ -1625,8 +1630,8 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                           onPress={() => pickAnnMention(p)}
                           className="flex-row items-center justify-between p-2 rounded-xl"
                         >
-                          <Text className="text-xs font-bold text-[#1F1B3D]">@{p.name}</Text>
-                          <Text className="text-[9px] font-medium text-[#7A76A6]">{p.department || p.empId}</Text>
+                          <Text className="text-xs font-bold text-brand-dark">@{p.name}</Text>
+                          <Text className="text-[9px] font-medium text-brand-muted">{p.department || p.empId}</Text>
                         </TouchableOpacity>
                       ))}
                     </ScrollView>
@@ -1635,15 +1640,15 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
 
                 {/* Send to: Everyone, or pick teams */}
                 <View>
-                  <Text className="text-[10px] font-bold text-[#7A76A6] uppercase mb-1.5">Send to</Text>
+                  <Text className="text-[10px] font-bold text-brand-muted uppercase mb-1.5">Send to</Text>
                   <View className="flex-row flex-wrap">
                     <TouchableOpacity
                       onPress={() => setAnnTeamIds([])}
                       className={`px-3 py-1 rounded-lg border mr-1.5 mb-1.5 ${
-                        annTeamIds.length === 0 ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-[#F6F5FC] border-[#E7E4F5]"
+                        annTeamIds.length === 0 ? "bg-brand-primary border-brand-primary" : "bg-brand-canvas border-brand-border"
                       }`}
                     >
-                      <Text className={`text-[10px] font-black ${annTeamIds.length === 0 ? "text-white" : "text-[#1F1B3D]"}`}>
+                      <Text className={`text-[10px] font-black ${annTeamIds.length === 0 ? "text-white" : "text-brand-dark"}`}>
                         Everyone
                       </Text>
                     </TouchableOpacity>
@@ -1654,10 +1659,10 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                           key={c.id}
                           onPress={() => toggleTeam(c.id)}
                           className={`px-3 py-1 rounded-lg border mr-1.5 mb-1.5 ${
-                            on ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-[#F6F5FC] border-[#E7E4F5]"
+                            on ? "bg-brand-primary border-brand-primary" : "bg-brand-canvas border-brand-border"
                           }`}
                         >
-                          <Text className={`text-[10px] font-black ${on ? "text-white" : "text-[#1F1B3D]"}`}>
+                          <Text className={`text-[10px] font-black ${on ? "text-white" : "text-brand-dark"}`}>
                             {c.name} ({c.memberCount})
                           </Text>
                         </TouchableOpacity>
@@ -1665,7 +1670,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                     })}
                   </View>
                   {annTagged.filter((p) => newContent.includes(`@${p.name}`)).length > 0 && (
-                    <Text className="text-[10px] font-semibold text-[#7A76A6] mt-0.5">
+                    <Text className="text-[10px] font-semibold text-brand-muted mt-0.5">
                       Tagged: {annTagged.filter((p) => newContent.includes(`@${p.name}`)).map((p) => `@${p.name}`).join(", ")}
                       {annTeamIds.length === 0 ? " (only these people get it)" : ""}
                     </Text>
@@ -1673,17 +1678,17 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                 </View>
 
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-[10px] font-bold text-[#7A76A6] uppercase">Priority Level</Text>
+                  <Text className="text-[10px] font-bold text-brand-muted uppercase">Priority Level</Text>
                   <View className="flex-row gap-1.5">
                     {(["Normal", "High", "Urgent"] as const).map((p) => (
                       <TouchableOpacity
                         key={p}
                         onPress={() => setNewPriority(p)}
                         className={`px-3 py-1 rounded-lg border ${
-                          newPriority === p ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-[#F6F5FC] border-[#E7E4F5]"
+                          newPriority === p ? "bg-brand-primary border-brand-primary" : "bg-brand-canvas border-brand-border"
                         }`}
                       >
-                        <Text className={`text-[10px] font-black ${newPriority === p ? "text-white" : "text-[#1F1B3D]"}`}>
+                        <Text className={`text-[10px] font-black ${newPriority === p ? "text-white" : "text-brand-dark"}`}>
                           {p}
                         </Text>
                       </TouchableOpacity>
@@ -1694,30 +1699,30 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                 {/* Attachments: images and documents */}
                 <View>
                   <View className="flex-row items-center justify-between mb-1.5">
-                    <Text className="text-[10px] font-bold text-[#7A76A6] uppercase">
+                    <Text className="text-[10px] font-bold text-brand-muted uppercase">
                       Attachments ({annFiles.length}/{MAX_ANN_FILES})
                     </Text>
                     <TouchableOpacity
                       onPress={pickAnnFiles}
                       disabled={postingNotice || annFiles.length >= MAX_ANN_FILES}
-                      className={`flex-row items-center px-3 py-1 rounded-lg border ${annFiles.length >= MAX_ANN_FILES ? "border-[#E7E4F5] bg-slate-50" : "border-[#5B4FD1]/40 bg-[#EEECFA]"}`}
+                      className={`flex-row items-center px-3 py-1 rounded-lg border ${annFiles.length >= MAX_ANN_FILES ? "border-brand-border bg-slate-50" : "border-brand-primary/40 bg-brand-cardTint"}`}
                     >
                       <Paperclip size={12} color="#5B4FD1" />
-                      <Text className="text-[10px] font-black text-[#5B4FD1] ml-1">Attach files</Text>
+                      <Text className="text-[10px] font-black text-brand-primary ml-1">Attach files</Text>
                     </TouchableOpacity>
                   </View>
                   {annFiles.map((f, i) => (
-                    <View key={`${f.name}-${i}`} className="flex-row items-center bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 py-2 mb-1">
+                    <View key={`${f.name}-${i}`} className="flex-row items-center bg-brand-canvas border border-brand-border rounded-xl px-3 py-2 mb-1">
                       <FileText size={13} color="#5B4FD1" />
-                      <Text className="flex-1 text-[11px] font-bold text-[#1F1B3D] ml-2" numberOfLines={1}>{f.name}</Text>
-                      <Text className="text-[10px] font-semibold text-[#7A76A6] mx-2">{(f.size / (1024 * 1024)).toFixed(1)} MB</Text>
+                      <Text className="flex-1 text-[11px] font-bold text-brand-dark ml-2" numberOfLines={1}>{f.name}</Text>
+                      <Text className="text-[10px] font-semibold text-brand-muted mx-2">{(f.size / (1024 * 1024)).toFixed(1)} MB</Text>
                       <TouchableOpacity onPress={() => setAnnFiles((p) => p.filter((_, j) => j !== i))} disabled={postingNotice}>
                         <X size={14} color="#E11D48" />
                       </TouchableOpacity>
                     </View>
                   ))}
                   {annFiles.length === 0 && (
-                    <Text className="text-[10px] font-semibold text-[#A6A2CE]">
+                    <Text className="text-[10px] font-semibold text-brand-low">
                       Optional • images or PDF / Word / Excel / PowerPoint / TXT • up to {MAX_ANN_FILES} files, {MAX_ANN_FILE_MB} MB each
                     </Text>
                   )}
@@ -1726,7 +1731,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                 <TouchableOpacity
                   onPress={handleCreateAnnouncement}
                   disabled={postingNotice}
-                  className="bg-[#5B4FD1] py-3 rounded-2xl items-center shadow-md active:opacity-90"
+                  className="bg-brand-primary py-3 rounded-2xl items-center shadow-md active:opacity-90"
                   style={{ opacity: postingNotice ? 0.6 : 1 }}
                 >
                   <Text className="text-white font-black text-xs uppercase tracking-wider">
@@ -1737,17 +1742,17 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
             )}
 
             {announcements.length === 0 ? (
-              <View className="py-16 items-center justify-center bg-white border border-[#E7E4F5] rounded-3xl p-6 shadow-xs">
+              <View className="py-16 items-center justify-center bg-white border border-brand-border rounded-3xl p-6 shadow-xs">
                 <Megaphone size={34} color="#A6A2CE" />
-                <Text className="text-xs font-black text-[#1F1B3D] mt-2">No corporate broadcasts yet</Text>
-                <Text className="text-[10px] text-[#7A76A6] mt-0.5">Notices posted by Admins will appear here.</Text>
+                <Text className="text-xs font-black text-brand-dark mt-2">No corporate broadcasts yet</Text>
+                <Text className="text-[10px] text-brand-muted mt-0.5">Notices posted by Admins will appear here.</Text>
               </View>
             ) : (
               announcements.map((item) => (
                 <View
                   key={item.id}
                   className={`bg-white border rounded-2xl p-4 shadow-xs mb-3 ${
-                    item.pinned ? "border-amber-300 bg-amber-50/20" : "border-[#E7E4F5]"
+                    item.pinned ? "border-amber-300 bg-amber-50/20" : "border-brand-border"
                   }`}
                 >
                   <View className="flex-row items-center justify-between mb-2">
@@ -1767,7 +1772,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                               ? "text-rose-700"
                               : item.priority === "High"
                               ? "text-amber-700"
-                              : "text-[#5B4FD1]"
+                              : "text-brand-primary"
                           }`}
                         >
                           {item.priority}
@@ -1780,16 +1785,16 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                         </View>
                       )}
                     </View>
-                    <Text className="text-[10px] font-semibold text-[#7A76A6]">{item.date}</Text>
+                    <Text className="text-[10px] font-semibold text-brand-muted">{item.date}</Text>
                   </View>
 
-                  <Text className="text-sm font-black text-[#1F1B3D] mb-1">{item.title}</Text>
+                  <Text className="text-sm font-black text-brand-dark mb-1">{item.title}</Text>
                   {renderAnnouncementText(item.content)}
                   {((item.teams?.length ?? 0) > 0 || (item.tagged?.length ?? 0) > 0) && (
                     <View className="flex-row flex-wrap mb-2">
                       {item.teams?.map((t) => (
-                        <View key={t.id} className="bg-[#EEECFA] px-2 py-0.5 rounded-md mr-1.5 mb-1">
-                          <Text className="text-[9px] font-black text-[#5B4FD1]">To: {t.name}</Text>
+                        <View key={t.id} className="bg-brand-cardTint px-2 py-0.5 rounded-md mr-1.5 mb-1">
+                          <Text className="text-[9px] font-black text-brand-primary">To: {t.name}</Text>
                         </View>
                       ))}
                       {item.tagged?.map((t) => (
@@ -1797,7 +1802,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                           key={t.empId}
                           className={`px-2 py-0.5 rounded-md mr-1.5 mb-1 ${t.empId === currentEmpId ? "bg-amber-100" : "bg-slate-100"}`}
                         >
-                          <Text className={`text-[9px] font-black ${t.empId === currentEmpId ? "text-amber-800" : "text-[#7A76A6]"}`}>
+                          <Text className={`text-[9px] font-black ${t.empId === currentEmpId ? "text-amber-800" : "text-brand-muted"}`}>
                             {t.empId === currentEmpId ? "Tagged you" : `@${t.name}`}
                           </Text>
                         </View>
@@ -1820,7 +1825,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                               </TouchableOpacity>
                               <TouchableOpacity onPress={() => downloadAnnFile(a)} className="flex-row items-center mt-1">
                                 <Download size={11} color="#5B4FD1" />
-                                <Text className="text-[10px] font-black text-[#5B4FD1] ml-1" numberOfLines={1} style={{ maxWidth: 100 }}>
+                                <Text className="text-[10px] font-black text-brand-primary ml-1" numberOfLines={1} style={{ maxWidth: 100 }}>
                                   Download
                                 </Text>
                               </TouchableOpacity>
@@ -1829,16 +1834,16 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                         </View>
                       )}
                       {item.attachments!.filter((a) => !a.isImage).map((a) => (
-                        <View key={a.id} className="flex-row items-center bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 py-2 mb-1.5">
+                        <View key={a.id} className="flex-row items-center bg-brand-canvas border border-brand-border rounded-xl px-3 py-2 mb-1.5">
                           <FileText size={14} color="#5B4FD1" />
                           <View className="flex-1 ml-2 mr-2">
-                            <Text className="text-[11px] font-bold text-[#1F1B3D]" numberOfLines={1}>{a.name}</Text>
-                            {a.sizeMb != null && <Text className="text-[9.5px] font-semibold text-[#7A76A6]">{a.sizeMb} MB</Text>}
+                            <Text className="text-[11px] font-bold text-brand-dark" numberOfLines={1}>{a.name}</Text>
+                            {a.sizeMb != null && <Text className="text-[9.5px] font-semibold text-brand-muted">{a.sizeMb} MB</Text>}
                           </View>
-                          <TouchableOpacity onPress={() => openAnnFile(a)} className="px-2.5 py-1 rounded-lg bg-white border border-[#5B4FD1]/30 mr-1.5">
-                            <Text className="text-[10px] font-black text-[#5B4FD1]">View</Text>
+                          <TouchableOpacity onPress={() => openAnnFile(a)} className="px-2.5 py-1 rounded-lg bg-white border border-brand-primary/30 mr-1.5">
+                            <Text className="text-[10px] font-black text-brand-primary">View</Text>
                           </TouchableOpacity>
-                          <TouchableOpacity onPress={() => downloadAnnFile(a)} className="px-2.5 py-1 rounded-lg bg-[#5B4FD1] flex-row items-center">
+                          <TouchableOpacity onPress={() => downloadAnnFile(a)} className="px-2.5 py-1 rounded-lg bg-brand-primary flex-row items-center">
                             <Download size={11} color="#FFFFFF" />
                             <Text className="text-[10px] font-black text-white ml-1">Download</Text>
                           </TouchableOpacity>
@@ -1847,7 +1852,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                     </View>
                   )}
                   <View className="flex-row items-center justify-between border-t border-slate-100 pt-2">
-                    <Text className="text-[10px] font-bold text-[#1F1B3D]">Posted by: {item.postedBy}</Text>
+                    <Text className="text-[10px] font-bold text-brand-dark">Posted by: {item.postedBy}</Text>
                     {isAdmin && (
                       <TouchableOpacity onPress={() => handleDeleteAnnouncement(item)} className="flex-row items-center px-2 py-1 rounded-lg bg-rose-50 border border-rose-200">
                         <Trash2 size={11} color="#E11D48" />
@@ -1867,9 +1872,9 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
       {/* ========================================================================= */}
       <Modal visible={showNewChannelModal && isAdmin} transparent animationType="slide">
         <View className="flex-1 bg-black/50 justify-center items-center p-4">
-          <View className="w-full max-w-md bg-white border border-[#E7E4F5] rounded-3xl p-5 shadow-2xl">
+          <View className="w-full max-w-md bg-white border border-brand-border rounded-3xl p-5 shadow-2xl">
             <View className="flex-row items-center justify-between pb-2 border-b border-slate-100 mb-3">
-              <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-wider">Create Private Group</Text>
+              <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">Create Private Group</Text>
               <TouchableOpacity onPress={() => setShowNewChannelModal(false)}>
                 <X size={18} color="#7A76A6" />
               </TouchableOpacity>
@@ -1881,13 +1886,13 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
               placeholder="Group name (e.g. Mobile Sprint)"
               placeholderTextColor="#A6A2CE"
               maxLength={40}
-              className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-bold text-[#1F1B3D] mb-3"
+              className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-bold text-brand-dark mb-3"
             />
 
             <View className="flex-row items-center justify-between mb-1.5">
-              <Text className="text-[10px] font-bold text-[#7A76A6] uppercase">Add members</Text>
+              <Text className="text-[10px] font-bold text-brand-muted uppercase">Add members</Text>
               <TouchableOpacity onPress={() => setSelectedIds([])}>
-                <Text className="text-[10px] font-black text-[#5B4FD1]">Clear</Text>
+                <Text className="text-[10px] font-black text-brand-primary">Clear</Text>
               </TouchableOpacity>
             </View>
 
@@ -1897,9 +1902,9 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                   <TouchableOpacity
                     key={d}
                     onPress={() => addWholeDepartment(d)}
-                    className="bg-[#EEECFA] border border-[#5B4FD1]/20 px-2.5 py-1 rounded-lg mr-1.5"
+                    className="bg-brand-cardTint border border-brand-primary/20 px-2.5 py-1 rounded-lg mr-1.5"
                   >
-                    <Text className="text-[10px] font-bold text-[#5B4FD1]">+ {d}</Text>
+                    <Text className="text-[10px] font-bold text-brand-primary">+ {d}</Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -1913,18 +1918,18 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
               autoCapitalize="none"
               autoCorrect={false}
               autoComplete="off"
-              className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 py-2 text-xs font-semibold text-[#1F1B3D] mb-2"
+              className="bg-brand-canvas border border-brand-border rounded-xl px-3 py-2 text-xs font-semibold text-brand-dark mb-2"
             />
 
-            <ScrollView className="max-h-56 bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-2">
+            <ScrollView className="max-h-56 bg-brand-canvas border border-brand-border rounded-xl p-2">
               <View className="flex-row items-center justify-between p-2 rounded-lg opacity-70">
                 <View className="flex-row items-center">
-                  <View className="w-4 h-4 rounded border mr-2 items-center justify-center bg-[#5B4FD1] border-[#5B4FD1]">
+                  <View className="w-4 h-4 rounded border mr-2 items-center justify-center bg-brand-primary border-brand-primary">
                     <Check size={10} color="#FFFFFF" />
                   </View>
-                  <Text className="text-xs font-bold text-[#1F1B3D]">{myName || currentEmpId} (you)</Text>
+                  <Text className="text-xs font-bold text-brand-dark">{myName || currentEmpId} (you)</Text>
                 </View>
-                <Text className="text-[10px] font-medium text-[#7A76A6]">Admin</Text>
+                <Text className="text-[10px] font-medium text-brand-muted">Admin</Text>
               </View>
               {pickList.map((member) => {
                 const isChecked = selectedIds.includes(member.empId);
@@ -1937,27 +1942,27 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                     <View className="flex-row items-center flex-1 mr-2">
                       <View
                         className={`w-4 h-4 rounded border mr-2 items-center justify-center ${
-                          isChecked ? "bg-[#5B4FD1] border-[#5B4FD1]" : "border-slate-300 bg-white"
+                          isChecked ? "bg-brand-primary border-brand-primary" : "border-slate-300 bg-white"
                         }`}
                       >
                         {isChecked && <Check size={10} color="#FFFFFF" />}
                       </View>
-                      <Text className="text-xs font-bold text-[#1F1B3D]" numberOfLines={1}>
+                      <Text className="text-xs font-bold text-brand-dark" numberOfLines={1}>
                         {member.name}
                       </Text>
                     </View>
-                    <Text className="text-[10px] font-medium text-[#7A76A6]" numberOfLines={1}>
+                    <Text className="text-[10px] font-medium text-brand-muted" numberOfLines={1}>
                       {member.department || member.empId}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
               {pickList.length === 0 && (
-                <Text className="text-[11px] font-semibold text-[#7A76A6] p-2">No employee matches.</Text>
+                <Text className="text-[11px] font-semibold text-brand-muted p-2">No employee matches.</Text>
               )}
             </ScrollView>
 
-            <Text className="text-[10px] font-bold text-[#7A76A6] mt-2">
+            <Text className="text-[10px] font-bold text-brand-muted mt-2">
               {selectedIds.length + 1} member{selectedIds.length === 0 ? "" : "s"} including you. Only they can see this
               group.
             </Text>
@@ -1965,14 +1970,14 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
             <View className="flex-row gap-2 pt-3">
               <TouchableOpacity
                 onPress={() => setShowNewChannelModal(false)}
-                className="flex-1 bg-[#F6F5FC] border border-[#E7E4F5] py-3 rounded-xl items-center"
+                className="flex-1 bg-brand-canvas border border-brand-border py-3 rounded-xl items-center"
               >
-                <Text className="text-xs font-black text-[#1F1B3D]">Cancel</Text>
+                <Text className="text-xs font-black text-brand-dark">Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleCreateChannel}
                 disabled={creatingGroup}
-                className="flex-1 bg-[#5B4FD1] py-3 rounded-xl items-center shadow-md active:opacity-90"
+                className="flex-1 bg-brand-primary py-3 rounded-xl items-center shadow-md active:opacity-90"
                 style={{ opacity: creatingGroup ? 0.6 : 1 }}
               >
                 <Text className="text-xs font-black text-white">{creatingGroup ? "Creating..." : "Create Group"}</Text>
@@ -1987,9 +1992,9 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
       {/* ========================================================================= */}
       <Modal visible={showDmModal} transparent animationType="slide">
         <View className="flex-1 bg-black/50 justify-center items-center p-4">
-          <View className="w-full max-w-md bg-white border border-[#E7E4F5] rounded-3xl p-5 shadow-2xl">
+          <View className="w-full max-w-md bg-white border border-brand-border rounded-3xl p-5 shadow-2xl">
             <View className="flex-row items-center justify-between pb-2 border-b border-slate-100 mb-3">
-              <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-wider">New Chat</Text>
+              <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">New Chat</Text>
               <TouchableOpacity
                 onPress={() => {
                   setShowDmModal(false);
@@ -2008,7 +2013,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
               autoCapitalize="none"
               autoCorrect={false}
               autoComplete="off"
-              className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 py-2.5 text-xs font-semibold text-[#1F1B3D] mb-2"
+              className="bg-brand-canvas border border-brand-border rounded-xl px-3 py-2.5 text-xs font-semibold text-brand-dark mb-2"
             />
 
             <ScrollView className="max-h-80" keyboardShouldPersistTaps="handled">
@@ -2018,14 +2023,14 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                   onPress={() => handleSelectDirectUser(person)}
                   className="flex-row items-center p-2.5 rounded-xl border-b border-[#F1EFFB]"
                 >
-                  <View className="w-8 h-8 rounded-full bg-[#EEECFA] items-center justify-center mr-3">
-                    <Text className="text-[11px] font-black text-[#5B4FD1]">{initial(person.name)}</Text>
+                  <View className="w-8 h-8 rounded-full bg-brand-cardTint items-center justify-center mr-3">
+                    <Text className="text-[11px] font-black text-brand-primary">{initial(person.name)}</Text>
                   </View>
                   <View className="flex-1">
-                    <Text className="text-xs font-black text-[#1F1B3D]" numberOfLines={1}>
+                    <Text className="text-xs font-black text-brand-dark" numberOfLines={1}>
                       {person.name}
                     </Text>
-                    <Text className="text-[10px] font-semibold text-[#7A76A6]" numberOfLines={1}>
+                    <Text className="text-[10px] font-semibold text-brand-muted" numberOfLines={1}>
                       {person.empId}
                       {person.department ? `  •  ${person.department}` : ""}
                     </Text>
@@ -2033,7 +2038,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                 </TouchableOpacity>
               ))}
               {dmList.length === 0 && (
-                <Text className="text-[11px] font-semibold text-[#7A76A6] p-3">No employee matches.</Text>
+                <Text className="text-[11px] font-semibold text-brand-muted p-3">No employee matches.</Text>
               )}
             </ScrollView>
           </View>
@@ -2046,15 +2051,15 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
       <Modal visible={showMemberList && chatType === "groups"} transparent animationType="slide"
         onRequestClose={() => setShowMemberList(false)}>
         <View className={`flex-1 bg-black/50 ${isWebDesktop ? "justify-center items-center p-4" : "justify-end"}`}>
-          <View className={`w-full bg-white border border-[#E7E4F5] p-5 shadow-2xl ${isWebDesktop ? "max-w-md rounded-3xl" : "rounded-t-3xl"}`}
+          <View className={`w-full bg-white border border-brand-border p-5 shadow-2xl ${isWebDesktop ? "max-w-md rounded-3xl" : "rounded-t-3xl"}`}
             style={{ maxHeight: "88%" }}>
             {/* header */}
             <View className="flex-row items-start justify-between pb-2.5 border-b border-slate-100 mb-3">
               <View className="flex-1 pr-2">
-                <Text className="text-sm font-black text-[#1F1B3D]" numberOfLines={1}>
+                <Text className="text-sm font-black text-brand-dark" numberOfLines={1}>
                   {addMode ? "Add members" : currentChannel?.name || "Group"}
                 </Text>
-                <Text className="text-[10.5px] font-semibold text-[#7A76A6]">
+                <Text className="text-[10.5px] font-semibold text-brand-muted">
                   {addMode
                     ? `${addIds.length} selected`
                     : `${channelSubtitle(currentChannel, roomMembers.length || memberCount)}`}
@@ -2067,7 +2072,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
 
             {!addMode ? (
               <>
-                <View className="flex-row items-center bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 mb-2">
+                <View className="flex-row items-center bg-brand-canvas border border-brand-border rounded-xl px-3 mb-2">
                   <Search size={13} color="#7A76A6" />
                   <TextInput
                     value={memberFilter}
@@ -2076,7 +2081,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                     placeholderTextColor="#A6A2CE"
                     autoCapitalize="none"
                     autoCorrect={false}
-                    className="flex-1 px-2 py-2.5 text-xs font-semibold text-[#1F1B3D]"
+                    className="flex-1 px-2 py-2.5 text-xs font-semibold text-brand-dark"
                   />
                   {!!memberFilter && (
                     <TouchableOpacity onPress={() => setMemberFilter("")}><X size={13} color="#7A76A6" /></TouchableOpacity>
@@ -2086,14 +2091,14 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                 {canManageMembers && (
                   <TouchableOpacity
                     onPress={() => { setAddMode(true); setAddIds([]); setAddSearch(""); }}
-                    className="flex-row items-center justify-center bg-[#5B4FD1] rounded-xl py-2.5 mb-2"
+                    className="flex-row items-center justify-center bg-brand-primary rounded-xl py-2.5 mb-2"
                   >
                     <Plus size={14} color="#fff" />
                     <Text className="text-white text-xs font-black ml-1.5">Add members</Text>
                   </TouchableOpacity>
                 )}
                 {!canManageMembers && currentChannel && currentChannel.type !== "CUSTOM" && (
-                  <Text className="text-[10px] font-semibold text-[#A6A2CE] mb-2">
+                  <Text className="text-[10px] font-semibold text-brand-low mb-2">
                     {currentChannel.type === "GENERAL"
                       ? "Everyone in the company is in this group automatically."
                       : "Everyone in this department is in this group automatically."}
@@ -2105,20 +2110,20 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                     const self = p.empId === currentEmpId;
                     const open = pickedMember === p.empId;
                     return (
-                      <View key={p.empId} className={`rounded-xl mb-1 ${open ? "bg-[#F6F5FC] border border-[#E7E4F5]" : ""}`}>
+                      <View key={p.empId} className={`rounded-xl mb-1 ${open ? "bg-brand-canvas border border-brand-border" : ""}`}>
                         <TouchableOpacity
                           onPress={() => setPickedMember(open ? null : p.empId)}
                           className="flex-row items-center p-2.5"
                         >
-                          <View className={`w-9 h-9 rounded-full items-center justify-center mr-3 ${self ? "bg-[#5B4FD1]" : "bg-[#EEECFA]"}`}>
-                            <Text className={`text-[11px] font-black ${self ? "text-white" : "text-[#5B4FD1]"}`}>{initial(p.name)}</Text>
+                          <View className={`w-9 h-9 rounded-full items-center justify-center mr-3 ${self ? "bg-brand-primary" : "bg-brand-cardTint"}`}>
+                            <Text className={`text-[11px] font-black ${self ? "text-white" : "text-brand-primary"}`}>{initial(p.name)}</Text>
                           </View>
                           <View className="flex-1">
                             <View className="flex-row items-center flex-wrap">
-                              <Text className="text-xs font-black text-[#1F1B3D] mr-1.5" numberOfLines={1}>{p.name}</Text>
+                              <Text className="text-xs font-black text-brand-dark mr-1.5" numberOfLines={1}>{p.name}</Text>
                               {self && (
-                                <View className="px-1.5 py-0.5 rounded-md bg-[#EEECFA] mr-1">
-                                  <Text className="text-[9px] font-black text-[#5B4FD1]">YOU</Text>
+                                <View className="px-1.5 py-0.5 rounded-md bg-brand-cardTint mr-1">
+                                  <Text className="text-[9px] font-black text-brand-primary">YOU</Text>
                                 </View>
                               )}
                               {p.isAdmin && (
@@ -2127,7 +2132,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                                 </View>
                               )}
                             </View>
-                            <Text className="text-[10px] font-semibold text-[#7A76A6]" numberOfLines={1}>
+                            <Text className="text-[10px] font-semibold text-brand-muted" numberOfLines={1}>
                               {p.empId}
                               {p.designation ? `  •  ${p.designation}` : ""}
                               {p.department ? `  •  ${p.department}` : ""}
@@ -2140,14 +2145,14 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                               <TouchableOpacity onPress={() => memberMessage(p)}
                                 className="flex-row items-center px-3 py-1.5 rounded-lg bg-white border border-[#D9D5F2]">
                                 <MessageSquare size={12} color="#5B4FD1" />
-                                <Text className="text-[10.5px] font-black text-[#5B4FD1] ml-1">Message</Text>
+                                <Text className="text-[10.5px] font-black text-brand-primary ml-1">Message</Text>
                               </TouchableOpacity>
                             )}
                             {!self && (
                               <TouchableOpacity onPress={() => memberTag(p)}
                                 className="flex-row items-center px-3 py-1.5 rounded-lg bg-white border border-[#D9D5F2]">
                                 <AtSign size={12} color="#5B4FD1" />
-                                <Text className="text-[10.5px] font-black text-[#5B4FD1] ml-1">Tag in chat</Text>
+                                <Text className="text-[10.5px] font-black text-brand-primary ml-1">Tag in chat</Text>
                               </TouchableOpacity>
                             )}
                             {canManageMembers && (
@@ -2158,7 +2163,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                               </TouchableOpacity>
                             )}
                             {self && !canManageMembers && (
-                              <Text className="text-[10px] font-semibold text-[#A6A2CE] py-1.5">This is you</Text>
+                              <Text className="text-[10px] font-semibold text-brand-low py-1.5">This is you</Text>
                             )}
                           </View>
                         )}
@@ -2166,10 +2171,10 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                     );
                   })}
                   {roomMembers.length === 0 && (
-                    <Text className="text-[11px] font-semibold text-[#7A76A6] p-3">Loading members…</Text>
+                    <Text className="text-[11px] font-semibold text-brand-muted p-3">Loading members…</Text>
                   )}
                   {roomMembers.length > 0 && membersShown.length === 0 && (
-                    <Text className="text-[11px] font-semibold text-[#7A76A6] p-3">No member matches.</Text>
+                    <Text className="text-[11px] font-semibold text-brand-muted p-3">No member matches.</Text>
                   )}
                 </ScrollView>
               </>
@@ -2182,7 +2187,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                   placeholderTextColor="#A6A2CE"
                   autoCapitalize="none"
                   autoCorrect={false}
-                  className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 py-2.5 text-xs font-semibold text-[#1F1B3D] mb-2"
+                  className="bg-brand-canvas border border-brand-border rounded-xl px-3 py-2.5 text-xs font-semibold text-brand-dark mb-2"
                 />
                 <ScrollView className="flex-grow-0" style={{ maxHeight: 380 }} keyboardShouldPersistTaps="handled">
                   {addCandidates.map((p) => {
@@ -2191,14 +2196,14 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                       <TouchableOpacity
                         key={p.empId}
                         onPress={() => setAddIds((prev) => (on ? prev.filter((x) => x !== p.empId) : [...prev, p.empId]))}
-                        className={`flex-row items-center p-2.5 rounded-xl mb-1 ${on ? "bg-[#EEECFA]" : ""}`}
+                        className={`flex-row items-center p-2.5 rounded-xl mb-1 ${on ? "bg-brand-cardTint" : ""}`}
                       >
-                        <View className={`w-5 h-5 rounded-md border mr-3 items-center justify-center ${on ? "bg-[#5B4FD1] border-[#5B4FD1]" : "border-[#C9C4EA] bg-white"}`}>
+                        <View className={`w-5 h-5 rounded-md border mr-3 items-center justify-center ${on ? "bg-brand-primary border-brand-primary" : "border-[#C9C4EA] bg-white"}`}>
                           {on && <Check size={12} color="#fff" />}
                         </View>
                         <View className="flex-1">
-                          <Text className="text-xs font-black text-[#1F1B3D]" numberOfLines={1}>{p.name}</Text>
-                          <Text className="text-[10px] font-semibold text-[#7A76A6]" numberOfLines={1}>
+                          <Text className="text-xs font-black text-brand-dark" numberOfLines={1}>{p.name}</Text>
+                          <Text className="text-[10px] font-semibold text-brand-muted" numberOfLines={1}>
                             {p.empId}{p.department ? `  •  ${p.department}` : ""}
                           </Text>
                         </View>
@@ -2206,7 +2211,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                     );
                   })}
                   {addCandidates.length === 0 && (
-                    <Text className="text-[11px] font-semibold text-[#7A76A6] p-3">
+                    <Text className="text-[11px] font-semibold text-brand-muted p-3">
                       {addSearch ? "No employee matches." : "Everyone is already in this group."}
                     </Text>
                   )}
@@ -2214,7 +2219,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
                 <TouchableOpacity
                   onPress={saveAddMembers}
                   disabled={memberBusy || addIds.length === 0}
-                  className={`rounded-xl py-3 items-center mt-3 ${addIds.length === 0 ? "bg-[#C9C4EA]" : "bg-[#5B4FD1]"}`}
+                  className={`rounded-xl py-3 items-center mt-3 ${addIds.length === 0 ? "bg-[#C9C4EA]" : "bg-brand-primary"}`}
                 >
                   <Text className="text-white text-xs font-black uppercase">
                     {memberBusy ? "Adding…" : `Add ${addIds.length || ""} member${addIds.length === 1 ? "" : "s"}`}

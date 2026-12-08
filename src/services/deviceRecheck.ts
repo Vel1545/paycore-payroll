@@ -10,6 +10,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BASE_HOST } from "../constants/config";
 import { getClientInfo } from "./clientInfo";
 import { UserSession } from "./UserSession";
+import { applyCompanyTheme } from "../theme/brandTheme";
 
 const AUTH = `${BASE_HOST}/api/auth`;
 
@@ -19,7 +20,9 @@ export type RecheckResult =
   | { kind: "DENIED"; message?: string }
   | { kind: "OFFLINE" };
 
-const isInactiveMessage = (msg?: string) => !!msg && /inactive|deactivated/i.test(msg);
+// also company refusals ("Your company ..." from the backend's CompanyStatusService): logged out the same way
+const isInactiveMessage = (msg?: string) =>
+  !!msg && (/inactive|deactivated/i.test(msg) || /^your company/i.test(msg.trim()));
 
 // Answers the server gives when this device may NOT sign in directly (the login screen then asks for OTP)
 const NEEDS_VERIFICATION = new Set(["NEW_DEVICE", "OTP_REQUIRED", "OTP_PENDING", "NO_RECORD", "ACCOUNT_LOCKED"]);
@@ -38,7 +41,9 @@ export async function recheckDevice(empId: string): Promise<RecheckResult> {
     if (notAnAnswer(sres.status)) return { kind: "OFFLINE" };
     const s: any = await sres.json().catch(() => null);
     if (!s) return { kind: "OFFLINE" };
-    if (s.status === "ACCOUNT_INACTIVE" || isInactiveMessage(s.message)) return { kind: "INACTIVE", message: s.message };
+    if (s.status === "ACCOUNT_INACTIVE" || s.status === "COMPANY_BLOCKED" || isInactiveMessage(s.message)) {
+      return { kind: "INACTIVE", message: s.message };
+    }
     if (NEEDS_VERIFICATION.has(String(s.status))) return { kind: "DENIED", message: s.message };
     if (s.status !== "ALREADY_VERIFIED") return { kind: "OFFLINE" }; // unknown answer: never log out on a guess
 
@@ -66,7 +71,11 @@ export async function applyServerUser(empId: string, u: any): Promise<boolean> {
       email: u?.email || "",
       role: u?.role || "EMPLOYEE",
       designation: u?.designation || "Femi9 Employee",
+      roles: u?.roles,
+      features: u?.features,
     });
+    // company colours may have changed since the last login
+    await applyCompanyTheme(u?.theme);
     const raw = await AsyncStorage.getItem("@current_user_details");
     const prev = raw ? JSON.parse(raw) : {};
     await AsyncStorage.setItem(

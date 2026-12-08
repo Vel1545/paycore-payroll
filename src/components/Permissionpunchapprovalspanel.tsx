@@ -178,31 +178,31 @@ export default function Permissionpunchapprovalspanel({
 
   return (
     <View className="mb-4">
-      <Text className="text-[11px] font-black text-[#1F1B3D] uppercase tracking-wider mb-2">
+      <Text className="text-[11px] font-black text-brand-dark uppercase tracking-wider mb-2">
         Punched {kind === "OD" ? "OD" : "permission"} (Start / End)
       </Text>
       {/* Pending / Approved + refresh */}
       <View className="flex-row items-center justify-between mb-3">
-        <View className="web:lg:self-start web:lg:w-[480px] flex-row bg-white border border-[#E7E4F5] p-1 rounded-xl">
+        <View className="web:lg:self-start web:lg:w-[480px] flex-row bg-white border border-brand-border p-1 rounded-xl">
           {(["PENDING", "APPROVED"] as const).map((f) => (
             <TouchableOpacity
               key={f}
               onPress={() => setFilter(f)}
-              className={`px-4 py-2 rounded-lg ${filter === f ? "bg-[#5B4FD1]" : ""}`}
+              className={`px-4 py-2 rounded-lg ${filter === f ? "bg-brand-primary" : ""}`}
             >
-              <Text className={`text-[11px] font-black ${filter === f ? "text-white" : "text-[#7A76A6]"}`}>
+              <Text className={`text-[11px] font-black ${filter === f ? "text-white" : "text-brand-muted"}`}>
                 {f === "PENDING" ? "To verify" : "Verified"}
               </Text>
             </TouchableOpacity>
           ))}
         </View>
-        <TouchableOpacity onPress={load} className="w-9 h-9 bg-white border border-[#E7E4F5] rounded-xl items-center justify-center">
+        <TouchableOpacity onPress={load} className="w-9 h-9 bg-white border border-brand-border rounded-xl items-center justify-center">
           {loading ? <ActivityIndicator size="small" color="#5B4FD1" /> : <RotateCw size={15} color="#5B4FD1" />}
         </TouchableOpacity>
       </View>
 
       {!loading && items.length === 0 && (
-        <Text className="text-xs font-bold text-[#7A76A6] text-center mt-8">
+        <Text className="text-xs font-bold text-brand-muted text-center mt-8">
           {filter === "PENDING" ? "Nothing waiting for verification." : "No verified punches yet."}
         </Text>
       )}
@@ -212,27 +212,27 @@ export default function Permissionpunchapprovalspanel({
           key={p.id}
           activeOpacity={0.85}
           onPress={() => open(p)}
-          className={`bg-white border rounded-2xl p-4 mb-3 ${highlightId === p.id ? "border-[#5B4FD1] border-2" : "border-[#E7E4F5]"}`}
+          className={`bg-white border rounded-2xl p-4 mb-3 ${highlightId === p.id ? "border-brand-primary border-2" : "border-brand-border"}`}
         >
           <View className="flex-row items-center justify-between mb-1.5">
-            <Text className="text-sm font-black text-[#1F1B3D] flex-1" numberOfLines={1}>
-              {p.empName || p.empId} <Text className="text-[11px] font-bold text-[#7A76A6]">({p.empId})</Text>
+            <Text className="text-sm font-black text-brand-dark flex-1" numberOfLines={1}>
+              {p.empName || p.empId} <Text className="text-[11px] font-bold text-brand-muted">({p.empId})</Text>
             </Text>
-            <View className={`px-2.5 py-1 rounded-full border ${p.kind === "OD" ? "bg-sky-50 border-sky-200" : "bg-[#EEECFA] border-[#5B4FD1]/30"}`}>
-              <Text className={`text-[9px] font-black ${p.kind === "OD" ? "text-sky-700" : "text-[#5B4FD1]"}`}>{p.kind}</Text>
+            <View className={`px-2.5 py-1 rounded-full border ${p.kind === "OD" ? "bg-sky-50 border-sky-200" : "bg-brand-cardTint border-brand-primary/30"}`}>
+              <Text className={`text-[9px] font-black ${p.kind === "OD" ? "text-sky-700" : "text-brand-primary"}`}>{p.kind}</Text>
             </View>
           </View>
-          <Text className="text-xs font-bold text-[#7A76A6]">
+          <Text className="text-xs font-bold text-brand-muted">
             {p.date} • {clock(p.startTime)} to {clock(p.endTime)}
           </Text>
-          <Text className="text-xs font-black text-[#1F1B3D] mt-1">
+          <Text className="text-xs font-black text-brand-dark mt-1">
             Counted: {p.chargedMinutes ?? 0} min
-            <Text className="text-[#7A76A6] font-bold"> (real {p.actualMinutes ?? 0} min)</Text>
+            <Text className="text-brand-muted font-bold"> (real {p.actualMinutes ?? 0} min)</Text>
             {p.status === "APPROVED" ? (
               <Text className="text-emerald-700"> • Approved {p.approvedMinutes ?? 0} min{p.penaltyInr ? `, penalty Rs ${p.penaltyInr}` : ""}</Text>
             ) : null}
           </Text>
-          {p.kind === "OD" && !!p.purpose && <Text className="text-[11px] font-semibold text-[#7A76A6] mt-1">Purpose: {p.purpose}</Text>}
+          {p.kind === "OD" && !!p.purpose && <Text className="text-[11px] font-semibold text-brand-muted mt-1">Purpose: {p.purpose}</Text>}
           <View className="flex-row flex-wrap gap-1.5 mt-2">
             {p.missingEnd && (
               <View className="flex-row items-center bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5">
@@ -258,34 +258,34 @@ export default function Permissionpunchapprovalspanel({
       <Modal visible={!!active} transparent animationType="fade" onRequestClose={() => setActive(null)}>
         <View className="flex-1 bg-black/40 justify-center items-center p-4">
           {active && (
-            <View className="w-full max-w-md bg-white rounded-3xl p-5 border border-[#E7E4F5] max-h-[90%]">
+            <View className="w-full max-w-md bg-white rounded-3xl p-5 border border-brand-border max-h-[90%]">
               <ScrollView showsVerticalScrollIndicator={false}>
-                <Text className="text-base font-black text-[#1F1B3D]">{active.empName || active.empId}</Text>
-                <Text className="text-xs font-bold text-[#7A76A6] mb-3">
+                <Text className="text-base font-black text-brand-dark">{active.empName || active.empId}</Text>
+                <Text className="text-xs font-bold text-brand-muted mb-3">
                   {active.kind} • {active.date} • {clock(active.startTime)} to {clock(active.endTime)}
                 </Text>
 
-                <View className="bg-[#F6F5FC] rounded-2xl p-3 gap-1 mb-3">
-                  <Text className="text-xs font-bold text-[#7A76A6]">
-                    Counted: <Text className="text-[#1F1B3D]">{charged} min</Text> (real {active.actualMinutes ?? 0} min)
+                <View className="bg-brand-canvas rounded-2xl p-3 gap-1 mb-3">
+                  <Text className="text-xs font-bold text-brand-muted">
+                    Counted: <Text className="text-brand-dark">{charged} min</Text> (real {active.actualMinutes ?? 0} min)
                   </Text>
                   {active.kind === "PERMISSION" && (
-                    <Text className="text-xs font-bold text-[#7A76A6]">
-                      Paid permission left this month: <Text className="text-[#1F1B3D]">{Number(active.balanceHours ?? 0).toFixed(2)} hr</Text>
+                    <Text className="text-xs font-bold text-brand-muted">
+                      Paid permission left this month: <Text className="text-brand-dark">{Number(active.balanceHours ?? 0).toFixed(2)} hr</Text>
                     </Text>
                   )}
-                  {!!active.purpose && <Text className="text-xs font-bold text-[#7A76A6]">Purpose: <Text className="text-[#1F1B3D]">{active.purpose}</Text></Text>}
+                  {!!active.purpose && <Text className="text-xs font-bold text-brand-muted">Purpose: <Text className="text-brand-dark">{active.purpose}</Text></Text>}
                   <View className="flex-row gap-3 mt-1">
                     {active.startMap && (
                       <TouchableOpacity onPress={() => openMap(active.startMap)} className="flex-row items-center">
                         <MapPin size={12} color="#5B4FD1" />
-                        <Text className="text-[11px] font-black text-[#5B4FD1] ml-1">Start location</Text>
+                        <Text className="text-[11px] font-black text-brand-primary ml-1">Start location</Text>
                       </TouchableOpacity>
                     )}
                     {active.endMap && (
                       <TouchableOpacity onPress={() => openMap(active.endMap)} className="flex-row items-center">
                         <MapPin size={12} color="#5B4FD1" />
-                        <Text className="text-[11px] font-black text-[#5B4FD1] ml-1">End location</Text>
+                        <Text className="text-[11px] font-black text-brand-primary ml-1">End location</Text>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -293,14 +293,14 @@ export default function Permissionpunchapprovalspanel({
                   {active.mockLocation && <Text className="text-[11px] font-black text-rose-700">Fake location was detected on this punch.</Text>}
                 </View>
 
-                <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
                   {active.kind === "OD" ? "OD minutes" : "Permission minutes"} (0 to {charged})
                 </Text>
                 <TextInput
                   value={minutes}
                   onChangeText={(v: string) => setPermission(v.replace(/[^0-9]/g, ""))}
                   keyboardType="numeric"
-                  className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-sm font-black text-[#5B4FD1]"
+                  className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-sm font-black text-brand-primary"
                 />
                 {active.kind === "PERMISSION" && (
                   <View className="flex-row flex-wrap gap-2 mt-2 mb-3">
@@ -308,8 +308,8 @@ export default function Permissionpunchapprovalspanel({
                       { label: `All permission (${charged})`, v: charged },
                       ...(actual > 0 && actual < charged ? [{ label: `All penalty (${actual} min)`, v: 0 }] : [{ label: "All penalty", v: 0 }]),
                     ].map((c) => (
-                      <TouchableOpacity key={c.label} onPress={() => setPermission(String(c.v))} className="bg-[#EEECFA] border border-[#5B4FD1]/30 rounded-lg px-2.5 py-1.5">
-                        <Text className="text-[10px] font-black text-[#5B4FD1]">{c.label}</Text>
+                      <TouchableOpacity key={c.label} onPress={() => setPermission(String(c.v))} className="bg-brand-cardTint border border-brand-primary/30 rounded-lg px-2.5 py-1.5">
+                        <Text className="text-[10px] font-black text-brand-primary">{c.label}</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
@@ -342,12 +342,12 @@ export default function Permissionpunchapprovalspanel({
                   </View>
                 )}
 
-                <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">Note (optional)</Text>
+                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">Note (optional)</Text>
                 <TextInput
                   value={note}
                   onChangeText={setNote}
                   multiline
-                  className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-medium text-[#1F1B3D] min-h-[55px] mb-3"
+                  className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-medium text-brand-dark min-h-[55px] mb-3"
                 />
 
                 {!!error && <Text className="text-[11px] font-black text-[#E4453C] mb-2">{error}</Text>}

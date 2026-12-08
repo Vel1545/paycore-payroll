@@ -75,12 +75,12 @@ export default function CrossPlatformDatePicker({
 
   return (
     <View
-      className={`border border-[#E7E4F5] bg-white rounded-xl ${
+      className={`border border-brand-border bg-white rounded-xl ${
         compact ? "flex-1 flex-row items-center px-2.5 py-1.5" : "flex-1 p-3"
       }`}
     >
       <Text
-        className={`font-black text-[#7A76A6] uppercase ${compact ? "text-[9px] mr-1.5 shrink-0" : "text-[10px] mb-1"}`}
+        className={`font-black text-brand-muted uppercase ${compact ? "text-[9px] mr-1.5 shrink-0" : "text-[10px] mb-1"}`}
       >
         {label}
         {compact ? ":" : ""}
@@ -119,7 +119,7 @@ export default function CrossPlatformDatePicker({
             activeOpacity={0.7}
             className="flex-row items-center justify-between"
           >
-            <Text className={`font-bold text-[#1F1B3D] ${compact ? "text-[11px]" : "text-xs"}`}>{formattedStr}</Text>
+            <Text className={`font-bold text-brand-dark ${compact ? "text-[11px]" : "text-xs"}`}>{formattedStr}</Text>
             <Calendar size={compact ? 13 : 15} color="#5B4FD1" />
           </TouchableOpacity>
 

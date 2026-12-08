@@ -415,41 +415,41 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
         <View className="flex-row items-center gap-3">
           <TouchableOpacity
             onPress={() => (navigation.canGoBack?.() ? navigation.goBack() : navigation.navigate("Home"))}
-            className="w-10 h-10 bg-white border border-[#E7E4F5] rounded-xl items-center justify-center shadow-xs"
+            className="w-10 h-10 bg-white border border-brand-border rounded-xl items-center justify-center shadow-xs"
           >
             <ChevronLeft size={20} color="#1F1B3D" />
           </TouchableOpacity>
           <View>
-            <Text className="text-xl md:text-2xl font-black text-[#1F1B3D]">Onboarding Management</Text>
-            <Text className="text-xs font-bold text-[#7A76A6]">Link generation & completed candidate reviews</Text>
+            <Text className="text-xl md:text-2xl font-black text-brand-dark">Onboarding Management</Text>
+            <Text className="text-xs font-bold text-brand-muted">Link generation & completed candidate reviews</Text>
           </View>
         </View>
       </View>
       )}
 
       {/* Segmented Switcher Tabs */}
-      <View className="web:lg:self-start web:lg:w-[640px] flex-row bg-[#EEECFA]/70 p-1.5 rounded-2xl border border-[#E7E4F5] mb-4">
+      <View className="web:lg:self-start web:lg:w-[640px] flex-row bg-brand-cardTint/70 p-1.5 rounded-2xl border border-brand-border mb-4">
         <TouchableOpacity
           onPress={() => setActiveTab("generate")}
-          className={`flex-1 py-2.5 rounded-xl items-center justify-center ${activeTab === "generate" ? "bg-[#5B4FD1] shadow-xs" : ""}`}
+          className={`flex-1 py-2.5 rounded-xl items-center justify-center ${activeTab === "generate" ? "bg-brand-primary shadow-xs" : ""}`}
         >
-          <Text className={`text-xs font-black ${activeTab === "generate" ? "text-white" : "text-[#7A76A6]"}`}>
+          <Text className={`text-xs font-black ${activeTab === "generate" ? "text-white" : "text-brand-muted"}`}>
             Generate Link
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => setActiveTab("completed")}
-          className={`flex-1 py-2.5 rounded-xl items-center justify-center ${activeTab === "completed" ? "bg-[#5B4FD1] shadow-xs" : ""}`}
+          className={`flex-1 py-2.5 rounded-xl items-center justify-center ${activeTab === "completed" ? "bg-brand-primary shadow-xs" : ""}`}
         >
-          <Text className={`text-xs font-black ${activeTab === "completed" ? "text-white" : "text-[#7A76A6]"}`}>
+          <Text className={`text-xs font-black ${activeTab === "completed" ? "text-white" : "text-brand-muted"}`}>
             Completed User Forms ({completedCandidates.length})
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => setActiveTab("bulk")}
-          className={`flex-1 py-2.5 rounded-xl items-center justify-center ${activeTab === "bulk" ? "bg-[#5B4FD1] shadow-xs" : ""}`}
+          className={`flex-1 py-2.5 rounded-xl items-center justify-center ${activeTab === "bulk" ? "bg-brand-primary shadow-xs" : ""}`}
         >
-          <Text className={`text-xs font-black ${activeTab === "bulk" ? "text-white" : "text-[#7A76A6]"}`}>
+          <Text className={`text-xs font-black ${activeTab === "bulk" ? "text-white" : "text-brand-muted"}`}>
             Bulk Import
           </Text>
         </TouchableOpacity>
@@ -466,24 +466,24 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
       {activeTab === "generate" && (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 60 }} className="flex-1">
           <View style={{ width: isDesktop ? 600 : "100%", alignSelf: "center" }} className="gap-4">
-            <View className="bg-white border border-[#E7E4F5] rounded-3xl p-6 md:p-8 shadow-xs gap-5">
+            <View className="bg-white border border-brand-border rounded-3xl p-6 md:p-8 shadow-xs gap-5">
 
               <View className="flex-row items-center gap-3 pb-3 border-b border-slate-100">
-                <View className="w-10 h-10 rounded-xl bg-[#EEECFA] items-center justify-center">
+                <View className="w-10 h-10 rounded-xl bg-brand-cardTint items-center justify-center">
                   <UserPlus size={20} color="#5B4FD1" />
                 </View>
                 <View>
-                  <Text style={{ fontSize: isDesktop ? 18 : 16 }} className="font-black text-[#1F1B3D]">
+                  <Text style={{ fontSize: isDesktop ? 18 : 16 }} className="font-black text-brand-dark">
                     Candidate Onboarding Link
                   </Text>
-                  <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-[#7A76A6]">
+                  <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted">
                     Generate a secure tokenized link bound to the candidate's mobile number
                   </Text>
                 </View>
               </View>
 
               <View className="gap-2">
-                <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-[#7A76A6] uppercase">
+                <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted uppercase">
                   Candidate Mobile Number*
                 </Text>
                 <TextInput
@@ -494,14 +494,14 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
                   keyboardType="phone-pad"
                   maxLength={10}
                   style={{ fontSize: isDesktop ? 14 : 12 }}
-                  className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3.5 font-bold text-[#1F1B3D]"
+                  className="bg-brand-canvas border border-brand-border rounded-xl p-3.5 font-bold text-brand-dark"
                 />
               </View>
 
               <TouchableOpacity
                 onPress={handleGenerateOnboardingLink}
                 disabled={generatingLink}
-                className="bg-[#5B4FD1] py-4 rounded-xl items-center shadow-xs active:opacity-90 mt-2"
+                className="bg-brand-primary py-4 rounded-xl items-center shadow-xs active:opacity-90 mt-2"
               >
                 {generatingLink ? (
                   <ActivityIndicator color="#FFFFFF" />
@@ -513,19 +513,19 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
               </TouchableOpacity>
 
               {generatedOnboardingLink ? (
-                <View className="bg-[#EEECFA] border border-[#5B4FD1]/30 rounded-2xl p-4 gap-3 mt-2">
-                  <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-[#7A76A6] uppercase">
+                <View className="bg-brand-cardTint border border-brand-primary/30 rounded-2xl p-4 gap-3 mt-2">
+                  <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted uppercase">
                     Secure Shareable URL
                   </Text>
                   <TextInput
                     value={generatedOnboardingLink}
                     editable={false}
                     style={{ fontSize: isDesktop ? 12 : 10 }}
-                    className="bg-white border border-[#E7E4F5] rounded-xl p-3 font-semibold text-[#1F1B3D]"
+                    className="bg-white border border-brand-border rounded-xl p-3 font-semibold text-brand-dark"
                   />
                   <TouchableOpacity
                     onPress={handleCopyLink}
-                    className="bg-[#5B4FD1] py-3 rounded-xl items-center"
+                    className="bg-brand-primary py-3 rounded-xl items-center"
                   >
                     <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="text-white font-black uppercase">
                       Copy Link for WhatsApp / Email
@@ -545,8 +545,8 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
                 <MessageCircle size={20} color="#059669" />
               </View>
               <View className="flex-1">
-                <Text style={{ fontSize: isDesktop ? 14 : 12 }} className="font-black text-[#1F1B3D]">WhatsApp Link / Onboarding via WhatsApp</Text>
-                <Text style={{ fontSize: isDesktop ? 11 : 10 }} className="font-bold text-[#7A76A6]">
+                <Text style={{ fontSize: isDesktop ? 14 : 12 }} className="font-black text-brand-dark">WhatsApp Link / Onboarding via WhatsApp</Text>
+                <Text style={{ fontSize: isDesktop ? 11 : 10 }} className="font-bold text-brand-muted">
                   Check the number, send a verification message, then the form details as a WhatsApp message
                 </Text>
               </View>
@@ -560,21 +560,21 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 60 }} className="flex-1">
           <View className="gap-4">
             <View className="flex-row items-center gap-2 mb-2">
-              <View className="flex-1 bg-white border border-[#E7E4F5] rounded-2xl px-4 py-3 flex-row items-center shadow-xs">
+              <View className="flex-1 bg-white border border-brand-border rounded-2xl px-4 py-3 flex-row items-center shadow-xs">
                 <Search size={18} color="#7A76A6" />
                 <TextInput
                   value={searchQuery}
                   onChangeText={setSearchQuery}
                   placeholder="Search candidate by name, mobile or department..."
                   placeholderTextColor="#A6A2CE"
-                  className="flex-1 ml-2.5 text-xs font-bold text-[#1F1B3D]"
+                  className="flex-1 ml-2.5 text-xs font-bold text-brand-dark"
                 />
               </View>
               <TouchableOpacity
                 onPress={loadSubmissions}
                 disabled={listLoading}
                 accessibilityLabel="Refresh submitted forms"
-                className="w-11 h-11 bg-white border border-[#E7E4F5] rounded-2xl items-center justify-center shadow-xs"
+                className="w-11 h-11 bg-white border border-brand-border rounded-2xl items-center justify-center shadow-xs"
               >
                 {listLoading ? <ActivityIndicator size="small" color="#5B4FD1" /> : <RefreshCw size={16} color="#5B4FD1" />}
               </TouchableOpacity>
@@ -595,11 +595,11 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
             ) : null}
 
             {!listLoading && !listError && filteredCandidates.length === 0 ? (
-              <View className="bg-white border border-[#E7E4F5] rounded-3xl p-8 items-center">
-                <Text className="text-sm font-black text-[#1F1B3D]">
+              <View className="bg-white border border-brand-border rounded-3xl p-8 items-center">
+                <Text className="text-sm font-black text-brand-dark">
                   {query ? "No matching candidates" : "No submitted forms yet"}
                 </Text>
-                <Text className="text-xs font-bold text-[#7A76A6] mt-1 text-center">
+                <Text className="text-xs font-bold text-brand-muted mt-1 text-center">
                   {query ? "Try a different name, mobile number or department." : "Forms appear here after a candidate submits their link."}
                 </Text>
               </View>
@@ -613,11 +613,11 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
                   <TouchableOpacity
                     key={candidate.id}
                     onPress={() => openCandidate(candidate)}
-                    className="bg-white border border-[#E7E4F5] rounded-3xl p-5 shadow-xs active:opacity-90"
+                    className="bg-white border border-brand-border rounded-3xl p-5 shadow-xs active:opacity-90"
                     style={{ width: isDesktop ? "32%" : "100%", minHeight: 160 }}
                   >
                     <View className="flex-row items-center justify-between mb-3">
-                      <View className="w-10 h-10 rounded-xl bg-[#EEECFA] items-center justify-center">
+                      <View className="w-10 h-10 rounded-xl bg-brand-cardTint items-center justify-center">
                         <UserCheck size={20} color="#5B4FD1" />
                       </View>
                       <View className={`px-2.5 py-1 rounded-full border ${badge.box}`}>
@@ -625,8 +625,8 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
                       </View>
                     </View>
 
-                    <Text className="text-base font-black text-[#1F1B3D]" numberOfLines={1}>{candidate.fullName || "Unnamed candidate"}</Text>
-                    {role ? <Text className="text-xs font-bold text-[#5B4FD1] mt-0.5">{role}</Text> : null}
+                    <Text className="text-base font-black text-brand-dark" numberOfLines={1}>{candidate.fullName || "Unnamed candidate"}</Text>
+                    {role ? <Text className="text-xs font-bold text-brand-primary mt-0.5">{role}</Text> : null}
                     {candidate.empId ? <Text className="text-[11px] font-bold text-emerald-700 mt-0.5">Employee ID: {candidate.empId}</Text> : null}
                     {candidate.offerSentAt ? (
                       <View style={{ flexDirection: "row", alignItems: "center", marginTop: 4, gap: 4 }}>
@@ -636,7 +636,7 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
                     ) : null}
 
                     <View className="mt-3 pt-3 border-t border-slate-100 flex-row justify-between items-center">
-                      <Text className="text-[11px] font-semibold text-[#7A76A6]">Mobile: {candidate.mobileNumber}</Text>
+                      <Text className="text-[11px] font-semibold text-brand-muted">Mobile: {candidate.mobileNumber}</Text>
                       <Text className="text-[10px] font-bold text-slate-400">{candidate.submissionDate}</Text>
                     </View>
                   </TouchableOpacity>
@@ -651,12 +651,12 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
       <Modal visible={!!selectedCandidate} transparent animationType="fade">
         <View className="flex-1 bg-black/40 justify-center items-center p-4">
           {selectedCandidate && (
-            <View className="w-full max-w-lg bg-white border border-[#E7E4F5] rounded-3xl p-6 shadow-xl gap-5 max-h-[85%]">
+            <View className="w-full max-w-lg bg-white border border-brand-border rounded-3xl p-6 shadow-xl gap-5 max-h-[85%]">
 
               <View className="flex-row items-center justify-between pb-3 border-b border-slate-100">
                 <View>
-                  <Text className="text-lg font-black text-[#1F1B3D]">{selectedCandidate.fullName || "Unnamed candidate"}</Text>
-                  <Text className="text-xs font-bold text-[#5B4FD1]">{joinFilled([selectedCandidate.designation, selectedCandidate.department])}</Text>
+                  <Text className="text-lg font-black text-brand-dark">{selectedCandidate.fullName || "Unnamed candidate"}</Text>
+                  <Text className="text-xs font-bold text-brand-primary">{joinFilled([selectedCandidate.designation, selectedCandidate.department])}</Text>
                 </View>
                 <TouchableOpacity onPress={closeCandidate} accessibilityLabel="Close">
                   <X size={20} color="#7A76A6" />
@@ -688,11 +688,11 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
                       const rows = section.fields.filter(([key]) => fieldText(detail.data[key]));
                       if (rows.length === 0) return null;
                       return (
-                        <View key={section.title} className="bg-[#F6F5FC] p-4 rounded-2xl border border-[#E7E4F5] gap-2">
-                          <Text className="text-[11px] font-black text-[#1F1B3D] uppercase">{section.title}</Text>
+                        <View key={section.title} className="bg-brand-canvas p-4 rounded-2xl border border-brand-border gap-2">
+                          <Text className="text-[11px] font-black text-brand-dark uppercase">{section.title}</Text>
                           {rows.map(([key, label]) => (
-                            <Text key={key} className="text-xs font-bold text-[#7A76A6]">
-                              {label}: <Text className="text-[#1F1B3D]">{fieldText(detail.data[key])}</Text>
+                            <Text key={key} className="text-xs font-bold text-brand-muted">
+                              {label}: <Text className="text-brand-dark">{fieldText(detail.data[key])}</Text>
                             </Text>
                           ))}
                         </View>
@@ -701,10 +701,10 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
 
                     {listRows(detail.data).map((group) =>
                       group.lines.length === 0 ? null : (
-                        <View key={group.title} className="bg-[#F6F5FC] p-4 rounded-2xl border border-[#E7E4F5] gap-2">
-                          <Text className="text-[11px] font-black text-[#1F1B3D] uppercase">{group.title}</Text>
+                        <View key={group.title} className="bg-brand-canvas p-4 rounded-2xl border border-brand-border gap-2">
+                          <Text className="text-[11px] font-black text-brand-dark uppercase">{group.title}</Text>
                           {group.lines.map((line, idx) => (
-                            <Text key={idx} className="text-xs font-bold text-[#1F1B3D]">{line}</Text>
+                            <Text key={idx} className="text-xs font-bold text-brand-dark">{line}</Text>
                           ))}
                         </View>
                       )
@@ -712,18 +712,18 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
 
                     <View className="gap-2">
                       <View className="flex-row items-center justify-between">
-                        <Text className="text-[11px] font-black text-[#1F1B3D] uppercase">Uploaded Documents</Text>
+                        <Text className="text-[11px] font-black text-brand-dark uppercase">Uploaded Documents</Text>
                         <TouchableOpacity
                           onPress={handleDownloadAll}
                           disabled={detail.files.length === 0}
                           accessibilityLabel="Download all documents and details as ZIP"
-                          className={`px-3 py-1.5 rounded-lg flex-row items-center gap-1 ${detail.files.length ? "bg-[#5B4FD1]" : "bg-slate-300"}`}
+                          className={`px-3 py-1.5 rounded-lg flex-row items-center gap-1 ${detail.files.length ? "bg-brand-primary" : "bg-slate-300"}`}
                         >
                           <Download size={12} color="#FFFFFF" />
                           <Text className="text-[10px] font-black text-white">DOWNLOAD ALL (ZIP)</Text>
                         </TouchableOpacity>
                       </View>
-                      <Text className="text-[10px] font-semibold text-[#7A76A6]">
+                      <Text className="text-[10px] font-semibold text-brand-muted">
                         ZIP = every document below + an Excel with this person's form details.
                       </Text>
                       {documentsFor(detail.files).map((doc) => {
@@ -732,15 +732,15 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
                           <View key={doc.key} className="flex-row items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-3 gap-2">
                             <View className="flex-row items-center gap-2 flex-1">
                               <FileText size={16} color="#5B4FD1" />
-                              <Text className="text-xs font-bold text-[#1F1B3D] flex-1">{doc.label}</Text>
+                              <Text className="text-xs font-bold text-brand-dark flex-1">{doc.label}</Text>
                             </View>
                             {provided ? (
                               <TouchableOpacity
                                 onPress={() => handleOpenDoc(doc.key)}
-                                className="bg-[#EEECFA] px-3 py-1.5 rounded-lg border border-[#5B4FD1]/30 flex-row items-center gap-1"
+                                className="bg-brand-cardTint px-3 py-1.5 rounded-lg border border-brand-primary/30 flex-row items-center gap-1"
                               >
                                 <Download size={12} color="#5B4FD1" />
-                                <Text className="text-[10px] font-black text-[#5B4FD1]">VIEW / DOWNLOAD</Text>
+                                <Text className="text-[10px] font-black text-brand-primary">VIEW / DOWNLOAD</Text>
                               </TouchableOpacity>
                             ) : (
                               <Text className="text-[10px] font-bold text-slate-400">Not provided</Text>
@@ -751,17 +751,17 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
                     </View>
 
                     {detail.decidedBy || detail.adminNote ? (
-                      <View className="bg-[#F6F5FC] p-4 rounded-2xl border border-[#E7E4F5] gap-2">
-                        <Text className="text-[11px] font-black text-[#1F1B3D] uppercase">Last Decision</Text>
-                        {detail.decidedBy ? <Text className="text-xs font-bold text-[#7A76A6]">By: <Text className="text-[#1F1B3D]">{detail.decidedBy}</Text></Text> : null}
-                        {detail.adminNote ? <Text className="text-xs font-bold text-[#7A76A6]">Note: <Text className="text-[#1F1B3D]">{detail.adminNote}</Text></Text> : null}
+                      <View className="bg-brand-canvas p-4 rounded-2xl border border-brand-border gap-2">
+                        <Text className="text-[11px] font-black text-brand-dark uppercase">Last Decision</Text>
+                        {detail.decidedBy ? <Text className="text-xs font-bold text-brand-muted">By: <Text className="text-brand-dark">{detail.decidedBy}</Text></Text> : null}
+                        {detail.adminNote ? <Text className="text-xs font-bold text-brand-muted">Note: <Text className="text-brand-dark">{detail.adminNote}</Text></Text> : null}
                       </View>
                     ) : null}
 
                     {selectedCandidate.status !== "APPROVED" ? (
                       <View className="gap-2">
-                        <Text className="text-[11px] font-black text-[#1F1B3D] uppercase">Review Decision</Text>
-                        <Text className="text-[10px] font-bold text-[#7A76A6]">Employee ID, date of joining and salary are needed only to confirm.</Text>
+                        <Text className="text-[11px] font-black text-brand-dark uppercase">Review Decision</Text>
+                        <Text className="text-[10px] font-bold text-brand-muted">Employee ID, date of joining and salary are needed only to confirm.</Text>
                         {[
                           { label: "Employee ID*", value: empIdInput, onChange: setEmpIdInput, placeholder: "F9102" },
                           { label: "Date of Joining*", value: dojInput, onChange: setDojInput, placeholder: "Select joining date", date: true },
@@ -769,7 +769,7 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
                           { label: "Note (optional)", value: noteInput, onChange: setNoteInput, placeholder: "Reason or remarks" },
                         ].map((input) => (
                           <View key={input.label} className="gap-1">
-                            <Text className="text-[10px] font-bold text-[#7A76A6] uppercase">{input.label}</Text>
+                            <Text className="text-[10px] font-bold text-brand-muted uppercase">{input.label}</Text>
                             {input.date ? (
                               <DateField value={input.value} onChange={input.onChange} placeholder={input.placeholder} title="Date of Joining" />
                             ) : (
@@ -778,7 +778,7 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
                                 onChangeText={input.onChange}
                                 placeholder={input.placeholder}
                                 placeholderTextColor="#A6A2CE"
-                                className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-bold text-[#1F1B3D]"
+                                className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-bold text-brand-dark"
                               />
                             )}
                           </View>
@@ -793,11 +793,11 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
                 <TouchableOpacity
                   onPress={() => setOfferOpen(true)}
                   disabled={deciding}
-                  className="bg-[#EEECFA] border border-[#5B4FD1]/30 py-3 rounded-xl items-center justify-center"
+                  className="bg-brand-cardTint border border-brand-primary/30 py-3 rounded-xl items-center justify-center"
                   style={{ flexDirection: "row", gap: 6 }}
                 >
                   <Mail size={14} color="#5B4FD1" />
-                  <Text className="text-[#5B4FD1] text-xs font-black uppercase">
+                  <Text className="text-brand-primary text-xs font-black uppercase">
                     {selectedCandidate.offerSentAt ? `Offer Letter (sent ${selectedCandidate.offerSentAt})` : "Send Offer Letter"}
                   </Text>
                 </TouchableOpacity>

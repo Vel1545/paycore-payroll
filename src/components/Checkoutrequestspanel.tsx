@@ -63,13 +63,13 @@ export default function CheckoutRequestsPanel({
   return (
     <View className="mb-8">
       <View className="flex-row items-center justify-between mb-3">
-        <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-wider">Missed Check-Out Requests</Text>
-        <TouchableOpacity onPress={load} className="w-8 h-8 rounded-xl bg-white border border-[#E7E4F5] items-center justify-center">
+        <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">Missed Check-Out Requests</Text>
+        <TouchableOpacity onPress={load} className="w-8 h-8 rounded-xl bg-white border border-brand-border items-center justify-center">
           <RotateCw size={14} color="#5B4FD1" />
         </TouchableOpacity>
       </View>
 
-      <View className="web:lg:self-start web:lg:w-[520px] flex-row bg-[#EEECFA]/70 p-1.5 rounded-2xl mb-3 border border-[#E7E4F5]">
+      <View className="web:lg:self-start web:lg:w-[520px] flex-row bg-brand-cardTint/70 p-1.5 rounded-2xl mb-3 border border-brand-border">
         {[
           { id: "PENDING", label: `Pending (${count("PENDING")})` },
           { id: "APPROVED", label: `Approved (${count("APPROVED")})` },
@@ -81,9 +81,9 @@ export default function CheckoutRequestsPanel({
             <TouchableOpacity
               key={t.id}
               onPress={() => setFilter(t.id as Filter)}
-              className={`flex-1 py-2 rounded-xl items-center justify-center ${active ? "bg-[#5B4FD1]" : ""}`}
+              className={`flex-1 py-2 rounded-xl items-center justify-center ${active ? "bg-brand-primary" : ""}`}
             >
-              <Text numberOfLines={1} className={`text-[10px] font-black ${active ? "text-white" : "text-[#7A76A6]"}`}>
+              <Text numberOfLines={1} className={`text-[10px] font-black ${active ? "text-white" : "text-brand-muted"}`}>
                 {t.label}
               </Text>
             </TouchableOpacity>
@@ -107,12 +107,12 @@ export default function CheckoutRequestsPanel({
           <ActivityIndicator size="small" color="#5B4FD1" />
         </View>
       ) : shown.length === 0 ? (
-        <View className="bg-white border border-[#E7E4F5] rounded-3xl p-8 items-center shadow-xs">
-          <View className="w-14 h-14 rounded-2xl bg-[#EEECFA] items-center justify-center mb-3">
+        <View className="bg-white border border-brand-border rounded-3xl p-8 items-center shadow-xs">
+          <View className="w-14 h-14 rounded-2xl bg-brand-cardTint items-center justify-center mb-3">
             <FileSpreadsheet size={26} color="#5B4FD1" />
           </View>
-          <Text className="text-sm font-black text-[#1F1B3D]">No Requests</Text>
-          <Text className="text-xs font-semibold text-[#7A76A6] text-center mt-1">
+          <Text className="text-sm font-black text-brand-dark">No Requests</Text>
+          <Text className="text-xs font-semibold text-brand-muted text-center mt-1">
             You have no {filter === "ALL" ? "" : filter.toLowerCase() + " "}check-out requests.
           </Text>
         </View>
@@ -121,32 +121,32 @@ export default function CheckoutRequestsPanel({
           const ok = r.status === "APPROVED";
           const pending = r.status === "PENDING";
           return (
-            <View key={r.requestId} className={`bg-white border rounded-2xl p-4 shadow-xs mb-3 ${highlightId && highlightId === r.requestId ? "border-[#5B4FD1] border-2" : "border-[#E7E4F5]"}`}>
+            <View key={r.requestId} className={`bg-white border rounded-2xl p-4 shadow-xs mb-3 ${highlightId && highlightId === r.requestId ? "border-brand-primary border-2" : "border-brand-border"}`}>
               <View className="flex-row justify-between items-start mb-2.5">
                 <View>
-                  <Text className="text-xs font-black text-[#1F1B3D]">Missed Check-Out • {r.dateLabel}</Text>
-                  <Text className="text-[10px] font-bold text-[#7A76A6] mt-0.5">Ref: {r.requestId}</Text>
+                  <Text className="text-xs font-black text-brand-dark">Missed Check-Out • {r.dateLabel}</Text>
+                  <Text className="text-[10px] font-bold text-brand-muted mt-0.5">Ref: {r.requestId}</Text>
                 </View>
-                <View className="flex-row items-center gap-1 bg-[#EEECFA] px-2.5 py-1 rounded-full border border-[#5B4FD1]/20">
+                <View className="flex-row items-center gap-1 bg-brand-cardTint px-2.5 py-1 rounded-full border border-brand-primary/20">
                   <Clock size={13} color="#5B4FD1" />
-                  <Text className="text-[10px] font-black text-[#5B4FD1]">Check-Out</Text>
+                  <Text className="text-[10px] font-black text-brand-primary">Check-Out</Text>
                 </View>
               </View>
 
-              <View className="bg-[#F6F5FC] rounded-xl p-3 mb-2.5">
+              <View className="bg-brand-canvas rounded-xl p-3 mb-2.5">
                 <View className="flex-row justify-between">
-                  <Text className="text-[11px] font-bold text-[#1F1B3D]">Check-in: {r.checkIn || "--"}</Text>
-                  <Text className="text-[11px] font-black text-[#5B4FD1]">You asked: {r.requestedTime}</Text>
+                  <Text className="text-[11px] font-bold text-brand-dark">Check-in: {r.checkIn || "--"}</Text>
+                  <Text className="text-[11px] font-black text-brand-primary">You asked: {r.requestedTime}</Text>
                 </View>
-                <Text className="text-[11px] font-medium text-[#7A76A6] mt-1">Reason: {r.reason}</Text>
+                <Text className="text-[11px] font-medium text-brand-muted mt-1">Reason: {r.reason}</Text>
                 {r.note ? (
-                  <Text className="text-[11px] font-semibold text-[#1F1B3D] italic mt-1.5 pt-1.5 border-t border-slate-200/60">"{r.note}"</Text>
+                  <Text className="text-[11px] font-semibold text-brand-dark italic mt-1.5 pt-1.5 border-t border-slate-200/60">"{r.note}"</Text>
                 ) : null}
               </View>
 
               <View className="flex-row items-center gap-1 mb-2">
                 <Calendar size={12} color="#7A76A6" />
-                <Text className="text-[10px] font-semibold text-[#7A76A6]">Submitted: {r.submittedAt}</Text>
+                <Text className="text-[10px] font-semibold text-brand-muted">Submitted: {r.submittedAt}</Text>
               </View>
 
               <View
@@ -163,7 +163,7 @@ export default function CheckoutRequestsPanel({
                 {pending ? (
                   <Text className="text-[10px] font-bold text-amber-800">Awaiting Admin Review</Text>
                 ) : (
-                  <Text className="text-[10px] font-bold text-[#7A76A6]">
+                  <Text className="text-[10px] font-bold text-brand-muted">
                     {ok ? "Approved by" : "Rejected by"} {r.approvedBy} • {r.actionedAt}
                   </Text>
                 )}
@@ -174,7 +174,7 @@ export default function CheckoutRequestsPanel({
               ) : null}
               {r.status === "REJECTED" && r.rejectReason ? (
                 <View className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 mt-2">
-                  <Text className="text-[11px] font-semibold text-[#1F1B3D]">Remarks: {r.rejectReason}</Text>
+                  <Text className="text-[11px] font-semibold text-brand-dark">Remarks: {r.rejectReason}</Text>
                 </View>
               ) : null}
             </View>

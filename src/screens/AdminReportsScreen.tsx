@@ -327,22 +327,22 @@ const [salaryFilter, setSalaryFilter] = useState("");
           <View className="flex-row items-center gap-2.5 flex-1 pr-2">
             <TouchableOpacity 
               onPress={() => (navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate("Home"))}
-              className="w-9 h-9 bg-white border border-[#E7E4F5] rounded-xl items-center justify-center shadow-xs active:bg-slate-50"
+              className="w-9 h-9 bg-white border border-brand-border rounded-xl items-center justify-center shadow-xs active:bg-slate-50"
             >
               <ChevronLeft size={20} color="#1F1B3D" />
             </TouchableOpacity>
             <View className="flex-1">
-              <Text className="text-xl md:text-2xl font-black text-[#1F1B3D] tracking-tight">
+              <Text className="text-xl md:text-2xl font-black text-brand-dark tracking-tight">
                 Reports & Rules
               </Text>
-              <Text className="text-[11px] font-bold text-[#7A76A6] mt-0.5" numberOfLines={1}>
+              <Text className="text-[11px] font-bold text-brand-muted mt-0.5" numberOfLines={1}>
                 Workforce analytics, payroll rules & shifts
               </Text>
             </View>
           </View>
 
-          <View className="bg-[#EEECFA] border border-[#5B4FD1]/20 px-2.5 py-1 rounded-full shrink-0">
-            <Text className="text-[10px] font-black text-[#5B4FD1] uppercase tracking-wider">
+          <View className="bg-brand-cardTint border border-brand-primary/20 px-2.5 py-1 rounded-full shrink-0">
+            <Text className="text-[10px] font-black text-brand-primary uppercase tracking-wider">
               Admin Engine
             </Text>
           </View>
@@ -356,7 +356,7 @@ const [salaryFilter, setSalaryFilter] = useState("");
           horizontal 
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ gap: 6 }}
-          className="bg-[#EEECFA]/70 p-1.5 rounded-2xl border border-[#E7E4F5]"
+          className="bg-brand-cardTint/70 p-1.5 rounded-2xl border border-brand-border"
         >
           {[
             { id: "reports", label: "Reports Hub", icon: FileSpreadsheet },
@@ -372,11 +372,11 @@ const [salaryFilter, setSalaryFilter] = useState("");
                 key={tab.id}
                 onPress={() => setActiveTab(tab.id as any)}
                 className={`h-9 px-3.5 rounded-xl flex-row items-center justify-center ${
-                  isActive ? "bg-[#5B4FD1] shadow-xs" : ""
+                  isActive ? "bg-brand-primary shadow-xs" : ""
                 }`}
               >
                 <Icon size={14} color={isActive ? "#FFFFFF" : "#7A76A6"} />
-                <Text className={`text-xs font-black ml-1.5 ${isActive ? "text-white" : "text-[#7A76A6]"}`}>
+                <Text className={`text-xs font-black ml-1.5 ${isActive ? "text-white" : "text-brand-muted"}`}>
                   {tab.label}
                 </Text>
               </TouchableOpacity>
@@ -391,8 +391,8 @@ const [salaryFilter, setSalaryFilter] = useState("");
       {activeTab === "salCalc" && (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }} className="flex-1">
           {/* Cycle Mode Switcher */}
-          <View className="bg-white border border-[#E7E4F5] rounded-3xl p-5 shadow-xs mb-4">
-            <Text className="text-[11px] font-black text-[#1F1B3D] uppercase tracking-wider mb-3">
+          <View className="bg-white border border-brand-border rounded-3xl p-5 shadow-xs mb-4">
+            <Text className="text-[11px] font-black text-brand-dark uppercase tracking-wider mb-3">
               Calculation Mode & Base Setup
             </Text>
             <View className="flex-row gap-2">
@@ -406,11 +406,11 @@ const [salaryFilter, setSalaryFilter] = useState("");
                   onPress={() => setCalcMode(m.id as any)}
                   className={`flex-1 py-2.5 rounded-xl items-center border ${
                     calcMode === m.id
-                      ? "bg-[#5B4FD1] border-[#5B4FD1] shadow-xs"
-                      : "bg-[#F6F5FC] border-[#E7E4F5]"
+                      ? "bg-brand-primary border-brand-primary shadow-xs"
+                      : "bg-brand-canvas border-brand-border"
                   }`}
                 >
-                  <Text className={`text-xs font-black ${calcMode === m.id ? "text-white" : "text-[#1F1B3D]"}`}>
+                  <Text className={`text-xs font-black ${calcMode === m.id ? "text-white" : "text-brand-dark"}`}>
                     {m.label}
                   </Text>
                 </TouchableOpacity>
@@ -419,17 +419,17 @@ const [salaryFilter, setSalaryFilter] = useState("");
           </View>
 
           {/* Input Parameters Card */}
-          <View className="bg-white border border-[#E7E4F5] rounded-3xl p-5 shadow-xs mb-4 gap-3.5">
-            <Text className="text-[11px] font-black text-[#1F1B3D] uppercase tracking-wider">
+          <View className="bg-white border border-brand-border rounded-3xl p-5 shadow-xs mb-4 gap-3.5">
+            <Text className="text-[11px] font-black text-brand-dark uppercase tracking-wider">
               Simulation Inputs
             </Text>
 
             {/* Base Salary Input */}
             <View>
-              <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+              <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
                 Base Monthly Salary (₹)
               </Text>
-              <View className="flex-row items-center bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 py-2.5">
+              <View className="flex-row items-center bg-brand-canvas border border-brand-border rounded-xl px-3 py-2.5">
                 <IndianRupee size={16} color="#5B4FD1" />
                 <TextInput
                   value={calcBasicSalary}
@@ -437,7 +437,7 @@ const [salaryFilter, setSalaryFilter] = useState("");
                   keyboardType="numeric"
                   placeholder="e.g. 3200"
                   placeholderTextColor="#A6A2CE"
-                  className="flex-1 ml-1 text-xs font-bold text-[#1F1B3D]"
+                  className="flex-1 ml-1 text-xs font-bold text-brand-dark"
                 />
               </View>
             </View>
@@ -446,57 +446,57 @@ const [salaryFilter, setSalaryFilter] = useState("");
             {calcMode === "DAY_WISE" ? (
               <View className="flex-row gap-2.5">
                 <View className="flex-1">
-                  <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+                  <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
                     Month Total Days
                   </Text>
                   <TextInput
                     value={totalMonthDays}
                     onChangeText={setTotalMonthDays}
                     keyboardType="numeric"
-                    className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-bold text-[#1F1B3D]"
+                    className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-bold text-brand-dark"
                   />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+                  <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
                     Payable Attended Days
                   </Text>
                   <TextInput
                     value={workedDays}
                     onChangeText={setWorkedDays}
                     keyboardType="numeric"
-                    className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-black text-[#5B4FD1]"
+                    className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-black text-brand-primary"
                   />
                 </View>
               </View>
             ) : calcMode === "WEEKLY" ? (
               <View className="flex-row gap-2.5">
                 <View className="flex-1">
-                  <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+                  <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
                     Weeks Payable
                   </Text>
                   <TextInput
                     value={workedWeeks}
                     onChangeText={setWorkedWeeks}
                     keyboardType="numeric"
-                    className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-black text-[#5B4FD1]"
+                    className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-black text-brand-primary"
                   />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+                  <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
                     Calculated Weekly Rate
                   </Text>
-                  <View className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 justify-center">
-                    <Text className="text-xs font-bold text-[#1F1B3D]">
+                  <View className="bg-brand-canvas border border-brand-border rounded-xl p-3 justify-center">
+                    <Text className="text-xs font-bold text-brand-dark">
                       {formatINR(calculatedSalary.weeklyRate, "always")} / wk
                     </Text>
                   </View>
                 </View>
               </View>
             ) : (
-              <View className="bg-[#EEECFA]/70 border border-[#5B4FD1]/20 rounded-xl p-3">
-                <Text className="text-[11px] font-bold text-[#7A76A6]">
+              <View className="bg-brand-cardTint/70 border border-brand-primary/20 rounded-xl p-3">
+                <Text className="text-[11px] font-bold text-brand-muted">
                   Standard Daily Wage Rate:{" "}
-                  <Text className="text-[#5B4FD1] font-black">
+                  <Text className="text-brand-primary font-black">
                     {formatINR(calculatedSalary.dailyRate, "always")} / day
                   </Text>{" "}
                   (Based on {totalMonthDays} days)
@@ -507,32 +507,32 @@ const [salaryFilter, setSalaryFilter] = useState("");
             {/* Allowances & OT */}
             <View className="flex-row gap-2.5">
               <View className="flex-1">
-                <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
                   Allowances (HRA/Special)
                 </Text>
                 <TextInput
                   value={allowancesRate}
                   onChangeText={setAllowancesRate}
                   keyboardType="numeric"
-                  className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-bold text-[#1F1B3D]"
+                  className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-bold text-brand-dark"
                 />
               </View>
               <View className="flex-1">
-                <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
                   Overtime (Hours)
                 </Text>
                 <TextInput
                   value={overtimeHours}
                   onChangeText={setOvertimeHours}
                   keyboardType="numeric"
-                  className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-bold text-[#1F1B3D]"
+                  className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-bold text-brand-dark"
                 />
               </View>
             </View>
           </View>
 
           {/* Take-Home Net Result Banner */}
-          <View className="bg-[#5B4FD1] rounded-3xl p-6 shadow-md mb-4 relative overflow-hidden">
+          <View className="bg-brand-primary rounded-3xl p-6 shadow-md mb-4 relative overflow-hidden">
             <View className="absolute -right-6 -bottom-8 w-44 h-44 rounded-full bg-white/10 pointer-events-none" />
             <Text className="text-xs font-bold text-purple-200 uppercase tracking-wider">
               Automated Calculated Take-Home Salary
@@ -552,40 +552,40 @@ const [salaryFilter, setSalaryFilter] = useState("");
           </View>
 
           {/* Itemized Audit List */}
-          <View className="bg-white border border-[#E7E4F5] rounded-3xl p-5 shadow-xs divide-y divide-slate-100">
-            <Text className="text-[11px] font-black text-[#1F1B3D] uppercase tracking-wider pb-2">
+          <View className="bg-white border border-brand-border rounded-3xl p-5 shadow-xs divide-y divide-slate-100">
+            <Text className="text-[11px] font-black text-brand-dark uppercase tracking-wider pb-2">
               Itemized Computation Details
             </Text>
 
             <View className="py-2.5 flex-row justify-between items-center">
-              <Text className="text-xs font-bold text-[#7A76A6]">Computed Basic Pay</Text>
-              <Text className="text-xs font-black text-[#1F1B3D]">{formatINR(calculatedSalary.earnedBasic, "always")}</Text>
+              <Text className="text-xs font-bold text-brand-muted">Computed Basic Pay</Text>
+              <Text className="text-xs font-black text-brand-dark">{formatINR(calculatedSalary.earnedBasic, "always")}</Text>
             </View>
 
             <View className="py-2.5 flex-row justify-between items-center">
-              <Text className="text-xs font-bold text-[#7A76A6]">Fixed Allowances</Text>
-              <Text className="text-xs font-black text-[#1F1B3D]">{formatINR(calculatedSalary.allowances, "always")}</Text>
+              <Text className="text-xs font-bold text-brand-muted">Fixed Allowances</Text>
+              <Text className="text-xs font-black text-brand-dark">{formatINR(calculatedSalary.allowances, "always")}</Text>
             </View>
 
             {calculatedSalary.otPay > 0 && (
               <View className="py-2.5 flex-row justify-between items-center">
-                <Text className="text-xs font-bold text-[#7A76A6]">Overtime ({overtimeHours}h @ {formatINR(otHourlyRate)}/h)</Text>
+                <Text className="text-xs font-bold text-brand-muted">Overtime ({overtimeHours}h @ {formatINR(otHourlyRate)}/h)</Text>
                 <Text className="text-xs font-black text-emerald-600">+{formatINR(calculatedSalary.otPay, "always")}</Text>
               </View>
             )}
 
             <View className="py-2.5 flex-row justify-between items-center">
-              <Text className="text-xs font-bold text-[#7A76A6]">Employee PF ({pfPercent}%)</Text>
+              <Text className="text-xs font-bold text-brand-muted">Employee PF ({pfPercent}%)</Text>
               <Text className="text-xs font-black text-[#E4453C]">-{formatINR(calculatedSalary.pfAmount, "always")}</Text>
             </View>
 
             <View className="py-2.5 flex-row justify-between items-center">
-              <Text className="text-xs font-bold text-[#7A76A6]">TDS Income Tax ({tdsBasePercent}%)</Text>
+              <Text className="text-xs font-bold text-brand-muted">TDS Income Tax ({tdsBasePercent}%)</Text>
               <Text className="text-xs font-black text-[#E4453C]">-{formatINR(calculatedSalary.tdsAmount, "always")}</Text>
             </View>
 
             <View className="py-2.5 flex-row justify-between items-center">
-              <Text className="text-xs font-bold text-[#7A76A6]">Health Insurance</Text>
+              <Text className="text-xs font-bold text-brand-muted">Health Insurance</Text>
               <Text className="text-xs font-black text-[#E4453C]">-{formatINR(calculatedSalary.insurance, "always")}</Text>
             </View>
           </View>
@@ -604,24 +604,24 @@ const [salaryFilter, setSalaryFilter] = useState("");
     <View className="max-w-5xl web:lg:max-w-page mx-auto w-full gap-4">
       
       {/* 1. ADVANCED FILTER & PARAMETER CONTROL PANEL */}
-      <View className="bg-white border border-[#E7E4F5] rounded-3xl p-5 shadow-xs gap-4">
+      <View className="bg-white border border-brand-border rounded-3xl p-5 shadow-xs gap-4">
         <View className="flex-row items-center justify-between pb-3 border-b border-slate-100">
           <View>
-            <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-wider">
+            <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">
               MNC Enterprise Report Filters
             </Text>
-            <Text className="text-[10px] font-semibold text-[#7A76A6]">
+            <Text className="text-[10px] font-semibold text-brand-muted">
               Filter by date range, department, shift profile, and report category
             </Text>
           </View>
-          <View className="bg-[#EEECFA] px-2.5 py-1 rounded-full border border-[#5B4FD1]/20">
-            <Text className="text-[10px] font-black text-[#5B4FD1] uppercase">Active Engine</Text>
+          <View className="bg-brand-cardTint px-2.5 py-1 rounded-full border border-brand-primary/20">
+            <Text className="text-[10px] font-black text-brand-primary uppercase">Active Engine</Text>
           </View>
         </View>
 
         {/* Filter Grid: Report Name Type / Category Filter */}
         <View>
-          <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-2">Report Category Filter</Text>
+          <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-2">Report Category Filter</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row gap-2">
             {[
               { id: "ALL", label: "All Master Reports" },
@@ -634,11 +634,11 @@ const [salaryFilter, setSalaryFilter] = useState("");
                 onPress={() => setSelectedReportCategory(cat.id)}
                 className={`px-3.5 py-2 rounded-xl border ${
                   selectedReportCategory === cat.id
-                    ? "bg-[#5B4FD1] border-[#5B4FD1]"
-                    : "bg-[#F6F5FC] border-[#E7E4F5]"
+                    ? "bg-brand-primary border-brand-primary"
+                    : "bg-brand-canvas border-brand-border"
                 }`}
               >
-                <Text className={`text-xs font-bold ${selectedReportCategory === cat.id ? "text-white" : "text-[#1F1B3D]"}`}>
+                <Text className={`text-xs font-bold ${selectedReportCategory === cat.id ? "text-white" : "text-brand-dark"}`}>
                   {cat.label}
                 </Text>
               </TouchableOpacity>
@@ -649,22 +649,22 @@ const [salaryFilter, setSalaryFilter] = useState("");
         {/* Filter Row: Department & Shift */}
         <View className="flex-col md:flex-row gap-3">
           <View className="flex-1">
-            <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">Department</Text>
+            <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">Department</Text>
             <TextInput
               value={filterDepartment}
               onChangeText={setFilterDepartment}
               placeholder="e.g. Engineering, HR, All"
-              className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-bold text-[#1F1B3D]"
+              className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-bold text-brand-dark"
             />
           </View>
 
           <View className="flex-1">
-            <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">Shift Profile</Text>
+            <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">Shift Profile</Text>
             <TextInput
               value={filterShift}
               onChangeText={setFilterShift}
               placeholder="e.g. General, Night, Rotational"
-              className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-bold text-[#1F1B3D]"
+              className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-bold text-brand-dark"
             />
           </View>
         </View>
@@ -672,35 +672,35 @@ const [salaryFilter, setSalaryFilter] = useState("");
         {/* Filter Row: Date Range & Salary Bracket */}
         <View className="flex-col md:flex-row gap-3">
           <View className="flex-1">
-            <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">Date Range (Start - End)</Text>
-            <View className="flex-row items-center bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 py-3">
+            <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">Date Range (Start - End)</Text>
+            <View className="flex-row items-center bg-brand-canvas border border-brand-border rounded-xl px-3 py-3">
               <Calendar size={16} color="#5B4FD1" />
               <TextInput
                 value={dateRange}
                 onChangeText={setDateRange}
                 placeholder="YYYY-MM-DD to YYYY-MM-DD"
-                className="flex-1 ml-2 text-xs font-bold text-[#1F1B3D]"
+                className="flex-1 ml-2 text-xs font-bold text-brand-dark"
               />
             </View>
           </View>
 
           <View className="flex-1">
-            <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">Salary Tier / Min Bracket</Text>
+            <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">Salary Tier / Min Bracket</Text>
             <TextInput
               value={salaryFilter}
               onChangeText={setSalaryFilter}
               placeholder="e.g. > ₹30,000 or All"
-              className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-bold text-[#1F1B3D]"
+              className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-bold text-brand-dark"
             />
           </View>
         </View>
       </View>
 
       {/* Cycle Configuration Status Bar */}
-      <View className="bg-white border border-[#E7E4F5] rounded-3xl p-4 flex-row items-center justify-between shadow-xs">
+      <View className="bg-white border border-brand-border rounded-3xl p-4 flex-row items-center justify-between shadow-xs">
         <View className="flex-row items-center gap-2">
           <Calendar size={18} color="#5B4FD1" />
-          <Text className="text-xs font-bold text-[#1F1B3D]">Active Window: {dateRange || selectedMonth}</Text>
+          <Text className="text-xs font-bold text-brand-dark">Active Window: {dateRange || selectedMonth}</Text>
         </View>
         <View className="bg-[#E7FAEE] px-3 py-1 rounded-md border border-[#1FAE5C]/30">
           <Text className="text-[11px] font-black text-[#1FAE5C]">Filtered Records Ready</Text>
@@ -709,21 +709,21 @@ const [salaryFilter, setSalaryFilter] = useState("");
 
       {/* DYNAMIC REPORT CARD 1: Attendance & Biometrics Master */}
       {(selectedReportCategory === "ALL" || selectedReportCategory === "ATTENDANCE") && (
-        <View className="bg-white border border-[#E7E4F5] rounded-3xl p-5 shadow-xs flex-col md:flex-row md:items-center justify-between gap-4">
+        <View className="bg-white border border-brand-border rounded-3xl p-5 shadow-xs flex-col md:flex-row md:items-center justify-between gap-4">
           <View className="flex-row items-center gap-3.5 flex-1 pr-2">
-            <View className="w-12 h-12 rounded-2xl bg-[#EEECFA] items-center justify-center shrink-0">
+            <View className="w-12 h-12 rounded-2xl bg-brand-cardTint items-center justify-center shrink-0">
               <FileSpreadsheet size={22} color="#5B4FD1" />
             </View>
             <View className="flex-1">
               <View className="flex-row items-center gap-2">
-                <Text className="text-sm md:text-base font-black text-[#1F1B3D]">
+                <Text className="text-sm md:text-base font-black text-brand-dark">
                   Attendance Summary & Biometrics Master
                 </Text>
-                <View className="bg-[#EEECFA] px-2 py-0.5 rounded-md hidden sm:flex">
-                  <Text className="text-[9px] font-black text-[#5B4FD1] uppercase">Time & GPS</Text>
+                <View className="bg-brand-cardTint px-2 py-0.5 rounded-md hidden sm:flex">
+                  <Text className="text-[9px] font-black text-brand-primary uppercase">Time & GPS</Text>
                 </View>
               </View>
-              <Text className="text-xs font-medium text-[#7A76A6] mt-0.5">
+              <Text className="text-xs font-medium text-brand-muted mt-0.5">
                 Dept: {filterDepartment || "All"} | Shift: {filterShift || "All"} • Check-in, OD & LOP summaries
               </Text>
             </View>
@@ -733,16 +733,16 @@ const [salaryFilter, setSalaryFilter] = useState("");
             <TouchableOpacity 
               onPress={() => handleDownloadWithFilters("Attendance Summary", "CSV")}
               activeOpacity={0.85}
-              className="flex-1 md:flex-none md:w-36 bg-[#F6F5FC] border border-[#E7E4F5] py-2.5 px-3.5 rounded-xl items-center flex-row justify-center active:bg-slate-100"
+              className="flex-1 md:flex-none md:w-36 bg-brand-canvas border border-brand-border py-2.5 px-3.5 rounded-xl items-center flex-row justify-center active:bg-slate-100"
             >
               <Download size={14} color="#1F1B3D" />
-              <Text className="text-xs font-bold text-[#1F1B3D] ml-1.5">Export CSV</Text>
+              <Text className="text-xs font-bold text-brand-dark ml-1.5">Export CSV</Text>
             </TouchableOpacity>
 
             <TouchableOpacity 
               onPress={() => handleDownloadWithFilters("Attendance Summary", "PDF")}
               activeOpacity={0.85}
-              className="flex-1 md:flex-none md:w-36 bg-[#5B4FD1] py-2.5 px-3.5 rounded-xl items-center flex-row justify-center active:opacity-90 shadow-xs"
+              className="flex-1 md:flex-none md:w-36 bg-brand-primary py-2.5 px-3.5 rounded-xl items-center flex-row justify-center active:opacity-90 shadow-xs"
             >
               <Download size={14} color="#FFFFFF" />
               <Text className="text-xs font-bold text-white ml-1.5">Export PDF</Text>
@@ -753,21 +753,21 @@ const [salaryFilter, setSalaryFilter] = useState("");
 
       {/* DYNAMIC REPORT CARD 2: Gross-to-Net Salary Register */}
       {(selectedReportCategory === "ALL" || selectedReportCategory === "SALARY") && (
-        <View className="bg-white border border-[#E7E4F5] rounded-3xl p-5 shadow-xs flex-col md:flex-row md:items-center justify-between gap-4">
+        <View className="bg-white border border-brand-border rounded-3xl p-5 shadow-xs flex-col md:flex-row md:items-center justify-between gap-4">
           <View className="flex-row items-center gap-3.5 flex-1 pr-2">
             <View className="w-12 h-12 rounded-2xl bg-[#FEF2D9] items-center justify-center shrink-0">
               <FileText size={22} color="#D08A0C" />
             </View>
             <View className="flex-1">
               <View className="flex-row items-center gap-2">
-                <Text className="text-sm md:text-base font-black text-[#1F1B3D]">
+                <Text className="text-sm md:text-base font-black text-brand-dark">
                   Salary Details & Gross-to-Net Register
                 </Text>
                 <View className="bg-[#FEF2D9] px-2 py-0.5 rounded-md hidden sm:flex">
                   <Text className="text-[9px] font-black text-[#D08A0C] uppercase">Payroll Audit</Text>
                 </View>
               </View>
-              <Text className="text-xs font-medium text-[#7A76A6] mt-0.5">
+              <Text className="text-xs font-medium text-brand-muted mt-0.5">
                 Dept: {filterDepartment || "All"} | Sal Tier: {salaryFilter || "All"} • CTC, Allowances & TDS
               </Text>
             </View>
@@ -777,16 +777,16 @@ const [salaryFilter, setSalaryFilter] = useState("");
             <TouchableOpacity 
               onPress={() => handleDownloadWithFilters("Salary Details", "CSV")}
               activeOpacity={0.85}
-              className="flex-1 md:flex-none md:w-36 bg-[#F6F5FC] border border-[#E7E4F5] py-2.5 px-3.5 rounded-xl items-center flex-row justify-center active:bg-slate-100"
+              className="flex-1 md:flex-none md:w-36 bg-brand-canvas border border-brand-border py-2.5 px-3.5 rounded-xl items-center flex-row justify-center active:bg-slate-100"
             >
               <Download size={14} color="#1F1B3D" />
-              <Text className="text-xs font-bold text-[#1F1B3D] ml-1.5">Export CSV</Text>
+              <Text className="text-xs font-bold text-brand-dark ml-1.5">Export CSV</Text>
             </TouchableOpacity>
 
             <TouchableOpacity 
               onPress={() => handleDownloadWithFilters("Salary Details", "PDF")}
               activeOpacity={0.85}
-              className="flex-1 md:flex-none md:w-36 bg-[#5B4FD1] py-2.5 px-3.5 rounded-xl items-center flex-row justify-center active:opacity-90 shadow-xs"
+              className="flex-1 md:flex-none md:w-36 bg-brand-primary py-2.5 px-3.5 rounded-xl items-center flex-row justify-center active:opacity-90 shadow-xs"
             >
               <Download size={14} color="#FFFFFF" />
               <Text className="text-xs font-bold text-white ml-1.5">Export PDF</Text>
@@ -809,21 +809,21 @@ const [salaryFilter, setSalaryFilter] = useState("");
           className="flex-1"
         >
           {/* Main Governance Card */}
-          <View className="bg-white border border-[#E7E4F5] rounded-3xl p-4 md:p-5 shadow-xs mb-4 gap-4">
+          <View className="bg-white border border-brand-border rounded-3xl p-4 md:p-5 shadow-xs mb-4 gap-4">
             {/* Header: Title and Action Button (Auto-wrapping to eliminate horizontal clipping) */}
             <View className="flex-col sm:flex-row sm:items-center justify-between gap-3">
               <View className="flex-1">
-                <Text className="text-base font-black text-[#1F1B3D] tracking-tight">
+                <Text className="text-base font-black text-brand-dark tracking-tight">
                   Enterprise Shift Governance
                 </Text>
-                <Text className="text-xs font-medium text-[#7A76A6] mt-0.5">
+                <Text className="text-xs font-medium text-brand-muted mt-0.5">
                   Departmental deployments and template configurations
                 </Text>
               </View>
 
               <TouchableOpacity
                 onPress={() => setBulkDeptModal(true)}
-                className="bg-[#5B4FD1] px-3.5 py-2.5 rounded-xl flex-row items-center justify-center shadow-xs active:opacity-90 self-start sm:self-auto"
+                className="bg-brand-primary px-3.5 py-2.5 rounded-xl flex-row items-center justify-center shadow-xs active:opacity-90 self-start sm:self-auto"
               >
                 <Users size={14} color="#FFFFFF" />
                 <Text className="text-white text-xs font-black ml-1.5">Assign by Dept</Text>
@@ -831,9 +831,9 @@ const [salaryFilter, setSalaryFilter] = useState("");
             </View>
 
             {/* Corporate Work Week Module */}
-            <View className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-2xl p-3.5 gap-2.5">
+            <View className="bg-brand-canvas border border-brand-border rounded-2xl p-3.5 gap-2.5">
               <View className="flex-row items-center justify-between">
-                <Text className="text-[10px] font-black text-[#1F1B3D] uppercase tracking-wider">
+                <Text className="text-[10px] font-black text-brand-dark uppercase tracking-wider">
                   Corporate Work Week
                 </Text>
                 <View className="bg-[#E7FAEE] px-2 py-0.5 rounded-md border border-[#1FAE5C]/30">
@@ -855,14 +855,14 @@ const [salaryFilter, setSalaryFilter] = useState("");
                       onPress={() => setWorkCyclePolicy(opt.id as any)}
                       className={`flex-1 py-2.5 px-1 rounded-xl border items-center justify-center min-h-[50px] ${
                         isSelected 
-                          ? "bg-[#5B4FD1] border-[#5B4FD1] shadow-xs" 
-                          : "bg-white border-[#E7E4F5] active:bg-slate-50"
+                          ? "bg-brand-primary border-brand-primary shadow-xs" 
+                          : "bg-white border-brand-border active:bg-slate-50"
                       }`}
                     >
-                      <Text className={`text-[11px] font-black text-center ${isSelected ? "text-white" : "text-[#1F1B3D]"}`}>
+                      <Text className={`text-[11px] font-black text-center ${isSelected ? "text-white" : "text-brand-dark"}`}>
                         {opt.label}
                       </Text>
-                      <Text className={`text-[9.5px] font-bold text-center mt-0.5 ${isSelected ? "text-purple-100" : "text-[#7A76A6]"}`}>
+                      <Text className={`text-[9.5px] font-bold text-center mt-0.5 ${isSelected ? "text-purple-100" : "text-brand-muted"}`}>
                         {opt.sub}
                       </Text>
                     </TouchableOpacity>
@@ -872,14 +872,14 @@ const [salaryFilter, setSalaryFilter] = useState("");
             </View>
 
             {/* Sub-Switch: Live Roster vs Shift Templates */}
-            <View className="flex-row bg-[#EEECFA]/70 p-1.5 rounded-2xl border border-[#E7E4F5]">
+            <View className="flex-row bg-brand-cardTint/70 p-1.5 rounded-2xl border border-brand-border">
               <TouchableOpacity
                 onPress={() => setShiftSubTab("roster")}
                 className={`flex-1 py-2 rounded-xl items-center justify-center ${
                   shiftSubTab === "roster" ? "bg-white shadow-xs" : ""
                 }`}
               >
-                <Text className={`text-xs font-black ${shiftSubTab === "roster" ? "text-[#5B4FD1]" : "text-[#7A76A6]"}`}>
+                <Text className={`text-xs font-black ${shiftSubTab === "roster" ? "text-brand-primary" : "text-brand-muted"}`}>
                   Employee Roster ({rosterData.length})
                 </Text>
               </TouchableOpacity>
@@ -889,7 +889,7 @@ const [salaryFilter, setSalaryFilter] = useState("");
                   shiftSubTab === "templates" ? "bg-white shadow-xs" : ""
                 }`}
               >
-                <Text className={`text-xs font-black ${shiftSubTab === "templates" ? "text-[#5B4FD1]" : "text-[#7A76A6]"}`}>
+                <Text className={`text-xs font-black ${shiftSubTab === "templates" ? "text-brand-primary" : "text-brand-muted"}`}>
                   Shift Templates ({shiftTemplates.length})
                 </Text>
               </TouchableOpacity>
@@ -902,24 +902,24 @@ const [salaryFilter, setSalaryFilter] = useState("");
               {shiftTemplates.map((template) => (
                 <View 
                   key={template.id}
-                  className="bg-white border border-[#E7E4F5] rounded-2xl p-4 shadow-xs flex-row justify-between items-center"
+                  className="bg-white border border-brand-border rounded-2xl p-4 shadow-xs flex-row justify-between items-center"
                 >
                   <View className="flex-1 pr-2">
                     <View className="flex-row items-center gap-2 mb-1">
-                      <Text className="text-sm font-black text-[#1F1B3D]">
+                      <Text className="text-sm font-black text-brand-dark">
                         {template.name}
                       </Text>
-                      <View className="bg-[#EEECFA] px-2 py-0.5 rounded-md">
-                        <Text className="text-[10px] font-black text-[#5B4FD1]">
+                      <View className="bg-brand-cardTint px-2 py-0.5 rounded-md">
+                        <Text className="text-[10px] font-black text-brand-primary">
                           {template.id}
                         </Text>
                       </View>
                     </View>
 
-                    <Text className="text-xs font-bold text-[#5B4FD1]">
+                    <Text className="text-xs font-bold text-brand-primary">
                       {template.startTime} - {template.endTime}
                     </Text>
-                    <Text className="text-[11px] font-medium text-[#7A76A6] mt-0.5">
+                    <Text className="text-[11px] font-medium text-brand-muted mt-0.5">
                       Grace Buffer: {template.graceTime} • Work Cycle: {template.workCycle}
                     </Text>
                   </View>
@@ -929,7 +929,7 @@ const [salaryFilter, setSalaryFilter] = useState("");
                       setActiveTemplate(template);
                       setEditTemplateModal(true);
                     }}
-                    className="w-10 h-10 rounded-xl bg-[#F6F5FC] border border-[#E7E4F5] items-center justify-center active:bg-[#EEECFA]"
+                    className="w-10 h-10 rounded-xl bg-brand-canvas border border-brand-border items-center justify-center active:bg-brand-cardTint"
                   >
                     <Edit3 size={16} color="#5B4FD1" />
                   </TouchableOpacity>
@@ -942,14 +942,14 @@ const [salaryFilter, setSalaryFilter] = useState("");
           {shiftSubTab === "roster" && (
             <View className="gap-3">
               {/* Search Field */}
-              <View className="bg-white border border-[#E7E4F5] rounded-2xl px-3.5 py-3 shadow-xs flex-row items-center gap-2">
+              <View className="bg-white border border-brand-border rounded-2xl px-3.5 py-3 shadow-xs flex-row items-center gap-2">
                 <Search size={16} color="#7A76A6" />
                 <TextInput
                   value={searchRosterText}
                   onChangeText={setSearchRosterText}
                   placeholder="Filter by name, ID or department..."
                   placeholderTextColor="#A6A2CE"
-                  className="flex-1 text-xs font-bold text-[#1F1B3D]"
+                  className="flex-1 text-xs font-bold text-brand-dark"
                 />
               </View>
 
@@ -957,12 +957,12 @@ const [salaryFilter, setSalaryFilter] = useState("");
               {filteredRoster.map((item) => (
                 <View 
                   key={item.empId} 
-                  className="bg-white border border-[#E7E4F5] rounded-2xl p-4 shadow-xs"
+                  className="bg-white border border-brand-border rounded-2xl p-4 shadow-xs"
                 >
                   <View className="flex-row justify-between items-start mb-2.5">
                     <View>
-                      <Text className="text-sm font-black text-[#1F1B3D]">{item.name}</Text>
-                      <Text className="text-[11px] font-bold text-[#7A76A6] mt-0.5">
+                      <Text className="text-sm font-black text-brand-dark">{item.name}</Text>
+                      <Text className="text-[11px] font-bold text-brand-muted mt-0.5">
                         {item.empId} • {item.department}
                       </Text>
                     </View>
@@ -972,21 +972,21 @@ const [salaryFilter, setSalaryFilter] = useState("");
                         setSelectedUserForShift(item);
                         setSingleAssignModal(true);
                       }}
-                      className="bg-[#EEECFA] border border-[#5B4FD1]/30 px-2.5 py-1.5 rounded-lg flex-row items-center active:opacity-80"
+                      className="bg-brand-cardTint border border-brand-primary/30 px-2.5 py-1.5 rounded-lg flex-row items-center active:opacity-80"
                     >
                       <SlidersHorizontal size={11} color="#5B4FD1" />
-                      <Text className="text-[10px] font-black text-[#5B4FD1] ml-1">Change Shift</Text>
+                      <Text className="text-[10px] font-black text-brand-primary ml-1">Change Shift</Text>
                     </TouchableOpacity>
                   </View>
 
-                  <View className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 flex-row justify-between items-center">
+                  <View className="bg-brand-canvas border border-brand-border rounded-xl p-3 flex-row justify-between items-center">
                     <View>
-                      <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider">Active Shift Assignment</Text>
-                      <Text className="text-xs font-black text-[#1F1B3D] mt-0.5">{item.shiftName}</Text>
+                      <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider">Active Shift Assignment</Text>
+                      <Text className="text-xs font-black text-brand-dark mt-0.5">{item.shiftName}</Text>
                     </View>
                     <View className="items-end">
-                      <Text className="text-xs font-black text-[#5B4FD1]">{item.timing}</Text>
-                      <Text className="text-[10px] font-semibold text-[#7A76A6] mt-0.5">Grace: {item.graceTime}</Text>
+                      <Text className="text-xs font-black text-brand-primary">{item.timing}</Text>
+                      <Text className="text-[10px] font-semibold text-brand-muted mt-0.5">Grace: {item.graceTime}</Text>
                     </View>
                   </View>
                 </View>
@@ -1001,66 +1001,66 @@ const [salaryFilter, setSalaryFilter] = useState("");
       {/* ========================================================================= */}
       {activeTab === "deductions" && (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }} className="flex-1">
-          <View className="bg-white border border-[#E7E4F5] rounded-3xl p-5 shadow-xs gap-4 mb-4">
+          <View className="bg-white border border-brand-border rounded-3xl p-5 shadow-xs gap-4 mb-4">
             <View className="flex-row justify-between items-center pb-2 border-b border-slate-100">
               <View>
-                <Text className="text-sm font-black text-[#1F1B3D]">Statutory Deduction Rules</Text>
-                <Text className="text-[10px] font-semibold text-[#7A76A6]">Enterprise parameters applied company-wide</Text>
+                <Text className="text-sm font-black text-brand-dark">Statutory Deduction Rules</Text>
+                <Text className="text-[10px] font-semibold text-brand-muted">Enterprise parameters applied company-wide</Text>
               </View>
               <Percent size={18} color="#5B4FD1" />
             </View>
 
             <View>
               <View className="flex-row justify-between mb-1.5">
-                <Text className="text-xs font-bold text-[#1F1B3D]">Employee Provident Fund (PF)</Text>
-                <Text className="text-xs font-black text-[#5B4FD1]">{pfPercent}% of Basic</Text>
+                <Text className="text-xs font-bold text-brand-dark">Employee Provident Fund (PF)</Text>
+                <Text className="text-xs font-black text-brand-primary">{pfPercent}% of Basic</Text>
               </View>
-              <View className="flex-row items-center bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 py-2.5">
+              <View className="flex-row items-center bg-brand-canvas border border-brand-border rounded-xl px-3 py-2.5">
                 <TextInput 
                   value={pfPercent} 
                   onChangeText={setPfPercent}
                   keyboardType="numeric"
-                  className="flex-1 text-xs font-bold text-[#1F1B3D]" 
+                  className="flex-1 text-xs font-bold text-brand-dark" 
                 />
-                <Text className="text-xs font-bold text-[#7A76A6]">%</Text>
+                <Text className="text-xs font-bold text-brand-muted">%</Text>
               </View>
             </View>
 
             <View>
               <View className="flex-row justify-between mb-1.5">
-                <Text className="text-xs font-bold text-[#1F1B3D]">Income Tax TDS Baseline</Text>
-                <Text className="text-xs font-black text-[#5B4FD1]">{tdsBasePercent}%</Text>
+                <Text className="text-xs font-bold text-brand-dark">Income Tax TDS Baseline</Text>
+                <Text className="text-xs font-black text-brand-primary">{tdsBasePercent}%</Text>
               </View>
-              <View className="flex-row items-center bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 py-2.5">
+              <View className="flex-row items-center bg-brand-canvas border border-brand-border rounded-xl px-3 py-2.5">
                 <TextInput 
                   value={tdsBasePercent} 
                   onChangeText={setTdsBasePercent}
                   keyboardType="numeric"
-                  className="flex-1 text-xs font-bold text-[#1F1B3D]" 
+                  className="flex-1 text-xs font-bold text-brand-dark" 
                 />
-                <Text className="text-xs font-bold text-[#7A76A6]">%</Text>
+                <Text className="text-xs font-bold text-brand-muted">%</Text>
               </View>
             </View>
 
             <View>
               <View className="flex-row justify-between mb-1.5">
-                <Text className="text-xs font-bold text-[#1F1B3D]">Monthly Health Insurance Premium</Text>
+                <Text className="text-xs font-bold text-brand-dark">Monthly Health Insurance Premium</Text>
                 <Text className="text-xs font-black text-[#E4453C]">{formatINR(healthInsuranceDeduction)}</Text>
               </View>
-              <View className="flex-row items-center bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 py-2.5">
-                <Text className="text-xs font-bold text-[#7A76A6] mr-1">₹</Text>
+              <View className="flex-row items-center bg-brand-canvas border border-brand-border rounded-xl px-3 py-2.5">
+                <Text className="text-xs font-bold text-brand-muted mr-1">₹</Text>
                 <TextInput 
                   value={healthInsuranceDeduction} 
                   onChangeText={setHealthInsuranceDeduction}
                   keyboardType="numeric"
-                  className="flex-1 text-xs font-bold text-[#1F1B3D]" 
+                  className="flex-1 text-xs font-bold text-brand-dark" 
                 />
               </View>
             </View>
 
             <TouchableOpacity 
               onPress={() => handleSaveConfig("Deduction rules")}
-              className="bg-[#5B4FD1] py-3.5 rounded-xl items-center mt-2 shadow-xs active:opacity-90"
+              className="bg-brand-primary py-3.5 rounded-xl items-center mt-2 shadow-xs active:opacity-90"
             >
               <Text className="text-white font-black text-xs uppercase tracking-wider">Save Deduction Configurations</Text>
             </TouchableOpacity>
@@ -1073,48 +1073,48 @@ const [salaryFilter, setSalaryFilter] = useState("");
       {/* ========================================================================= */}
      {activeTab === "payslipConfig" && (
   <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }} className="flex-1">
-    <View className="bg-white border border-[#E7E4F5] rounded-3xl p-6 shadow-xs gap-6 mb-4">
+    <View className="bg-white border border-brand-border rounded-3xl p-6 shadow-xs gap-6 mb-4">
       
       {/* Header Info */}
       <View className="flex-row justify-between items-center pb-3 border-b border-slate-100">
         <View>
-          <Text className="text-sm font-black text-[#1F1B3D]">MNC Payslip Template & Parameter Builder</Text>
-          <Text className="text-[10px] font-semibold text-[#7A76A6]">Configure statutory fields, corporate identifiers, and salary head toggles</Text>
+          <Text className="text-sm font-black text-brand-dark">MNC Payslip Template & Parameter Builder</Text>
+          <Text className="text-[10px] font-semibold text-brand-muted">Configure statutory fields, corporate identifiers, and salary head toggles</Text>
         </View>
         <Layers size={18} color="#5B4FD1" />
       </View>
 
       {/* SECTION 1: Corporate Identity & Signatory */}
       <View className="gap-3">
-        <Text className="text-xs font-black text-[#5B4FD1] uppercase tracking-wider">1. Corporate Identity</Text>
+        <Text className="text-xs font-black text-brand-primary uppercase tracking-wider">1. Corporate Identity</Text>
         
         <View>
-          <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">Company Legal Entity Title</Text>
+          <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">Company Legal Entity Title</Text>
           <TextInput 
             value={companyHeader} 
             onChangeText={setCompanyHeader}
             placeholder="e.g. PayCore Global Technologies Inc."
-            className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-bold text-[#1F1B3D]" 
+            className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-bold text-brand-dark" 
           />
         </View>
 
         <View className="flex-row gap-3">
           <View className="flex-1">
-            <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">Corporate Tax / EIN ID</Text>
+            <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">Corporate Tax / EIN ID</Text>
             <TextInput 
               value={companyTaxId} 
               onChangeText={setCompanyTaxId}
               placeholder="e.g. XX-XXXXXXX"
-              className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-bold text-[#1F1B3D]" 
+              className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-bold text-brand-dark" 
             />
           </View>
           <View className="flex-1">
-            <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">Authorized Signatory Title</Text>
+            <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">Authorized Signatory Title</Text>
             <TextInput 
               value={authorizedSignatory} 
               onChangeText={setAuthorizedSignatory}
               placeholder="e.g. HR Operations Director"
-              className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-bold text-[#1F1B3D]" 
+              className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-bold text-brand-dark" 
             />
           </View>
         </View>
@@ -1122,8 +1122,8 @@ const [salaryFilter, setSalaryFilter] = useState("");
 
       {/* SECTION 2: MNC Mandatory Display Toggles (Add / Remove Params) */}
       <View className="gap-3 pt-2 border-t border-slate-100">
-        <Text className="text-xs font-black text-[#5B4FD1] uppercase tracking-wider">2. Template Field Toggles (Add / Remove Params)</Text>
-        <Text className="text-[10px] text-[#7A76A6]">Enable or disable specific blocks to comply with regional MNC payroll requirements.</Text>
+        <Text className="text-xs font-black text-brand-primary uppercase tracking-wider">2. Template Field Toggles (Add / Remove Params)</Text>
+        <Text className="text-[10px] text-brand-muted">Enable or disable specific blocks to comply with regional MNC payroll requirements.</Text>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-1">
           {[
@@ -1137,10 +1137,10 @@ const [salaryFilter, setSalaryFilter] = useState("");
             <TouchableOpacity
               key={toggle.id}
               onPress={() => toggle.setter(!toggle.state)}
-              className="flex-row items-center justify-between p-3 bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl"
+              className="flex-row items-center justify-between p-3 bg-brand-canvas border border-brand-border rounded-xl"
             >
-              <Text className="text-xs font-bold text-[#1F1B3D]">{toggle.label}</Text>
-              <View className={`w-5 h-5 rounded-md border items-center justify-center ${toggle.state ? "bg-[#5B4FD1] border-[#5B4FD1]" : "border-slate-300 bg-white"}`}>
+              <Text className="text-xs font-bold text-brand-dark">{toggle.label}</Text>
+              <View className={`w-5 h-5 rounded-md border items-center justify-center ${toggle.state ? "bg-brand-primary border-brand-primary" : "border-slate-300 bg-white"}`}>
                 {toggle.state && <Text className="text-white text-xs font-black">✓</Text>}
               </View>
             </TouchableOpacity>
@@ -1150,21 +1150,21 @@ const [salaryFilter, setSalaryFilter] = useState("");
 
       {/* SECTION 3: Standard Custom Footer / Disclaimer */}
       <View className="gap-3 pt-2 border-t border-slate-100">
-        <Text className="text-xs font-black text-[#5B4FD1] uppercase tracking-wider">3. HR Footnote Note</Text>
+        <Text className="text-xs font-black text-brand-primary uppercase tracking-wider">3. HR Footnote Note</Text>
         <TextInput 
           value={hrDisclaimerNote}
           onChangeText={setHrDisclaimerNote}
           multiline
           numberOfLines={3}
           placeholder="For any discrepancies, please contact HR within 5 working days."
-          className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-semibold text-[#1F1B3D] h-20 text-top"
+          className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-semibold text-brand-dark h-20 text-top"
         />
       </View>
 
       {/* Save Button */}
       <TouchableOpacity 
         onPress={() => handleSaveConfig("MNC Payslip Template layout & parameters")}
-        className="bg-[#5B4FD1] py-4 rounded-xl items-center mt-2 shadow-xs active:opacity-90"
+        className="bg-brand-primary py-4 rounded-xl items-center mt-2 shadow-xs active:opacity-90"
       >
         <Text className="text-white font-black text-xs uppercase tracking-wider">Commit MNC Template Settings</Text>
       </TouchableOpacity>
@@ -1182,11 +1182,11 @@ const [salaryFilter, setSalaryFilter] = useState("");
           onPress={() => setSingleAssignModal(false)}
           className="flex-1 bg-black/40 justify-center items-center p-5"
         >
-          <View className="w-full max-w-sm bg-white rounded-3xl p-5 shadow-xl border border-[#E7E4F5] gap-3">
-            <Text className="text-sm font-black text-[#1F1B3D]">
+          <View className="w-full max-w-sm bg-white rounded-3xl p-5 shadow-xl border border-brand-border gap-3">
+            <Text className="text-sm font-black text-brand-dark">
               Assign Shift • {selectedUserForShift?.name}
             </Text>
-            <Text className="text-xs font-bold text-[#7A76A6]">
+            <Text className="text-xs font-bold text-brand-muted">
               {selectedUserForShift?.empId} • {selectedUserForShift?.department}
             </Text>
 
@@ -1195,11 +1195,11 @@ const [salaryFilter, setSalaryFilter] = useState("");
                 <TouchableOpacity
                   key={template.id}
                   onPress={() => handleAssignSingleUserShift(template)}
-                  className="bg-[#F6F5FC] border border-[#E7E4F5] p-3 rounded-xl flex-row justify-between items-center active:bg-[#EEECFA]"
+                  className="bg-brand-canvas border border-brand-border p-3 rounded-xl flex-row justify-between items-center active:bg-brand-cardTint"
                 >
                   <View>
-                    <Text className="text-xs font-black text-[#1F1B3D]">{template.name}</Text>
-                    <Text className="text-[10px] font-semibold text-[#5B4FD1] mt-0.5">{template.startTime} - {template.endTime}</Text>
+                    <Text className="text-xs font-black text-brand-dark">{template.name}</Text>
+                    <Text className="text-[10px] font-semibold text-brand-primary mt-0.5">{template.startTime} - {template.endTime}</Text>
                   </View>
                   <CheckCircle2 size={16} color="#5B4FD1" />
                 </TouchableOpacity>
@@ -1218,41 +1218,41 @@ const [salaryFilter, setSalaryFilter] = useState("");
           onPress={() => setBulkDeptModal(false)}
           className="flex-1 bg-black/40 justify-center items-center p-5"
         >
-          <View className="w-full max-w-sm bg-white rounded-3xl p-5 shadow-xl border border-[#E7E4F5] gap-3.5">
-            <Text className="text-sm font-black text-[#1F1B3D]">Bulk Shift Assignment by Dept</Text>
+          <View className="w-full max-w-sm bg-white rounded-3xl p-5 shadow-xl border border-brand-border gap-3.5">
+            <Text className="text-sm font-black text-brand-dark">Bulk Shift Assignment by Dept</Text>
             
             <View>
-              <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">Select Department</Text>
+              <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">Select Department</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                 {departmentsList.map((dept) => (
                   <TouchableOpacity
                     key={dept}
                     onPress={() => setBulkTargetDept(dept)}
-                    className={`px-3 py-1.5 rounded-lg border ${bulkTargetDept === dept ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-[#F6F5FC] border-[#E7E4F5]"}`}
+                    className={`px-3 py-1.5 rounded-lg border ${bulkTargetDept === dept ? "bg-brand-primary border-brand-primary" : "bg-brand-canvas border-brand-border"}`}
                   >
-                    <Text className={`text-xs font-bold ${bulkTargetDept === dept ? "text-white" : "text-[#1F1B3D]"}`}>{dept}</Text>
+                    <Text className={`text-xs font-bold ${bulkTargetDept === dept ? "text-white" : "text-brand-dark"}`}>{dept}</Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
             </View>
 
             <View>
-              <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">Select Target Shift</Text>
+              <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">Select Target Shift</Text>
               {shiftTemplates.map((template) => (
                 <TouchableOpacity
                   key={template.id}
                   onPress={() => setBulkTargetShiftId(template.id)}
-                  className={`p-2.5 rounded-xl border mb-1.5 flex-row justify-between items-center ${bulkTargetShiftId === template.id ? "bg-[#EEECFA] border-[#5B4FD1]" : "bg-[#F6F5FC] border-[#E7E4F5]"}`}
+                  className={`p-2.5 rounded-xl border mb-1.5 flex-row justify-between items-center ${bulkTargetShiftId === template.id ? "bg-brand-cardTint border-brand-primary" : "bg-brand-canvas border-brand-border"}`}
                 >
-                  <Text className="text-xs font-bold text-[#1F1B3D]">{template.name}</Text>
-                  <Text className="text-[10px] font-semibold text-[#5B4FD1]">{template.startTime} - {template.endTime}</Text>
+                  <Text className="text-xs font-bold text-brand-dark">{template.name}</Text>
+                  <Text className="text-[10px] font-semibold text-brand-primary">{template.startTime} - {template.endTime}</Text>
                 </TouchableOpacity>
               ))}
             </View>
 
             <TouchableOpacity
               onPress={handleBulkDeptAssign}
-              className="bg-[#5B4FD1] py-3 rounded-xl items-center mt-1 active:opacity-90 shadow-xs"
+              className="bg-brand-primary py-3 rounded-xl items-center mt-1 active:opacity-90 shadow-xs"
             >
               <Text className="text-white text-xs font-black uppercase tracking-wider">Apply to Department</Text>
             </TouchableOpacity>
@@ -1270,59 +1270,59 @@ const [salaryFilter, setSalaryFilter] = useState("");
           className="flex-1 bg-black/40 justify-center items-center p-5"
         >
           {activeTemplate && (
-            <View className="w-full max-w-sm bg-white rounded-3xl p-5 shadow-xl border border-[#E7E4F5] gap-3">
-              <Text className="text-sm font-black text-[#1F1B3D]">Configure Shift Timing</Text>
+            <View className="w-full max-w-sm bg-white rounded-3xl p-5 shadow-xl border border-brand-border gap-3">
+              <Text className="text-sm font-black text-brand-dark">Configure Shift Timing</Text>
               
               <View>
-                <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1">Shift Name</Text>
+                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1">Shift Name</Text>
                 <TextInput
                   value={activeTemplate.name}
                   onChangeText={(val) => setActiveTemplate({ ...activeTemplate, name: val })}
-                  className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-2.5 text-xs font-bold text-[#1F1B3D]"
+                  className="bg-brand-canvas border border-brand-border rounded-xl p-2.5 text-xs font-bold text-brand-dark"
                 />
               </View>
 
               <View className="flex-row gap-2">
                 <View className="flex-1">
-                  <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1">Start Time</Text>
+                  <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1">Start Time</Text>
                   <TextInput
                     value={activeTemplate.startTime}
                     onChangeText={(val) => setActiveTemplate({ ...activeTemplate, startTime: val })}
-                    className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-2.5 text-xs font-bold text-[#1F1B3D]"
+                    className="bg-brand-canvas border border-brand-border rounded-xl p-2.5 text-xs font-bold text-brand-dark"
                   />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1">End Time</Text>
+                  <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1">End Time</Text>
                   <TextInput
                     value={activeTemplate.endTime}
                     onChangeText={(val) => setActiveTemplate({ ...activeTemplate, endTime: val })}
-                    className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-2.5 text-xs font-bold text-[#1F1B3D]"
+                    className="bg-brand-canvas border border-brand-border rounded-xl p-2.5 text-xs font-bold text-brand-dark"
                   />
                 </View>
               </View>
 
               <View className="flex-row gap-2">
                 <View className="flex-1">
-                  <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1">Grace Period</Text>
+                  <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1">Grace Period</Text>
                   <TextInput
                     value={activeTemplate.graceTime}
                     onChangeText={(val) => setActiveTemplate({ ...activeTemplate, graceTime: val })}
-                    className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-2.5 text-xs font-bold text-[#1F1B3D]"
+                    className="bg-brand-canvas border border-brand-border rounded-xl p-2.5 text-xs font-bold text-brand-dark"
                   />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1">Work Cycle</Text>
+                  <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1">Work Cycle</Text>
                   <TextInput
                     value={activeTemplate.workCycle}
                     onChangeText={(val) => setActiveTemplate({ ...activeTemplate, workCycle: val })}
-                    className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-2.5 text-xs font-bold text-[#1F1B3D]"
+                    className="bg-brand-canvas border border-brand-border rounded-xl p-2.5 text-xs font-bold text-brand-dark"
                   />
                 </View>
               </View>
 
               <TouchableOpacity
                 onPress={handleSaveShiftTemplate}
-                className="bg-[#5B4FD1] py-3 rounded-xl items-center mt-2 active:opacity-90 shadow-xs"
+                className="bg-brand-primary py-3 rounded-xl items-center mt-2 active:opacity-90 shadow-xs"
               >
                 <Text className="text-white text-xs font-black uppercase tracking-wider">Save Shift Parameters</Text>
               </TouchableOpacity>

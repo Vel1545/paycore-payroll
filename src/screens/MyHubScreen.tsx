@@ -27,6 +27,8 @@ interface MyHubScreenProps {
   route?: {
     params?: {
       initialTab?: "profile" | "payslip" | "requests";
+      /** YYYY-MM: open the payslip of this month (e.g. from the "Payslip ready" notification) */
+      month?: string;
     };
   };
 }
@@ -41,7 +43,17 @@ export default function MyHubScreen({ navigation, route }: MyHubScreenProps) {
   const currentUserId = user?.empId || user?.userId || UserSession.empId;
   const isAdmin = !!(user?.isAdmin || String(user?.role || "").toUpperCase() === "ADMIN");
   // last month first: the current month is usually not finalized yet
-  const [payMonth, setPayMonth] = useState(() => monthKey(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1)));
+  const [payMonth, setPayMonth] = useState(() =>
+    /^\d{4}-\d{2}$/.test(String(route?.params?.month || ""))
+      ? String(route?.params?.month)
+      : monthKey(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1))
+  );
+  // the screen stays mounted (tab): follow a later navigate("MyHub", { initialTab, month })
+  useEffect(() => {
+    if (route?.params?.initialTab === "payslip") setActiveTab("payslip");
+    const m = String(route?.params?.month || "");
+    if (/^\d{4}-\d{2}$/.test(m)) setPayMonth(m);
+  }, [route?.params?.initialTab, route?.params?.month]);
 
   // ---- real records from the server (users / user_configs) ----
   type Profile = {
@@ -217,13 +229,13 @@ const changePhoto = async () => {
             <TouchableOpacity
               onPress={() => setActiveTab("profile")}
               className={`flex-1 h-14 web:lg:h-11 rounded-xl items-center flex-row justify-center px-2 ${
-                activeTab === "profile" ? "bg-[#5B4FD1] shadow-md shadow-purple-600/30" : "bg-transparent"
+                activeTab === "profile" ? "bg-brand-primary shadow-md shadow-purple-600/30" : "bg-transparent"
               }`}
             >
               <UserCheck size={16} color={activeTab === "profile" ? "#FFFFFF" : "#7A76A6"} />
               <Text
                 className={`text-xs font-black ml-2 uppercase tracking-wider ${
-                  activeTab === "profile" ? "text-white" : "text-[#7A76A6]"
+                  activeTab === "profile" ? "text-white" : "text-brand-muted"
                 }`}
                 numberOfLines={1}
               >
@@ -234,13 +246,13 @@ const changePhoto = async () => {
             <TouchableOpacity
               onPress={() => setActiveTab("payslip")}
               className={`flex-1 h-14 web:lg:h-11 rounded-xl items-center flex-row justify-center px-2 ${
-                activeTab === "payslip" ? "bg-[#5B4FD1] shadow-md shadow-purple-600/30" : "bg-transparent"
+                activeTab === "payslip" ? "bg-brand-primary shadow-md shadow-purple-600/30" : "bg-transparent"
               }`}
             >
               <CreditCard size={16} color={activeTab === "payslip" ? "#FFFFFF" : "#7A76A6"} />
               <Text
                 className={`text-xs font-black ml-2 uppercase tracking-wider ${
-                  activeTab === "payslip" ? "text-white" : "text-[#7A76A6]"
+                  activeTab === "payslip" ? "text-white" : "text-brand-muted"
                 }`}
                 numberOfLines={1}
               >
@@ -271,8 +283,8 @@ const changePhoto = async () => {
                       className="w-24 h-24 rounded-full border-4 border-white shadow-md bg-slate-100"
                     />
                   ) : (
-                    <View className="w-24 h-24 rounded-full border-4 border-white shadow-md bg-[#EEECFA] items-center justify-center">
-                      <Text className="text-2xl font-black text-[#5B4FD1]">{initials}</Text>
+                    <View className="w-24 h-24 rounded-full border-4 border-white shadow-md bg-brand-cardTint items-center justify-center">
+                      <Text className="text-2xl font-black text-brand-primary">{initials}</Text>
                     </View>
                   )}
                   {photoBusy && (
@@ -280,18 +292,18 @@ const changePhoto = async () => {
                       <ActivityIndicator color="#FFFFFF" />
                     </View>
                   )}
-                  <View className="absolute bottom-0 right-0 bg-[#5B4FD1] p-1.5 rounded-full border-2 border-white shadow-xs">
+                  <View className="absolute bottom-0 right-0 bg-brand-primary p-1.5 rounded-full border-2 border-white shadow-xs">
                     <Camera size={14} color="#FFFFFF" />
                   </View>
                 </TouchableOpacity>
 
-                <Text className="text-xl font-black text-[#1F1B3D] text-center">{userProfile.name}</Text>
-                <Text className="text-xs font-bold text-[#7A76A6] mt-0.5 text-center">{userProfile.designation}</Text>
-                <Text className="text-[10px] font-bold text-[#5B4FD1] mt-1 text-center">Tap the photo to change it</Text>
+                <Text className="text-xl font-black text-brand-dark text-center">{userProfile.name}</Text>
+                <Text className="text-xs font-bold text-brand-muted mt-0.5 text-center">{userProfile.designation}</Text>
+                <Text className="text-[10px] font-bold text-brand-primary mt-1 text-center">Tap the photo to change it</Text>
                 
                 <View className="flex-row items-center gap-2 mt-4 flex-wrap justify-center">
-                  <View className="bg-[#EEECFA] px-3.5 py-1 rounded-full border border-[#5B4FD1]/10">
-                    <Text className="text-[10px] font-black text-[#5B4FD1] uppercase tracking-wider">{userProfile.empId}</Text>
+                  <View className="bg-brand-cardTint px-3.5 py-1 rounded-full border border-brand-primary/10">
+                    <Text className="text-[10px] font-black text-brand-primary uppercase tracking-wider">{userProfile.empId}</Text>
                   </View>
                   <View className="bg-emerald-50 px-3.5 py-1 rounded-full border border-emerald-200/80">
                     <Text className="text-[10px] font-black text-emerald-700 uppercase tracking-wider">{userProfile.department}</Text>
@@ -300,7 +312,7 @@ const changePhoto = async () => {
               </View>
 
               <View>
-                <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-widest mb-3 px-1">
+                <Text className="text-xs font-black text-brand-dark uppercase tracking-widest mb-3 px-1">
                   Official Records
                 </Text>
                 <View className="bg-white border border-slate-100 rounded-[28px] p-5 shadow-xl shadow-slate-200/50 divide-y divide-slate-100">
@@ -310,8 +322,8 @@ const changePhoto = async () => {
                         <Mail size={18} color="#0D9488" />
                       </View>
                       <View className="flex-1">
-                        <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider">Official Email</Text>
-                        <Text className="text-xs md:text-sm font-black text-[#1F1B3D] mt-0.5" numberOfLines={1}>{userProfile.officialEmail}</Text>
+                        <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider">Official Email</Text>
+                        <Text className="text-xs md:text-sm font-black text-brand-dark mt-0.5" numberOfLines={1}>{userProfile.officialEmail}</Text>
                       </View>
                     </View>
                   </View>
@@ -322,8 +334,8 @@ const changePhoto = async () => {
                         <Briefcase size={18} color="#D97706" />
                       </View>
                       <View className="flex-1">
-                        <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider">Date of Joining (DOJ)</Text>
-                        <Text className="text-xs md:text-sm font-black text-[#1F1B3D] mt-0.5">{userProfile.doj}</Text>
+                        <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider">Date of Joining (DOJ)</Text>
+                        <Text className="text-xs md:text-sm font-black text-brand-dark mt-0.5">{userProfile.doj}</Text>
                       </View>
                     </View>
                     {!!userProfile.tenure && <View className="bg-amber-100/70 border border-amber-200 px-3 py-1 rounded-full shrink-0">
@@ -337,8 +349,8 @@ const changePhoto = async () => {
                         <Calendar size={18} color="#7E22CE" />
                       </View>
                       <View>
-                        <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider">Date of Birth (DOB)</Text>
-                        <Text className="text-xs md:text-sm font-black text-[#1F1B3D] mt-0.5">{userProfile.dob}</Text>
+                        <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider">Date of Birth (DOB)</Text>
+                        <Text className="text-xs md:text-sm font-black text-brand-dark mt-0.5">{userProfile.dob}</Text>
                       </View>
                     </View>
                   </View>
@@ -349,8 +361,8 @@ const changePhoto = async () => {
                         <Building size={18} color="#0284C7" />
                       </View>
                       <View className="flex-1">
-                        <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider">Designation</Text>
-                        <Text className="text-xs md:text-sm font-black text-[#1F1B3D] mt-0.5" numberOfLines={1}>{userProfile.designation}</Text>
+                        <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider">Designation</Text>
+                        <Text className="text-xs md:text-sm font-black text-brand-dark mt-0.5" numberOfLines={1}>{userProfile.designation}</Text>
                       </View>
                     </View>
                   </View>
@@ -358,24 +370,24 @@ const changePhoto = async () => {
               </View>
 
               <View>
-                <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-widest mb-3 px-1">
+                <Text className="text-xs font-black text-brand-dark uppercase tracking-widest mb-3 px-1">
                   Organization & Location
                 </Text>
                 <View className="bg-white border border-slate-100 rounded-[28px] p-5 shadow-xl shadow-slate-200/50 divide-y divide-slate-100">
                   <View className="py-3 flex-row justify-between items-center">
-                    <Text className="text-xs font-bold text-[#7A76A6]">Employment Type</Text>
-                    <Text className="text-xs font-black text-[#1F1B3D]">{userProfile.employmentType}</Text>
+                    <Text className="text-xs font-bold text-brand-muted">Employment Type</Text>
+                    <Text className="text-xs font-black text-brand-dark">{userProfile.employmentType}</Text>
                   </View>
                   <View className="py-3 flex-row justify-between items-center">
-                    <Text className="text-xs font-bold text-[#7A76A6]">Reporting Manager</Text>
-                    <Text className="text-xs font-black text-[#1F1B3D]" numberOfLines={1}>{userProfile.reportingManager}</Text>
+                    <Text className="text-xs font-bold text-brand-muted">Reporting Manager</Text>
+                    <Text className="text-xs font-black text-brand-dark" numberOfLines={1}>{userProfile.reportingManager}</Text>
                   </View>
                   <View className="py-3 flex-row justify-between items-center">
-                    <Text className="text-xs font-bold text-[#7A76A6]">Work Base</Text>
-                    <Text className="text-xs font-black text-[#1F1B3D]" numberOfLines={1}>{userProfile.workLocation}</Text>
+                    <Text className="text-xs font-bold text-brand-muted">Work Base</Text>
+                    <Text className="text-xs font-black text-brand-dark" numberOfLines={1}>{userProfile.workLocation}</Text>
                   </View>
                   <View className="py-3 flex-row justify-between items-center">
-                    <Text className="text-xs font-bold text-[#7A76A6]">Blood Group</Text>
+                    <Text className="text-xs font-bold text-brand-muted">Blood Group</Text>
                     <Text className="text-xs font-black text-rose-600">{userProfile.bloodGroup}</Text>
                   </View>
                 </View>
@@ -392,9 +404,9 @@ const changePhoto = async () => {
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => navigation.navigate("SalaryView")}
-                  className="flex-row items-center justify-between bg-[#EEECFA] border border-[#5B4FD1]/20 rounded-2xl px-4 py-3 mb-4"
+                  className="flex-row items-center justify-between bg-brand-cardTint border border-brand-primary/20 rounded-2xl px-4 py-3 mb-4"
                 >
-                  <Text className="text-xs font-black text-[#5B4FD1] uppercase tracking-wider">View all employees' salary</Text>
+                  <Text className="text-xs font-black text-brand-primary uppercase tracking-wider">View all employees' salary</Text>
                   <ChevronRight size={16} color="#5B4FD1" />
                 </TouchableOpacity>
               )}
@@ -403,15 +415,15 @@ const changePhoto = async () => {
 
               <View className="flex-row items-center justify-between bg-white border border-slate-100 rounded-3xl p-5 mb-3 shadow-xl shadow-slate-200/50">
                 <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text className="text-sm font-black text-[#1F1B3D]">Salary statement</Text>
-                  <Text className="text-xs font-bold text-[#7A76A6] mt-0.5">{monthLabel(payMonth)}</Text>
+                  <Text className="text-sm font-black text-brand-dark">Salary statement</Text>
+                  <Text className="text-xs font-bold text-brand-muted mt-0.5">{monthLabel(payMonth)}</Text>
                 </View>
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => handleDownloadPdf(String(currentUserId), payMonth)}
                   disabled={pdfBusy}
                   style={{ opacity: pdfBusy ? 0.6 : 1 }}
-                  className="flex-row items-center bg-[#5B4FD1] px-4 py-2.5 rounded-2xl shadow-md shadow-indigo-500/20"
+                  className="flex-row items-center bg-brand-primary px-4 py-2.5 rounded-2xl shadow-md shadow-indigo-500/20"
                 >
                   {pdfBusy ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Download size={14} color="#FFFFFF" />}
                   <Text className="text-white font-black text-xs ml-1.5 uppercase tracking-wider">PDF</Text>

@@ -68,7 +68,7 @@ export default function CandidateFormRoute() {
 
   if (verifying) {
     return (
-      <View className="flex-1 justify-center items-center bg-[#F6F5FC]">
+      <View className="flex-1 justify-center items-center bg-brand-canvas">
         <ActivityIndicator size="large" color="#5B4FD1" />
         <Text className="text-xs font-bold text-slate-500 mt-3">Verifying secure onboarding link...</Text>
       </View>
@@ -77,7 +77,7 @@ export default function CandidateFormRoute() {
 
   if (!isAuthorized) {
     return (
-      <View className="flex-1 justify-center items-center bg-[#F6F5FC] p-6">
+      <View className="flex-1 justify-center items-center bg-brand-canvas p-6">
         <View className="bg-white rounded-3xl p-8 shadow-sm border border-rose-100 items-center max-w-md w-full">
           <Text className="text-base font-black text-rose-600 mb-2">Access Denied</Text>
           <Text className="text-xs text-center text-slate-600 leading-relaxed">{errorMessage}</Text>

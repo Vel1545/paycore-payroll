@@ -14,7 +14,7 @@ export default function WebBackButton({ onHero = false }: { onHero?: boolean }) 
       accessibilityLabel="Go back"
       onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Home"))}
       className={`w-10 h-10 rounded-2xl items-center justify-center mr-3 ${
-        onHero ? "bg-white/20 border border-white/25" : "bg-white border border-[#E7E4F5]"
+        onHero ? "bg-white/20 border border-white/25" : "bg-white border border-brand-border"
       }`}
     >
       <ChevronLeft size={20} color={onHero ? "#FFFFFF" : "#1F1B3D"} />

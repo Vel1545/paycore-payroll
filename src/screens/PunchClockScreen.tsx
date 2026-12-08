@@ -450,13 +450,13 @@ class CameraErrorBoundary extends React.Component<
       return (
         <View className="w-72 h-72 rounded-full border-2 border-dashed border-rose-400 bg-rose-50 items-center justify-center p-4">
           <AlertTriangle size={26} color="#E4453C" />
-          <Text className="text-xs font-black text-[#1F1B3D] mt-2 text-center">Camera failed to load</Text>
+          <Text className="text-xs font-black text-brand-dark mt-2 text-center">Camera failed to load</Text>
           <TouchableOpacity
             onPress={() => {
               this.setState({ hasError: false });
               this.props.onReset();
             }}
-            className="bg-[#5B4FD1] px-4 py-2 rounded-full mt-2.5 active:opacity-90 shadow-xs"
+            className="bg-brand-primary px-4 py-2 rounded-full mt-2.5 active:opacity-90 shadow-xs"
           >
             <Text className="text-white text-[10px] font-black uppercase">Retry Camera</Text>
           </TouchableOpacity>
@@ -1587,7 +1587,7 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
       >
         {/* TOP PURPLE BANNER */}
         {!isWebDesktop && (
-        <View className="bg-[#5B4FD1] rounded-3xl pt-3 pb-4 px-4 mb-4 shadow-xs relative overflow-hidden">
+        <View className="bg-brand-primary rounded-3xl pt-3 pb-4 px-4 mb-4 shadow-xs relative overflow-hidden">
           <View className="flex-row items-center justify-between mb-3">
             <TouchableOpacity
               onPress={() => (navigation.canGoBack?.() ? navigation.goBack() : navigation.navigate("Home"))}
@@ -1630,14 +1630,14 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
         )}
 
         {/* WORK MODE SWITCH — fixed by admin config for geofence-exempt roles */}
-        <View className="bg-white border border-[#E7E4F5] rounded-3xl p-2 mb-4 shadow-xs">
+        <View className="bg-white border border-brand-border rounded-3xl p-2 mb-4 shadow-xs">
           {isFieldRole ? (
-            <View className="flex-row items-center justify-center py-2.5 px-3 bg-[#F6F5FC] rounded-2xl border border-[#E7E4F5]">
+            <View className="flex-row items-center justify-center py-2.5 px-3 bg-brand-canvas rounded-2xl border border-brand-border">
               <Briefcase size={14} color="#5B4FD1" />
-              <Text className="text-xs font-black text-[#5B4FD1] ml-2">Field / {workMode} Mode — Location Not Restricted</Text>
+              <Text className="text-xs font-black text-brand-primary ml-2">Field / {workMode} Mode — Location Not Restricted</Text>
             </View>
           ) : (
-            <View className="web:lg:self-start web:lg:w-[420px] flex-row bg-[#F6F5FC] p-1 rounded-2xl border border-[#E7E4F5]">
+            <View className="web:lg:self-start web:lg:w-[420px] flex-row bg-brand-canvas p-1 rounded-2xl border border-brand-border">
               <TouchableOpacity
                 onPress={() => setActiveMode("OFFICE")}
                 disabled={attendanceState !== "NOT_CHECKED_IN"}
@@ -1646,7 +1646,7 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
                 } ${attendanceState !== "NOT_CHECKED_IN" ? "opacity-75" : ""}`}
               >
                 <Building2 size={14} color={activeMode === "OFFICE" ? "#5B4FD1" : "#7A76A6"} />
-                <Text className={`text-xs font-black ml-1.5 ${activeMode === "OFFICE" ? "text-[#5B4FD1]" : "text-[#7A76A6]"}`}>
+                <Text className={`text-xs font-black ml-1.5 ${activeMode === "OFFICE" ? "text-brand-primary" : "text-brand-muted"}`}>
                   Office Check-In
                 </Text>
               </TouchableOpacity>
@@ -1656,11 +1656,11 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
                 onPress={() => setActiveMode("WFH")}
                 disabled={attendanceState !== "NOT_CHECKED_IN"}
                 className={`flex-1 py-2.5 rounded-xl flex-row items-center justify-center ${
-                  activeMode === "WFH" ? "bg-[#5B4FD1] shadow-sm" : ""
+                  activeMode === "WFH" ? "bg-brand-primary shadow-sm" : ""
                 } ${attendanceState !== "NOT_CHECKED_IN" ? "opacity-75" : ""}`}
               >
                 <Home size={14} color={activeMode === "WFH" ? "#FFFFFF" : "#7A76A6"} />
-                <Text className={`text-xs font-black ml-1.5 ${activeMode === "WFH" ? "text-white" : "text-[#7A76A6]"}`}>
+                <Text className={`text-xs font-black ml-1.5 ${activeMode === "WFH" ? "text-white" : "text-brand-muted"}`}>
                   Work From Home
                 </Text>
               </TouchableOpacity>
@@ -1681,7 +1681,7 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
         {isOdActiveNow() && !isGeofenceExempt && (
           <View className="bg-indigo-50 border border-indigo-200/70 rounded-2xl p-3 mb-3 flex-row items-center">
             <Briefcase size={15} color="#5B4FD1" />
-            <Text className="text-xs font-bold text-[#5B4FD1] ml-2 flex-1">
+            <Text className="text-xs font-bold text-brand-primary ml-2 flex-1">
               {schedule.odFullDay
                 ? "Approved On-Duty today: you can punch from any location."
                 : `Approved On-Duty ${schedule.odWindows.map((w) => `${w.from}-${w.to}`).join(", ")}: no location check during these hours.`}
@@ -1690,7 +1690,7 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
         )}
 
         {/* GEOFENCE STATUS */}
-        <View className="bg-white border border-[#E7E4F5] rounded-3xl p-4 mb-4 shadow-xs">
+        <View className="bg-white border border-brand-border rounded-3xl p-4 mb-4 shadow-xs">
           <View className="flex-row items-center justify-between mb-3">
             <View className="flex-row items-center">
               <View
@@ -1711,14 +1711,14 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
                 )}
               </View>
               <View>
-                <Text className="text-xs font-black text-[#1F1B3D]">
+                <Text className="text-xs font-black text-brand-dark">
                   {activeMode === "WFH"
                     ? "Work-From-Home Status"
                     : isGeofenceExempt
                     ? `Field / ${workMode} Status`
                     : `${activeBranchName} (${allowedRadiusMeters}m)`}
                 </Text>
-                <Text className="text-[10px] font-semibold text-[#7A76A6]">
+                <Text className="text-[10px] font-semibold text-brand-muted">
                   {activeMode === "WFH"
                     ? "Geofence Exempt • Remote GPS breadcrumb logged"
                     : isGeofenceExempt
@@ -1736,7 +1736,7 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
 
             <TouchableOpacity
               onPress={() => refreshLocation({ interactive: true })}
-              className="w-8 h-8 rounded-xl bg-[#F6F5FC] border border-[#E7E4F5] items-center justify-center active:bg-[#EEECFA]"
+              className="w-8 h-8 rounded-xl bg-brand-canvas border border-brand-border items-center justify-center active:bg-brand-cardTint"
             >
               {isVerifying ? <ActivityIndicator size="small" color="#5B4FD1" /> : <RefreshCw size={14} color="#5B4FD1" />}
             </TouchableOpacity>
@@ -1754,12 +1754,12 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
             {activeMode === "WFH" ? (
               <>
                 <CheckCircle2 size={15} color="#5B4FD1" />
-                <Text className="text-xs font-bold text-[#5B4FD1] ml-2">WFH Active: Remote selfie will register presence.</Text>
+                <Text className="text-xs font-bold text-brand-primary ml-2">WFH Active: Remote selfie will register presence.</Text>
               </>
             ) : isGeofenceExempt ? (
               <>
                 <CheckCircle2 size={15} color="#5B4FD1" />
-                <Text className="text-xs font-bold text-[#5B4FD1] ml-2">Field Role: Punch allowed from any location.</Text>
+                <Text className="text-xs font-bold text-brand-primary ml-2">Field Role: Punch allowed from any location.</Text>
               </>
             ) : isWithinGeofence ? (
               <>
@@ -1780,33 +1780,33 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
         </View>
 
         {/* CAMERA PREVIEW */}
-        <View className="bg-white border border-[#E7E4F5] rounded-3xl p-5 mb-4 shadow-xs items-center">
+        <View className="bg-white border border-brand-border rounded-3xl p-5 mb-4 shadow-xs items-center">
           <View className="w-full flex-row items-center justify-between mb-4">
-            <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-wider">
+            <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">
               {attendanceState === "NOT_CHECKED_IN"
                 ? "Capture Photo to Check-In"
                 : attendanceState === "WORKING"
                 ? "Capture Selfie for Check-Out"
                 : "Biometric Verification"}
             </Text>
-            <Text className="text-[10px] font-semibold uppercase text-[#5B4FD1]">Front Biometric Lens</Text>
+            <Text className="text-[10px] font-semibold uppercase text-brand-primary">Front Biometric Lens</Text>
           </View>
 
           {stateStatus === "loading" ? (
-            <View className="w-64 h-64 rounded-full border-2 border-dashed border-[#E7E4F5] bg-[#F6F5FC] items-center justify-center p-4">
+            <View className="w-64 h-64 rounded-full border-2 border-dashed border-brand-border bg-brand-canvas items-center justify-center p-4">
               <ActivityIndicator color="#5B4FD1" />
-              <Text className="text-xs font-bold text-[#7A76A6] mt-3 text-center">Loading today's attendance...</Text>
+              <Text className="text-xs font-bold text-brand-muted mt-3 text-center">Loading today's attendance...</Text>
             </View>
           ) : stateStatus === "error" ? (
             <View className="w-64 h-64 rounded-full border-2 border-dashed border-rose-300 bg-rose-50 items-center justify-center p-4">
               <AlertTriangle size={26} color="#E4453C" />
-              <Text className="text-xs font-black text-[#1F1B3D] mt-2 text-center">Could not load attendance</Text>
+              <Text className="text-xs font-black text-brand-dark mt-2 text-center">Could not load attendance</Text>
               <TouchableOpacity
                 onPress={() => {
                   setStateStatus("loading");
                   fetchTodayAttendanceState();
                 }}
-                className="bg-[#5B4FD1] px-4 py-2 rounded-full mt-2.5 active:opacity-90"
+                className="bg-brand-primary px-4 py-2 rounded-full mt-2.5 active:opacity-90"
               >
                 <Text className="text-white text-[10px] font-black uppercase">Retry</Text>
               </TouchableOpacity>
@@ -1816,9 +1816,9 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
               <ActivityIndicator color="#5B4FD1" />
             </View>
           ) : !permission.granted ? (
-            <View className="w-64 h-64 rounded-full border-2 border-dashed border-[#5B4FD1] bg-[#F6F5FC] items-center justify-center p-4">
+            <View className="w-64 h-64 rounded-full border-2 border-dashed border-brand-primary bg-brand-canvas items-center justify-center p-4">
               <CameraIcon size={26} color="#5B4FD1" />
-              <Text className="text-xs font-black text-[#1F1B3D] mt-2 text-center">Camera Access Required</Text>
+              <Text className="text-xs font-black text-brand-dark mt-2 text-center">Camera Access Required</Text>
               <TouchableOpacity
                 onPress={() =>
                   permission.canAskAgain === false
@@ -1827,7 +1827,7 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
                       : Linking.openSettings()
                     : requestPermission()
                 }
-                className="bg-[#5B4FD1] px-3 py-1.5 rounded-full mt-2.5 active:opacity-90 shadow-xs"
+                className="bg-brand-primary px-3 py-1.5 rounded-full mt-2.5 active:opacity-90 shadow-xs"
               >
                 <Text className="text-white text-[10px] font-black uppercase">
                   {permission.canAskAgain === false ? "Open Settings" : "Grant Access"}
@@ -1838,8 +1838,8 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
             <View className="items-center">
               <View className="w-64 h-64 rounded-full bg-[#E7FAEE] border-4 border-[#1FAE5C] items-center justify-center p-4">
                 <CheckCircle2 size={48} color="#1FAE5C" />
-                <Text className="text-base font-black text-[#1F1B3D] mt-2">Shift Completed</Text>
-                <Text className="text-xs text-[#7A76A6] font-semibold">See you tomorrow!</Text>
+                <Text className="text-base font-black text-brand-dark mt-2">Shift Completed</Text>
+                <Text className="text-xs text-brand-muted font-semibold">See you tomorrow!</Text>
               </View>
 
               {canRestartShift && (
@@ -1915,6 +1915,8 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
                 </CameraErrorBoundary>
 
                 <TouchableOpacity
+                  testID="punch-shutter"
+                  accessibilityLabel="Take selfie"
                   onPress={() => handleTakeSelfie(cameraSlow)}
                   disabled={isSyncing || (!cameraReady && !cameraSlow) || !!cameraError}
                   className="absolute bottom-4 w-12 h-12 rounded-full bg-white/90 border-2 border-[#1FAE5C] items-center justify-center active:scale-95 shadow-md z-10"
@@ -1933,7 +1935,7 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
                 <View className="items-center mt-4 w-72">
                   {PHONE_CAMERA_AVAILABLE && (
                     <TouchableOpacity onPress={handlePhoneCamera} disabled={isSyncing}
-                      className="w-full bg-[#5B4FD1] rounded-2xl py-3 flex-row items-center justify-center active:opacity-90">
+                      className="w-full bg-brand-primary rounded-2xl py-3 flex-row items-center justify-center active:opacity-90">
                       <CameraIcon size={15} color="#FFFFFF" />
                       <Text className="text-white text-xs font-black ml-2 uppercase tracking-wider">Use phone camera</Text>
                     </TouchableOpacity>
@@ -1944,7 +1946,7 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
                       Camera not working? Continue without photo
                     </Text>
                   </TouchableOpacity>
-                  <Text className="text-[10px] text-[#7A76A6] font-semibold mt-1.5 text-center">
+                  <Text className="text-[10px] text-brand-muted font-semibold mt-1.5 text-center">
                     Your location is still checked. Tip: close other apps using the camera (WhatsApp, video calls).
                   </Text>
                 </View>
@@ -1974,10 +1976,10 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
               <TouchableOpacity
                 onPress={() => setCapturedPhotoUri(null)}
                 disabled={isSyncing}
-                className="mt-4 px-4 py-1.5 bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl flex-row items-center active:bg-[#EEECFA]"
+                className="mt-4 px-4 py-1.5 bg-brand-canvas border border-brand-border rounded-xl flex-row items-center active:bg-brand-cardTint"
               >
                 <RefreshCw size={12} color="#5B4FD1" />
-                <Text className="text-[11px] font-bold text-[#5B4FD1] ml-1.5">Retake Photo</Text>
+                <Text className="text-[11px] font-bold text-brand-primary ml-1.5">Retake Photo</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -1999,44 +2001,44 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
 
         {/* BREAK CONTROLS */}
         {attendanceState !== "NOT_CHECKED_IN" && attendanceState !== "CHECKED_OUT" && (
-          <View className="bg-white border border-[#E7E4F5] rounded-3xl p-4 mb-4 shadow-xs">
+          <View className="bg-white border border-brand-border rounded-3xl p-4 mb-4 shadow-xs">
             {fixedBreaks ? (
-              <View className="pb-2 mb-3 border-b border-[#E7E4F5]">
+              <View className="pb-2 mb-3 border-b border-brand-border">
                 <View className="flex-row items-center gap-1.5 mb-2">
                   <Coffee size={15} color="#5B4FD1" />
-                  <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-wider">Fixed Break Times</Text>
+                  <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">Fixed Break Times</Text>
                 </View>
                 {(breakRules?.slots || []).map((s) => (
                   <View key={s.slot} className="flex-row items-center justify-between py-0.5">
-                    <Text className="text-[11px] font-bold text-[#1F1B3D]">{s.title}</Text>
+                    <Text className="text-[11px] font-bold text-brand-dark">{s.title}</Text>
                     <Text
                       className={`text-[11px] font-bold ${
-                        s.state === "OPEN" ? "text-emerald-600" : s.state === "ACTIVE" ? "text-amber-600" : "text-[#7A76A6]"
+                        s.state === "OPEN" ? "text-emerald-600" : s.state === "ACTIVE" ? "text-amber-600" : "text-brand-muted"
                       }`}
                     >
                       {s.state === "TAKEN" ? "Taken ✓" : s.window}
                     </Text>
                   </View>
                 ))}
-                <Text className="text-[10px] font-semibold text-[#7A76A6] mt-1">
+                <Text className="text-[10px] font-semibold text-brand-muted mt-1">
                   Not ended in time = closed automatically, {penaltyText(breakRules)}.
                 </Text>
               </View>
             ) : (
               <>
-                <View className="flex-row items-center justify-between pb-2 mb-3 border-b border-[#E7E4F5]">
+                <View className="flex-row items-center justify-between pb-2 mb-3 border-b border-brand-border">
                   <View className="flex-row items-center gap-1.5">
                     <Coffee size={15} color="#5B4FD1" />
-                    <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-wider">80-Min Break Allowance</Text>
+                    <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">80-Min Break Allowance</Text>
                   </View>
-                  <Text className={`text-[11px] font-bold ${usedBreakMinutes > 80 ? "text-rose-600" : "text-[#5B4FD1]"}`}>
+                  <Text className={`text-[11px] font-bold ${usedBreakMinutes > 80 ? "text-rose-600" : "text-brand-primary"}`}>
                     {usedBreakMinutes > 80 ? `Over limit by +${usedBreakMinutes - 80}m` : `${remainingBreakMinutes}m / 80m Left`}
                   </Text>
                 </View>
 
-                <View className="w-full h-2.5 bg-[#F6F5FC] rounded-full overflow-hidden mb-3 border border-[#E7E4F5]">
+                <View className="w-full h-2.5 bg-brand-canvas rounded-full overflow-hidden mb-3 border border-brand-border">
                   <View
-                    className={`h-full rounded-full ${usedBreakMinutes > 80 ? "bg-rose-500" : "bg-[#5B4FD1]"}`}
+                    className={`h-full rounded-full ${usedBreakMinutes > 80 ? "bg-rose-500" : "bg-brand-primary"}`}
                     style={{ width: `${Math.min(100, (usedBreakMinutes / TOTAL_BREAK_LIMIT_MINS) * 100)}%` }}
                   />
                 </View>
@@ -2048,10 +2050,10 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
                 onPress={openBreakModal}
                 disabled={isSyncing}
                 style={{ opacity: isSyncing ? 0.6 : 1 }}
-                className="w-full py-3 bg-[#F6F5FC] border border-[#5B4FD1]/30 rounded-2xl flex-row items-center justify-center active:bg-[#EEECFA]"
+                className="w-full py-3 bg-brand-canvas border border-brand-primary/30 rounded-2xl flex-row items-center justify-center active:bg-brand-cardTint"
               >
                 <Pause size={14} color="#5B4FD1" />
-                <Text className="text-xs font-black text-[#5B4FD1] ml-2 uppercase tracking-wider">
+                <Text className="text-xs font-black text-brand-primary ml-2 uppercase tracking-wider">
                   Take Break / Lunch (Pause Shift)
                 </Text>
               </TouchableOpacity>
@@ -2110,7 +2112,7 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
               onPress={handleCheckOut}
               disabled={!capturedPhotoUri || isSyncing}
               className={`w-full py-4 rounded-2xl items-center shadow-md ${
-                capturedPhotoUri && !isSyncing ? "bg-[#150F38] active:opacity-90 shadow-indigo-950/30" : "bg-slate-300 opacity-60"
+                capturedPhotoUri && !isSyncing ? "bg-brand-hero active:opacity-90 shadow-indigo-950/30" : "bg-slate-300 opacity-60"
               }`}
             >
               {isSyncing ? (
@@ -2125,11 +2127,11 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
         )}
 
         {/* TIMING SUMMARY CARD */}
-        <View className="bg-[#5B4FD1] border border-[#2C2270] rounded-3xl p-5 mb-4 shadow-sm">
+        <View className="bg-brand-primary border border-[#2C2270] rounded-3xl p-5 mb-4 shadow-sm">
           <View className="flex-row items-center justify-between pb-3 mb-3 border-b border-white/10">
             <View className="flex-row items-center gap-1.5">
               <Clock size={14} color="#A6A2CE" />
-              <Text className="text-[11px] font-bold text-[#A6A2CE] uppercase tracking-wider">
+              <Text className="text-[11px] font-bold text-brand-low uppercase tracking-wider">
                 {currentDateIST || "Today's Timings"}
               </Text>
             </View>
@@ -2140,7 +2142,7 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
 
           {attendanceState !== "NOT_CHECKED_IN" && (
             <View className="items-center py-2.5 mb-3 bg-white/10 rounded-2xl border border-white/10">
-              <Text className="text-[10px] font-bold text-[#A6A2CE] uppercase tracking-widest mb-0.5">
+              <Text className="text-[10px] font-bold text-brand-low uppercase tracking-widest mb-0.5">
                 {attendanceState === "ON_BREAK" ? "Shift Paused (On Break)" : "Active Working Hours"}
               </Text>
               <LiveTimer
@@ -2156,7 +2158,7 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
 
           <View className="flex-row justify-between items-center divide-x divide-white/10">
             <View className="flex-1 items-center px-2">
-              <Text className="text-[10px] font-bold text-[#A6A2CE] uppercase tracking-widest mb-1">Checked In At</Text>
+              <Text className="text-[10px] font-bold text-brand-low uppercase tracking-widest mb-1">Checked In At</Text>
               <Text className="text-xl md:text-2xl font-black text-white tracking-tight">{checkInTime || "--:--"}</Text>
               <View className="bg-emerald-500/20 px-2 py-0.5 rounded-full mt-1.5">
                 <Text className="text-[9.5px] font-black text-emerald-400 uppercase">
@@ -2169,7 +2171,7 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
             </View>
 
             <View className="flex-1 items-center px-2">
-              <Text className="text-[10px] font-bold text-[#A6A2CE] uppercase tracking-widest mb-1">Checked Out At</Text>
+              <Text className="text-[10px] font-bold text-brand-low uppercase tracking-widest mb-1">Checked Out At</Text>
               <Text className="text-xl md:text-2xl font-black text-white/80 tracking-tight">{checkOutTime || "--:--"}</Text>
               <View className={`px-2 py-0.5 rounded-full mt-1.5 ${checkOutTime ? "bg-emerald-500/20" : "bg-amber-500/20"}`}>
                 <Text className={`text-[9.5px] font-black uppercase ${checkOutTime ? "text-emerald-400" : "text-amber-300"}`}>
@@ -2185,40 +2187,40 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
 
         {/* BREAK HISTORY LOG */}
         {breakHistory.length > 0 && (
-          <View className="bg-white border border-[#E7E4F5] rounded-3xl p-4 mb-4 shadow-xs">
-            <View className="flex-row items-center justify-between pb-2 mb-3 border-b border-[#E7E4F5]">
+          <View className="bg-white border border-brand-border rounded-3xl p-4 mb-4 shadow-xs">
+            <View className="flex-row items-center justify-between pb-2 mb-3 border-b border-brand-border">
               <View className="flex-row items-center gap-1.5">
                 <Clock size={14} color="#5B4FD1" />
-                <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-wider">
+                <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">
                   Today's Break Sessions ({breakHistory.length})
                 </Text>
               </View>
-              <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider">Total: {usedBreakMinutes} mins</Text>
+              <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider">Total: {usedBreakMinutes} mins</Text>
             </View>
 
             <View className="space-y-2 gap-2">
               {breakHistory.map((item, index) => (
                 <View
                   key={`${item.id || "brk"}-${index}`}
-                  className="flex-row items-center justify-between p-3 bg-[#F6F5FC] border border-[#E7E4F5] rounded-2xl"
+                  className="flex-row items-center justify-between p-3 bg-brand-canvas border border-brand-border rounded-2xl"
                 >
                   <View className="flex-row items-center gap-2.5">
                     <View
                       className={`w-8 h-8 rounded-xl items-center justify-center ${
-                        item.type === "LUNCH" ? "bg-amber-100 border border-amber-200" : "bg-[#EEECFA] border border-[#5B4FD1]/20"
+                        item.type === "LUNCH" ? "bg-amber-100 border border-amber-200" : "bg-brand-cardTint border border-brand-primary/20"
                       }`}
                     >
                       {item.type === "LUNCH" ? <Utensils size={14} color="#D97706" /> : <Coffee size={14} color="#5B4FD1" />}
                     </View>
                     <View>
-                      <Text className="text-xs font-bold text-[#1F1B3D]">{item.title}</Text>
-                      <Text className="text-[10px] font-semibold text-[#7A76A6]">
+                      <Text className="text-xs font-bold text-brand-dark">{item.title}</Text>
+                      <Text className="text-[10px] font-semibold text-brand-muted">
                         {item.startTime} - {item.endTime}
                       </Text>
                     </View>
                   </View>
-                  <View className="bg-white px-2.5 py-1 rounded-lg border border-[#E7E4F5]">
-                    <Text className="text-[11px] font-black text-[#1F1B3D]">
+                  <View className="bg-white px-2.5 py-1 rounded-lg border border-brand-border">
+                    <Text className="text-[11px] font-black text-brand-dark">
                       {formatBreakDuration(item.durationSeconds, item.durationMinutes)}
                     </Text>
                   </View>
@@ -2236,9 +2238,9 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
           onRequestClose={() => setIsBreakModalVisible(false)}
         >
           <View className="flex-1 bg-black/60 items-center justify-center px-5">
-            <View className="w-full bg-white rounded-3xl p-5 shadow-xl border border-[#E7E4F5]">
-              <Text className="text-base font-black text-[#1F1B3D] text-center mb-1">Select Break Category</Text>
-              <Text className="text-xs font-semibold text-[#7A76A6] text-center mb-4">
+            <View className="w-full bg-white rounded-3xl p-5 shadow-xl border border-brand-border">
+              <Text className="text-base font-black text-brand-dark text-center mb-1">Select Break Category</Text>
+              <Text className="text-xs font-semibold text-brand-muted text-center mb-4">
                 {fixedBreaks
                   ? `Fixed times · each break once a day · ${penaltyText(breakRules)} if not ended in time`
                   : `Remaining break bank: ${remainingBreakMinutes} mins today`}
@@ -2255,15 +2257,15 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
                       disabled={!open}
                       style={{ opacity: open ? 1 : 0.5 }}
                       className={`flex-row items-center p-3.5 border rounded-2xl ${i === all.length - 1 ? "mb-4" : "mb-2.5"} ${
-                        open ? "bg-emerald-50 border-emerald-200 active:bg-emerald-100" : "bg-[#F6F5FC] border-[#E7E4F5]"
+                        open ? "bg-emerald-50 border-emerald-200 active:bg-emerald-100" : "bg-brand-canvas border-brand-border"
                       }`}
                     >
                       <Icon size={18} color={open ? "#059669" : "#7A76A6"} />
                       <View className="ml-3 flex-1">
-                        <Text className="text-xs font-black text-[#1F1B3D]">
-                          {s.title} <Text className="text-[10px] font-bold text-[#7A76A6]">({s.window})</Text>
+                        <Text className="text-xs font-black text-brand-dark">
+                          {s.title} <Text className="text-[10px] font-bold text-brand-muted">({s.window})</Text>
                         </Text>
-                        <Text className={`text-[10px] font-semibold ${open ? "text-emerald-700" : "text-[#7A76A6]"}`}>
+                        <Text className={`text-[10px] font-semibold ${open ? "text-emerald-700" : "text-brand-muted"}`}>
                           {slotHint(s, breakRules?.penaltyInr ?? 50, !!breakRules?.autoPenalty)}
                         </Text>
                       </View>
@@ -2274,34 +2276,34 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
               <>
               <TouchableOpacity
                 onPress={() => handleStartBreak("Morning Tea Break")}
-                className="flex-row items-center p-3.5 bg-[#F6F5FC] border border-[#E7E4F5] rounded-2xl mb-2.5 active:bg-[#EEECFA]"
+                className="flex-row items-center p-3.5 bg-brand-canvas border border-brand-border rounded-2xl mb-2.5 active:bg-brand-cardTint"
               >
                 <Coffee size={18} color="#5B4FD1" />
                 <View className="ml-3 flex-1">
-                  <Text className="text-xs font-black text-[#1F1B3D]">Morning Tea Break</Text>
-                  <Text className="text-[10px] font-semibold text-[#7A76A6]">Flexible minutes from 80m pool</Text>
+                  <Text className="text-xs font-black text-brand-dark">Morning Tea Break</Text>
+                  <Text className="text-[10px] font-semibold text-brand-muted">Flexible minutes from 80m pool</Text>
                 </View>
               </TouchableOpacity>
 
               <TouchableOpacity
                 onPress={() => handleStartBreak("Lunch Break")}
-                className="flex-row items-center p-3.5 bg-[#F6F5FC] border border-[#E7E4F5] rounded-2xl mb-2.5 active:bg-[#EEECFA]"
+                className="flex-row items-center p-3.5 bg-brand-canvas border border-brand-border rounded-2xl mb-2.5 active:bg-brand-cardTint"
               >
                 <Utensils size={18} color="#5B4FD1" />
                 <View className="ml-3 flex-1">
-                  <Text className="text-xs font-black text-[#1F1B3D]">Lunch Break</Text>
-                  <Text className="text-[10px] font-semibold text-[#7A76A6]">Flexible minutes from 80m pool</Text>
+                  <Text className="text-xs font-black text-brand-dark">Lunch Break</Text>
+                  <Text className="text-[10px] font-semibold text-brand-muted">Flexible minutes from 80m pool</Text>
                 </View>
               </TouchableOpacity>
 
               <TouchableOpacity
                 onPress={() => handleStartBreak("Evening Tea Break")}
-                className="flex-row items-center p-3.5 bg-[#F6F5FC] border border-[#E7E4F5] rounded-2xl mb-4 active:bg-[#EEECFA]"
+                className="flex-row items-center p-3.5 bg-brand-canvas border border-brand-border rounded-2xl mb-4 active:bg-brand-cardTint"
               >
                 <Coffee size={18} color="#5B4FD1" />
                 <View className="ml-3 flex-1">
-                  <Text className="text-xs font-black text-[#1F1B3D]">Evening Tea Break</Text>
-                  <Text className="text-[10px] font-semibold text-[#7A76A6]">Flexible minutes from 80m pool</Text>
+                  <Text className="text-xs font-black text-brand-dark">Evening Tea Break</Text>
+                  <Text className="text-[10px] font-semibold text-brand-muted">Flexible minutes from 80m pool</Text>
                 </View>
               </TouchableOpacity>
               </>
@@ -2311,7 +2313,7 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
                 onPress={() => setIsBreakModalVisible(false)}
                 className="w-full py-3 bg-slate-200 rounded-xl items-center active:bg-slate-300"
               >
-                <Text className="text-xs font-black text-[#1F1B3D] uppercase">Cancel</Text>
+                <Text className="text-xs font-black text-brand-dark uppercase">Cancel</Text>
               </TouchableOpacity>
             </View>
           </View>

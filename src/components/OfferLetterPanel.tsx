@@ -175,7 +175,7 @@ function Field({
 }) {
   return (
     <View className="gap-1">
-      <Text className="text-[10px] font-bold text-[#7A76A6] uppercase">{label}</Text>
+      <Text className="text-[10px] font-bold text-brand-muted uppercase">{label}</Text>
       <TextInput
         value={value}
         onChangeText={onChange}
@@ -184,7 +184,7 @@ function Field({
         keyboardType={keyboard || "default"}
         autoCapitalize={autoCapitalize || "sentences"}
         multiline={!!multiline}
-        className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-bold text-[#1F1B3D]"
+        className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-bold text-brand-dark"
         style={multiline ? { minHeight: minHeight || 70, textAlignVertical: "top" } : undefined}
       />
     </View>
@@ -195,15 +195,15 @@ function Chip({ label, active, onPress }: { label: string; active: boolean; onPr
   return (
     <TouchableOpacity
       onPress={onPress}
-      className={`px-3 py-2 rounded-xl border ${active ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-white border-[#E7E4F5]"}`}
+      className={`px-3 py-2 rounded-xl border ${active ? "bg-brand-primary border-brand-primary" : "bg-white border-brand-border"}`}
     >
-      <Text className={`text-[11px] font-black ${active ? "text-white" : "text-[#5B4FD1]"}`}>{label}</Text>
+      <Text className={`text-[11px] font-black ${active ? "text-white" : "text-brand-primary"}`}>{label}</Text>
     </TouchableOpacity>
   );
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <Text className="text-[11px] font-black text-[#1F1B3D] uppercase mt-1">{children}</Text>;
+  return <Text className="text-[11px] font-black text-brand-dark uppercase mt-1">{children}</Text>;
 }
 
 export default function OfferLetterPanel({
@@ -485,13 +485,13 @@ export default function OfferLetterPanel({
         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Pencil size={16} color="#5B4FD1" />
-            <Text className="text-[13px] font-black text-[#1F1B3D] uppercase">
+            <Text className="text-[13px] font-black text-brand-dark uppercase">
               {editing ? (postForm.id ? "Edit Post" : "New Post") : "Offer Letter Posts"}
             </Text>
           </View>
           {editing ? (
             <>
-              <Text className="text-[10px] font-bold text-[#7A76A6]">
+              <Text className="text-[10px] font-bold text-brand-muted">
                 These values fill page 1 of the offer letter when this post is chosen. Separate paragraphs of the job description with an empty line.
               </Text>
               <Field label="Post title*" value={postForm.title} onChange={(t) => setPostForm((f) => ({ ...f, title: t }))} placeholder="Senior Web Developer" />
@@ -519,19 +519,19 @@ export default function OfferLetterPanel({
             </>
           ) : (
             <>
-              <Text className="text-[10px] font-bold text-[#7A76A6]">Pick a post in the offer form to fill page 1 automatically.</Text>
+              <Text className="text-[10px] font-bold text-brand-muted">Pick a post in the offer form to fill page 1 automatically.</Text>
               {posts.length === 0 ? (
-                <Text className="text-xs font-bold text-[#A6A2CE]">No posts yet. Add the first one.</Text>
+                <Text className="text-xs font-bold text-brand-low">No posts yet. Add the first one.</Text>
               ) : (
                 posts.map((p) => (
-                  <View key={p.id} className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-2xl p-3" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <View key={p.id} className="bg-brand-canvas border border-brand-border rounded-2xl p-3" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                     <View style={{ flex: 1 }}>
-                      <Text className="text-xs font-black text-[#1F1B3D]">{p.title}</Text>
-                      <Text className="text-[10px] font-bold text-[#7A76A6]">
+                      <Text className="text-xs font-black text-brand-dark">{p.title}</Text>
+                      <Text className="text-[10px] font-bold text-brand-muted">
                         {[p.department, p.deptCode, p.defaultSalary ? `₹${p.defaultSalary}` : ""].filter(Boolean).join(" · ")}
                       </Text>
                     </View>
-                    <TouchableOpacity onPress={() => editPost(p)} className="p-2 rounded-lg bg-white border border-[#E7E4F5]">
+                    <TouchableOpacity onPress={() => editPost(p)} className="p-2 rounded-lg bg-white border border-brand-border">
                       <Pencil size={14} color="#5B4FD1" />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => removePost(p)} className="p-2 rounded-lg bg-white border border-rose-200">
@@ -549,7 +549,7 @@ export default function OfferLetterPanel({
             <TouchableOpacity
               onPress={savePost}
               disabled={busy === "post"}
-              className="bg-[#5B4FD1] py-3.5 rounded-xl items-center justify-center"
+              className="bg-brand-primary py-3.5 rounded-xl items-center justify-center"
               style={{ opacity: busy === "post" ? 0.6 : 1 }}
             >
               {busy === "post" ? <ActivityIndicator color="#FFFFFF" /> : <Text className="text-white text-xs font-black uppercase">Save Post</Text>}
@@ -557,7 +557,7 @@ export default function OfferLetterPanel({
           ) : (
             <TouchableOpacity
               onPress={() => editPost()}
-              className="bg-[#5B4FD1] py-3.5 rounded-xl items-center justify-center"
+              className="bg-brand-primary py-3.5 rounded-xl items-center justify-center"
               style={{ flexDirection: "row", gap: 6 }}
             >
               <Plus size={14} color="#FFFFFF" />
@@ -582,12 +582,12 @@ export default function OfferLetterPanel({
       <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Mail size={16} color="#5B4FD1" />
-          <Text className="text-[13px] font-black text-[#1F1B3D] uppercase" style={{ flex: 1 }}>Offer Letter</Text>
-          <TouchableOpacity onPress={() => setMode("posts")} className="px-3 py-1.5 rounded-lg bg-[#EEECFA] border border-[#5B4FD1]/30">
-            <Text className="text-[10px] font-black text-[#5B4FD1] uppercase">Manage Posts</Text>
+          <Text className="text-[13px] font-black text-brand-dark uppercase" style={{ flex: 1 }}>Offer Letter</Text>
+          <TouchableOpacity onPress={() => setMode("posts")} className="px-3 py-1.5 rounded-lg bg-brand-cardTint border border-brand-primary/30">
+            <Text className="text-[10px] font-black text-brand-primary uppercase">Manage Posts</Text>
           </TouchableOpacity>
         </View>
-        <Text className="text-[10px] font-bold text-[#7A76A6]">
+        <Text className="text-[10px] font-bold text-brand-muted">
           3-page letter on the company letterhead. Page 1 uses the fields below; pages 2 and 3 are fixed (name and position only).
           Use Preview PDF to check it before sending.
         </Text>
@@ -603,7 +603,7 @@ export default function OfferLetterPanel({
 
         <SectionTitle>Post</SectionTitle>
         {posts.length === 0 ? (
-          <Text className="text-[10px] font-bold text-[#A6A2CE]">No posts yet. Use Manage Posts to add them, or fill the fields by hand.</Text>
+          <Text className="text-[10px] font-bold text-brand-low">No posts yet. Use Manage Posts to add them, or fill the fields by hand.</Text>
         ) : (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             {posts.map((p) => (
@@ -615,7 +615,7 @@ export default function OfferLetterPanel({
         <SectionTitle>Letter</SectionTitle>
         <Field label="Ref No*" value={form.refNo} onChange={(t) => set("refNo", t)} placeholder="FN/OL/2026/DGM/004" autoCapitalize="none" />
         <View className="gap-1">
-          <Text className="text-[10px] font-bold text-[#7A76A6] uppercase">Letter date</Text>
+          <Text className="text-[10px] font-bold text-brand-muted uppercase">Letter date</Text>
           <DateField value={form.letterDate} onChange={(t) => set("letterDate", t)} placeholder="Today" title="Letter date" />
         </View>
 
@@ -635,7 +635,7 @@ export default function OfferLetterPanel({
         <Field label="Department*" value={form.department} onChange={(t) => set("department", t)} />
         <Field label="Work location" value={form.workLocation} onChange={(t) => set("workLocation", t)} />
         <View className="gap-1">
-          <Text className="text-[10px] font-bold text-[#7A76A6] uppercase">Date of joining*</Text>
+          <Text className="text-[10px] font-bold text-brand-muted uppercase">Date of joining*</Text>
           <DateField value={form.joiningDate} onChange={(t) => set("joiningDate", t)} placeholder="Select joining date" title="Date of joining" />
         </View>
         <Field label="Working days" value={form.workingDays} onChange={(t) => set("workingDays", t)} />
@@ -656,23 +656,23 @@ export default function OfferLetterPanel({
         <Field label="Extra note in the mail (optional)" value={form.note} onChange={(t) => set("note", t)} multiline />
 
         {history.length > 0 ? (
-          <View className="bg-[#F6F5FC] p-4 rounded-2xl border border-[#E7E4F5] gap-2">
-            <Text className="text-[11px] font-black text-[#1F1B3D] uppercase">Sent Before</Text>
+          <View className="bg-brand-canvas p-4 rounded-2xl border border-brand-border gap-2">
+            <Text className="text-[11px] font-black text-brand-dark uppercase">Sent Before</Text>
             {history.map((h) => (
-              <View key={h.id} className="border-b border-[#E7E4F5] pb-2" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <View key={h.id} className="border-b border-brand-border pb-2" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <View style={{ flex: 1 }}>
                   <Text className={`text-[11px] font-black ${h.status === "SENT" ? "text-emerald-700" : "text-rose-700"}`}>
                     {h.status} · {String(h.sentAt || "").slice(0, 16)}{h.sentBy ? ` · by ${h.sentBy}` : ""}
                   </Text>
-                  <Text className="text-[11px] font-bold text-[#7A76A6]">
+                  <Text className="text-[11px] font-bold text-brand-muted">
                     {[h.refNo, h.role, `₹${h.salary}`, `Joining ${h.joiningDate}`, h.email].filter(Boolean).join(" · ")}
                   </Text>
                   {h.error ? <Text className="text-[10px] font-bold text-rose-600">{h.error}</Text> : null}
                 </View>
                 {h.hasPdf ? (
-                  <TouchableOpacity onPress={() => openStored(h)} className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E7E4F5]" style={{ flexDirection: "row", gap: 4, alignItems: "center" }}>
+                  <TouchableOpacity onPress={() => openStored(h)} className="px-2.5 py-1.5 rounded-lg bg-white border border-brand-border" style={{ flexDirection: "row", gap: 4, alignItems: "center" }}>
                     <Download size={12} color="#5B4FD1" />
-                    <Text className="text-[10px] font-black text-[#5B4FD1]">PDF</Text>
+                    <Text className="text-[10px] font-black text-brand-primary">PDF</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
@@ -685,7 +685,7 @@ export default function OfferLetterPanel({
         <TouchableOpacity
           onPress={send}
           disabled={!!busy || loading}
-          className="bg-[#5B4FD1] py-3.5 rounded-xl items-center justify-center"
+          className="bg-brand-primary py-3.5 rounded-xl items-center justify-center"
           style={{ flexDirection: "row", gap: 6, opacity: busy || loading ? 0.6 : 1 }}
         >
           {busy === "send" ? <ActivityIndicator color="#FFFFFF" /> : <Send size={14} color="#FFFFFF" />}
@@ -695,11 +695,11 @@ export default function OfferLetterPanel({
           <TouchableOpacity
             onPress={preview}
             disabled={!!busy || loading}
-            className="flex-1 bg-[#EEECFA] border border-[#5B4FD1]/30 py-3 rounded-xl items-center justify-center"
+            className="flex-1 bg-brand-cardTint border border-brand-primary/30 py-3 rounded-xl items-center justify-center"
             style={{ flexDirection: "row", gap: 6 }}
           >
             {busy === "preview" ? <ActivityIndicator size="small" color="#5B4FD1" /> : <Eye size={14} color="#5B4FD1" />}
-            <Text className="text-[#5B4FD1] text-xs font-black uppercase">Preview PDF</Text>
+            <Text className="text-brand-primary text-xs font-black uppercase">Preview PDF</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={onBack}

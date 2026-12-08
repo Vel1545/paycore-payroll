@@ -13,6 +13,7 @@ const ACTION_LABEL: Record<string, string> = { EDITED: "Edited", REMOVED: "Remov
 const rupees = (v: any) => `₹${Number(v || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 import ScreenContainer from "../components/ScreenContainer";
 import CrossPlatformDatePicker from "../components/CrossPlatformDatePicker";
+import MonthFilter from "../components/MonthFilter";
 import { BASE_HOST } from "../constants/config";
 import { authHeaders } from "../services/apiAuth";
 import { UserSession } from "../services/UserSession";
@@ -75,14 +76,14 @@ const ask = (t: string, m: string, yes: string, onYes: () => void) => {
 // small pieces (outside the screen, so text boxes keep their focus while typing)
 const Chip = ({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) => (
   <TouchableOpacity onPress={onPress}
-    className={`px-3 py-1.5 rounded-full border mr-2 mb-2 ${on ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-white border-[#E7E4F5]"}`}>
-    <Text className={`text-[11px] font-black ${on ? "text-white" : "text-[#7A76A6]"}`}>{label}</Text>
+    className={`px-3 py-1.5 rounded-full border mr-2 mb-2 ${on ? "bg-brand-primary border-brand-primary" : "bg-white border-brand-border"}`}>
+    <Text className={`text-[11px] font-black ${on ? "text-white" : "text-brand-muted"}`}>{label}</Text>
   </TouchableOpacity>
 );
 const Card = ({ children }: { children: React.ReactNode }) => (
-  <View className="bg-white border border-[#E7E4F5] rounded-2xl p-4 mb-3">{children}</View>
+  <View className="bg-white border border-brand-border rounded-2xl p-4 mb-3">{children}</View>
 );
-const Label = ({ t }: { t: string }) => <Text className="text-[10px] font-black text-[#7A76A6] uppercase mb-1.5">{t}</Text>;
+const Label = ({ t }: { t: string }) => <Text className="text-[10px] font-black text-brand-muted uppercase mb-1.5">{t}</Text>;
 
 async function call(url: string, init?: RequestInit) {
   const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers || {}) } });
@@ -459,21 +460,21 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
         {!isWebDesktop && (
           <View className="flex-row items-center mb-3">
             {navigation && (
-              <TouchableOpacity onPress={goBack} className="w-10 h-10 rounded-2xl bg-white border border-[#E7E4F5] items-center justify-center mr-3">
+              <TouchableOpacity onPress={goBack} className="w-10 h-10 rounded-2xl bg-white border border-brand-border items-center justify-center mr-3">
                 <ChevronLeft size={18} color="#1F1B3D" />
               </TouchableOpacity>
             )}
             <View>
-              <Text className="text-xl font-black text-[#1F1B3D]">Daily Allowance</Text>
-              <Text className="text-xs font-bold text-[#7A76A6]">Sales staff • separate from salary</Text>
+              <Text className="text-xl font-black text-brand-dark">Daily Allowance</Text>
+              <Text className="text-xs font-bold text-brand-muted">Sales staff • separate from salary</Text>
             </View>
           </View>
         )}
 
-        <View className="flex-row bg-[#EEECFA]/70 p-1.5 rounded-2xl border border-[#E7E4F5] mb-4">
+        <View className="flex-row bg-brand-cardTint/70 p-1.5 rounded-2xl border border-brand-border mb-4">
           {([["rules", "Rules"], ["report", "Report & pay"], ["statements", "Paid statements"]] as [Tab, string][]).map(([k, l]) => (
-            <TouchableOpacity key={k} onPress={() => setTab(k)} className={`flex-1 py-2.5 rounded-xl items-center ${tab === k ? "bg-[#5B4FD1]" : ""}`}>
-              <Text className={`text-xs font-black ${tab === k ? "text-white" : "text-[#7A76A6]"}`}>{l}</Text>
+            <TouchableOpacity key={k} onPress={() => setTab(k)} className={`flex-1 py-2.5 rounded-xl items-center ${tab === k ? "bg-brand-primary" : ""}`}>
+              <Text className={`text-xs font-black ${tab === k ? "text-white" : "text-brand-muted"}`}>{l}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -482,7 +483,7 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
         {tab === "rules" && (
           <>
             <Card>
-              <Text className="text-sm font-black text-[#1F1B3D] mb-3">Add allowance</Text>
+              <Text className="text-sm font-black text-brand-dark mb-3">Add allowance</Text>
               <View className="flex-row mb-3">
                 <Chip label="Group (designation)" on={scope === "GROUP"} onPress={() => setScope("GROUP")} />
                 <Chip label="Individual" on={scope === "INDIVIDUAL"} onPress={() => setScope("INDIVIDUAL")} />
@@ -496,7 +497,7 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
                 <>
                   <Label t="Designations (sales staff)" />
                   <View className="flex-row flex-wrap mb-2">
-                    {desigs.length === 0 && <Text className="text-xs font-semibold text-[#A6A2CE]">No sales staff found (work mode SALES).</Text>}
+                    {desigs.length === 0 && <Text className="text-xs font-semibold text-brand-low">No sales staff found (work mode SALES).</Text>}
                     {desigs.map((d) => (
                       <Chip key={d.designation} label={`${d.designation} (${d.count})`} on={pickedDesigs.includes(d.designation)} onPress={() => toggleDesig(d.designation)} />
                     ))}
@@ -506,8 +507,8 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
                 <>
                   <Label t="Sales employee" />
                   {pickedEmp ? (
-                    <View className="flex-row items-center justify-between bg-[#F6F5FC] rounded-xl p-3 mb-3">
-                      <Text className="text-xs font-black text-[#1F1B3D]">{pickedEmp.name} • {pickedEmp.empId} • {pickedEmp.designation}</Text>
+                    <View className="flex-row items-center justify-between bg-brand-canvas rounded-xl p-3 mb-3">
+                      <Text className="text-xs font-black text-brand-dark">{pickedEmp.name} • {pickedEmp.empId} • {pickedEmp.designation}</Text>
                       <TouchableOpacity onPress={() => setPickedEmp(null)}><X size={16} color="#7A76A6" /></TouchableOpacity>
                     </View>
                   ) : (
@@ -518,11 +519,11 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
                           <Chip key={g} label={`${g} (${n})`} on={empGroup === g} onPress={() => setEmpGroup(g)} />
                         ))}
                       </View>
-                      <View className="flex-row items-center bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 mb-2">
+                      <View className="flex-row items-center bg-brand-canvas border border-brand-border rounded-xl px-3 mb-2">
                         <Search size={14} color="#A6A2CE" />
                         <TextInput value={empSearch} onChangeText={setEmpSearch}
                           placeholder={empGroup === "ALL" ? "Search name or ID" : `Search in ${empGroup}`} placeholderTextColor="#A6A2CE"
-                          className="flex-1 py-2.5 px-2 text-xs font-semibold text-[#1F1B3D]" />
+                          className="flex-1 py-2.5 px-2 text-xs font-semibold text-brand-dark" />
                         {!!empSearch && (
                           <TouchableOpacity onPress={() => setEmpSearch("")}><X size={14} color="#7A76A6" /></TouchableOpacity>
                         )}
@@ -530,16 +531,16 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
                       <View className="border border-[#F1EFFB] rounded-xl mb-3" style={{ maxHeight: 320 }}>
                         <ScrollView nestedScrollEnabled>
                           {staffShown.length === 0 && (
-                            <Text className="text-[11px] font-semibold text-[#A6A2CE] p-3">No sales employee matches.</Text>
+                            <Text className="text-[11px] font-semibold text-brand-low p-3">No sales employee matches.</Text>
                           )}
                           {staffShown.map(({ group, people }) => (
                             <View key={group}>
-                              <View className="px-3 py-1.5 bg-[#F6F5FC] border-b border-[#EEECFA]">
-                                <Text className="text-[10px] font-black text-[#5B4FD1] uppercase tracking-wider">{group} ({people.length})</Text>
+                              <View className="px-3 py-1.5 bg-brand-canvas border-b border-brand-cardTint">
+                                <Text className="text-[10px] font-black text-brand-primary uppercase tracking-wider">{group} ({people.length})</Text>
                               </View>
                               {people.map((s) => (
-                                <TouchableOpacity key={s.empId} onPress={() => setPickedEmp(s)} className="px-3 py-2.5 border-b border-[#F6F5FC]">
-                                  <Text className="text-xs font-bold text-[#1F1B3D]">{s.name} <Text className="text-[#7A76A6]">• {s.empId}</Text></Text>
+                                <TouchableOpacity key={s.empId} onPress={() => setPickedEmp(s)} className="px-3 py-2.5 border-b border-brand-canvas">
+                                  <Text className="text-xs font-bold text-brand-dark">{s.name} <Text className="text-brand-muted">• {s.empId}</Text></Text>
                                 </TouchableOpacity>
                               ))}
                             </View>
@@ -555,41 +556,41 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
                 <View className="flex-1">
                   <Label t="Amount per day (₹)" />
                   <TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="250" placeholderTextColor="#A6A2CE"
-                    className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-sm font-black text-[#1F1B3D]" />
+                    className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-sm font-black text-brand-dark" />
                 </View>
                 <View className="flex-[2]">
                   <Label t="Note (optional)" />
                   <TextInput value={note} onChangeText={setNote} placeholder="e.g. Erode - Salem route" placeholderTextColor="#A6A2CE"
-                    className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-semibold text-[#1F1B3D]" />
+                    className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-semibold text-brand-dark" />
                 </View>
               </View>
-              <Text className="text-[10.5px] font-semibold text-[#7A76A6] mb-3">
+              <Text className="text-[10.5px] font-semibold text-brand-muted mb-3">
                 Present / OD = 100% • half day = 50% • half day with a permission of 1 hour or less = 100%. An individual rule beats the
                 group rule. Two rules for the same designation (or person) cannot overlap.
               </Text>
-              <TouchableOpacity onPress={saveRule} disabled={saving} className="bg-[#5B4FD1] rounded-xl py-3 flex-row items-center justify-center">
+              <TouchableOpacity onPress={saveRule} disabled={saving} className="bg-brand-primary rounded-xl py-3 flex-row items-center justify-center">
                 {saving ? <ActivityIndicator size="small" color="#fff" /> : (<><Plus size={14} color="#fff" /><Text className="text-white text-xs font-black uppercase ml-1.5">Save allowance</Text></>)}
               </TouchableOpacity>
             </Card>
 
             <View className="flex-row items-center justify-between mb-2">
-              <Text className="text-sm font-black text-[#1F1B3D]">Rules ({rules.length})</Text>
-              <TouchableOpacity onPress={loadRules} className="w-9 h-9 rounded-xl bg-white border border-[#E7E4F5] items-center justify-center">
+              <Text className="text-sm font-black text-brand-dark">Rules ({rules.length})</Text>
+              <TouchableOpacity onPress={loadRules} className="w-9 h-9 rounded-xl bg-white border border-brand-border items-center justify-center">
                 {rulesLoading ? <ActivityIndicator size="small" color="#5B4FD1" /> : <RotateCw size={15} color="#5B4FD1" />}
               </TouchableOpacity>
             </View>
-            {rules.length === 0 && !rulesLoading && <Text className="text-xs font-semibold text-[#A6A2CE] mb-3">No rules yet.</Text>}
+            {rules.length === 0 && !rulesLoading && <Text className="text-xs font-semibold text-brand-low mb-3">No rules yet.</Text>}
             {rules.map((r) => (
-              <View key={r.id} className="bg-white border border-[#E7E4F5] rounded-2xl p-3.5 mb-2 flex-row items-center">
+              <View key={r.id} className="bg-white border border-brand-border rounded-2xl p-3.5 mb-2 flex-row items-center">
                 <View className="flex-1 pr-2">
-                  <Text className="text-[10px] font-black text-[#5B4FD1] uppercase">{r.scope === "GROUP" ? "Group" : "Individual"}</Text>
-                  <Text className="text-sm font-black text-[#1F1B3D]">{r.scope === "GROUP" ? r.designation : `${r.name || ""} • ${r.empId}`}</Text>
-                  <Text className="text-[11px] font-semibold text-[#7A76A6]">
+                  <Text className="text-[10px] font-black text-brand-primary uppercase">{r.scope === "GROUP" ? "Group" : "Individual"}</Text>
+                  <Text className="text-sm font-black text-brand-dark">{r.scope === "GROUP" ? r.designation : `${r.name || ""} • ${r.empId}`}</Text>
+                  <Text className="text-[11px] font-semibold text-brand-muted">
                     {nice(r.fromDate)} - {nice(r.toDate)} • {inr(r.amountPerDay)}/day{r.paidDays > 0 ? ` • ${r.paidDays} day(s) paid` : ""}
                   </Text>
-                  {!!r.note && <Text className="text-[10.5px] font-semibold text-[#A6A2CE]">{r.note}</Text>}
+                  {!!r.note && <Text className="text-[10.5px] font-semibold text-brand-low">{r.note}</Text>}
                 </View>
-                <TouchableOpacity onPress={() => openEdit(r)} className="w-9 h-9 rounded-xl border border-[#E7E4F5] items-center justify-center mr-2">
+                <TouchableOpacity onPress={() => openEdit(r)} className="w-9 h-9 rounded-xl border border-brand-border items-center justify-center mr-2">
                   <Pencil size={14} color="#5B4FD1" />
                 </TouchableOpacity>
                 {r.paidDays === 0 && (
@@ -607,7 +608,7 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
           <>
             <Card>
               <View className="flex-row items-center justify-between mb-2">
-                <Text className="text-sm font-black text-[#1F1B3D]">Filters</Text>
+                <Text className="text-sm font-black text-brand-dark">Filters</Text>
                 {filtersActive && (
                   <TouchableOpacity onPress={clearFilters} className="flex-row items-center px-2.5 py-1.5 rounded-lg bg-[#FFF1F2] border border-[#FECDD3]">
                     <X size={12} color="#BE123C" />
@@ -620,6 +621,13 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
               <View className="flex-row flex-wrap">
                 {PERIODS.map(([k, l]) => <Chip key={k} label={l} on={period === k} onPress={() => pickPeriod(k)} />)}
               </View>
+              {/* Any whole month (never before the cutover) */}
+              <MonthFilter
+                from={from}
+                to={to}
+                minDate={CUTOVER}
+                onChange={(f, t) => { setPeriod("CUSTOM"); setFrom(atLeastCutover(ymd(f))); setTo(ymd(t)); }}
+              />
               {period === "CUSTOM" && (
                 <View className="flex-col md:flex-row gap-2 mb-3">
                   <CrossPlatformDatePicker label="From date" value={from} onChange={(v: string) => { setFrom(v); if (v > to) setTo(v); }} />
@@ -628,11 +636,11 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
               )}
 
               <Label t="Search employee" />
-              <View className="flex-row items-center bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 mb-3">
+              <View className="flex-row items-center bg-brand-canvas border border-brand-border rounded-xl px-3 mb-3">
                 <Search size={14} color="#7A76A6" />
                 <TextInput value={search} onChangeText={setSearch} placeholder="Name or employee ID"
                   placeholderTextColor="#A6A2CE" autoCapitalize="none"
-                  className="flex-1 py-2.5 px-2 text-xs font-semibold text-[#1F1B3D]" />
+                  className="flex-1 py-2.5 px-2 text-xs font-semibold text-brand-dark" />
                 {!!search && (
                   <TouchableOpacity onPress={() => setSearch("")}><X size={14} color="#7A76A6" /></TouchableOpacity>
                 )}
@@ -649,8 +657,8 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
                 <Chip label="Edited days only" on={editedOnly} onPress={() => setEditedOnly(!editedOnly)} />
               </View>
 
-              <View className="bg-[#F6F5FC] rounded-xl px-3 py-2 mb-2">
-                <Text className="text-[11px] font-bold text-[#1F1B3D]">
+              <View className="bg-brand-canvas rounded-xl px-3 py-2 mb-2">
+                <Text className="text-[11px] font-bold text-brand-dark">
                   Showing: {nice(from)} – {nice(to)}
                   {fDesig !== "ALL" ? ` • ${fDesig}` : ""}
                   {paidFilter !== "ALL" ? ` • ${paidFilter === "UNPAID" ? "Unpaid" : "Paid"}` : ""}
@@ -660,21 +668,21 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
                 </Text>
               </View>
               <View className="flex-row flex-wrap gap-2 mt-1">
-                <TouchableOpacity onPress={() => loadReport()} className="px-3 h-10 rounded-xl bg-white border border-[#E7E4F5] flex-row items-center">
+                <TouchableOpacity onPress={() => loadReport()} className="px-3 h-10 rounded-xl bg-white border border-brand-border flex-row items-center">
                   {repLoading ? <ActivityIndicator size="small" color="#5B4FD1" /> : <RotateCw size={14} color="#5B4FD1" />}
-                  <Text className="text-xs font-black text-[#5B4FD1] ml-1.5">Refresh</Text>
+                  <Text className="text-xs font-black text-brand-primary ml-1.5">Refresh</Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={recalc} disabled={!!busy} className="px-3 h-10 rounded-xl bg-white border border-[#E7E4F5] flex-row items-center">
+                <TouchableOpacity onPress={recalc} disabled={!!busy} className="px-3 h-10 rounded-xl bg-white border border-brand-border flex-row items-center">
                   {busy === "recalc" ? <ActivityIndicator size="small" color="#5B4FD1" /> : <RotateCw size={14} color="#5B4FD1" />}
-                  <Text className="text-xs font-black text-[#5B4FD1] ml-1.5">Recalculate</Text>
+                  <Text className="text-xs font-black text-brand-primary ml-1.5">Recalculate</Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={exportExcel} disabled={!!busy} className="px-3 h-10 rounded-xl bg-white border border-[#E7E4F5] flex-row items-center">
+                <TouchableOpacity onPress={exportExcel} disabled={!!busy} className="px-3 h-10 rounded-xl bg-white border border-brand-border flex-row items-center">
                   {busy === "export" ? <ActivityIndicator size="small" color="#5B4FD1" /> : <Download size={14} color="#5B4FD1" />}
-                  <Text className="text-xs font-black text-[#5B4FD1] ml-1.5">Excel</Text>
+                  <Text className="text-xs font-black text-brand-primary ml-1.5">Excel</Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => openHistory()} className="px-3 h-10 rounded-xl bg-white border border-[#E7E4F5] flex-row items-center">
+                <TouchableOpacity onPress={() => openHistory()} className="px-3 h-10 rounded-xl bg-white border border-brand-border flex-row items-center">
                   <History size={14} color="#5B4FD1" />
-                  <Text className="text-xs font-black text-[#5B4FD1] ml-1.5">Edit history</Text>
+                  <Text className="text-xs font-black text-brand-primary ml-1.5">Edit history</Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={markPaid} disabled={!!busy} className="px-3 h-10 rounded-xl bg-emerald-600 flex-row items-center">
                   {busy === "paid" ? <ActivityIndicator size="small" color="#fff" /> : <CheckCircle2 size={14} color="#fff" />}
@@ -685,33 +693,33 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
 
             {report && (
               <View className="flex-row gap-2 mb-3">
-                <View className="flex-1 bg-white border border-[#E7E4F5] rounded-2xl p-3">
-                  <Text className="text-[10px] font-black text-[#7A76A6] uppercase">Total</Text>
-                  <Text className="text-lg font-black text-[#1F1B3D]">{inr(report.total)}</Text>
+                <View className="flex-1 bg-white border border-brand-border rounded-2xl p-3">
+                  <Text className="text-[10px] font-black text-brand-muted uppercase">Total</Text>
+                  <Text className="text-lg font-black text-brand-dark">{inr(report.total)}</Text>
                 </View>
-                <View className="flex-1 bg-white border border-[#E7E4F5] rounded-2xl p-3">
-                  <Text className="text-[10px] font-black text-[#7A76A6] uppercase">Unpaid</Text>
+                <View className="flex-1 bg-white border border-brand-border rounded-2xl p-3">
+                  <Text className="text-[10px] font-black text-brand-muted uppercase">Unpaid</Text>
                   <Text className="text-lg font-black text-amber-700">{inr(report.unpaid)}</Text>
                 </View>
               </View>
             )}
             {report?.lastCalculatedDay && (
-              <Text className="text-[10.5px] font-semibold text-[#7A76A6] mb-2">Calculated up to {nice(report.lastCalculatedDay)} (today is counted tomorrow).</Text>
+              <Text className="text-[10.5px] font-semibold text-brand-muted mb-2">Calculated up to {nice(report.lastCalculatedDay)} (today is counted tomorrow).</Text>
             )}
             {report && report.rows.length === 0 && !repLoading && (
-              <Text className="text-xs font-semibold text-[#A6A2CE]">No allowance in this range. Add a rule on the Rules tab, then Recalculate.</Text>
+              <Text className="text-xs font-semibold text-brand-low">No allowance in this range. Add a rule on the Rules tab, then Recalculate.</Text>
             )}
             {report?.rows.map((r) => (
-              <View key={r.empId} className="bg-white border border-[#E7E4F5] rounded-2xl mb-2">
+              <View key={r.empId} className="bg-white border border-brand-border rounded-2xl mb-2">
                 <TouchableOpacity onPress={() => openDays(r.empId)} className="p-3.5 flex-row items-center">
                   <View className="flex-1 pr-2">
-                    <Text className="text-sm font-black text-[#1F1B3D]">{r.name} <Text className="text-[#5B4FD1]">• {r.empId}</Text></Text>
-                    <Text className="text-[11px] font-semibold text-[#7A76A6]">
+                    <Text className="text-sm font-black text-brand-dark">{r.name} <Text className="text-brand-primary">• {r.empId}</Text></Text>
+                    <Text className="text-[11px] font-semibold text-brand-muted">
                       {r.designation} • {r.fullDays} full • {r.halfDays} half{r.odDays ? ` • ${r.odDays} OD` : ""} • {inr(r.rate)}/day
                     </Text>
                   </View>
                   <View className="items-end">
-                    <Text className="text-sm font-black text-[#1F1B3D]">{inr(r.total)}</Text>
+                    <Text className="text-sm font-black text-brand-dark">{inr(r.total)}</Text>
                     <Text className={`text-[10.5px] font-bold ${Number(r.unpaid) > 0 ? "text-amber-700" : "text-emerald-700"}`}>
                       {Number(r.unpaid) > 0 ? `${inr(r.unpaid)} unpaid` : "Paid"}
                     </Text>
@@ -719,16 +727,16 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
                 </TouchableOpacity>
                 {openEmp === r.empId && (
                   <View className="px-3.5 pb-3 border-t border-[#F1EFFB]">
-                    <TouchableOpacity onPress={() => openHistory(r.empId, (r as any).name)} className="self-end flex-row items-center mt-2 px-2.5 py-1.5 rounded-lg bg-[#F6F5FC] border border-[#E7E4F5]">
+                    <TouchableOpacity onPress={() => openHistory(r.empId, (r as any).name)} className="self-end flex-row items-center mt-2 px-2.5 py-1.5 rounded-lg bg-brand-canvas border border-brand-border">
                       <History size={12} color="#5B4FD1" />
-                      <Text className="text-[11px] font-black text-[#5B4FD1] ml-1">History</Text>
+                      <Text className="text-[11px] font-black text-brand-primary ml-1">History</Text>
                     </TouchableOpacity>
                     {daysLoading && days.length === 0 && <ActivityIndicator size="small" color="#5B4FD1" style={{ marginTop: 8 }} />}
                     {!daysLoading && days.length === 0 && (
-                      <Text className="text-[11px] font-semibold text-[#A6A2CE] mt-2">No finished day in this range yet.</Text>
+                      <Text className="text-[11px] font-semibold text-brand-low mt-2">No finished day in this range yet.</Text>
                     )}
                     {days.length > 0 && (
-                      <Text className="text-[10px] font-semibold text-[#A6A2CE] mt-2 mb-1">
+                      <Text className="text-[10px] font-semibold text-brand-low mt-2 mb-1">
                         Tap Edit to change or remove a day • Sundays / holidays are ₹0 unless you add them • paid days are locked
                       </Text>
                     )}
@@ -738,20 +746,20 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
                         <View key={d.date}
                           className={`flex-row items-center py-2 px-2 rounded-lg mb-1 ${d.edited ? "bg-[#EEF2FF]" : off ? "bg-[#FFF7ED]" : ""}`}>
                           <View className="w-24">
-                            <Text className={`text-[11px] font-bold ${off ? "text-orange-700" : "text-[#1F1B3D]"}`}>{niceDay(d.date)}</Text>
+                            <Text className={`text-[11px] font-bold ${off ? "text-orange-700" : "text-brand-dark"}`}>{niceDay(d.date)}</Text>
                             {off && <Text className="text-[9.5px] font-black text-orange-600 uppercase">{d.dayType}</Text>}
                           </View>
                           <View className="flex-1 pr-2">
-                            <Text className={`text-[11px] font-semibold ${d.noRule && !d.edited ? "text-[#A6A2CE]" : "text-[#7A76A6]"}`}>
+                            <Text className={`text-[11px] font-semibold ${d.noRule && !d.edited ? "text-brand-low" : "text-brand-muted"}`}>
                               {dayLabel(d)}{!d.edited && !d.noRule ? ` (${d.pct}%)` : ""}
                             </Text>
                             {d.edited && (
-                              <Text className="text-[10px] font-semibold text-[#5B4FD1]" numberOfLines={2}>
+                              <Text className="text-[10px] font-semibold text-brand-primary" numberOfLines={2}>
                                 {d.editReason}{d.editedBy ? ` • ${d.editedBy}` : ""}
                               </Text>
                             )}
                           </View>
-                          <Text className="text-[11.5px] font-black text-[#1F1B3D] mr-2">{inr(d.amount)}</Text>
+                          <Text className="text-[11.5px] font-black text-brand-dark mr-2">{inr(d.amount)}</Text>
                           {d.paid ? (
                             <View className="px-2 py-1 rounded-md bg-emerald-50 border border-emerald-200">
                               <Text className="text-[10px] font-black text-emerald-700">Paid ✓</Text>
@@ -760,7 +768,7 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
                             <TouchableOpacity onPress={() => openDayEdit(r, d)}
                               className="px-2 py-1 rounded-md bg-white border border-[#D9D5F2] flex-row items-center">
                               <Pencil size={11} color="#5B4FD1" />
-                              <Text className="text-[10px] font-black text-[#5B4FD1] ml-1">Edit</Text>
+                              <Text className="text-[10px] font-black text-brand-primary ml-1">Edit</Text>
                             </TouchableOpacity>
                           )}
                         </View>
@@ -776,14 +784,14 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
         {/* ================================================================ STATEMENTS */}
         {tab === "statements" && (
           <>
-            {statements.length === 0 && <Text className="text-xs font-semibold text-[#A6A2CE]">Nothing marked as paid yet.</Text>}
+            {statements.length === 0 && <Text className="text-xs font-semibold text-brand-low">Nothing marked as paid yet.</Text>}
             {statements.map((s) => (
-              <View key={s.id} className="bg-white border border-[#E7E4F5] rounded-2xl p-3.5 mb-2">
+              <View key={s.id} className="bg-white border border-brand-border rounded-2xl p-3.5 mb-2">
                 <View className="flex-row justify-between">
-                  <Text className="text-sm font-black text-[#1F1B3D]">{nice(s.fromDate)} - {nice(s.toDate)}</Text>
+                  <Text className="text-sm font-black text-brand-dark">{nice(s.fromDate)} - {nice(s.toDate)}</Text>
                   <Text className="text-sm font-black text-emerald-700">{inr(s.total)}</Text>
                 </View>
-                <Text className="text-[11px] font-semibold text-[#7A76A6]">
+                <Text className="text-[11px] font-semibold text-brand-muted">
                   {s.filter} • {s.employees} employee(s) • {s.days} day(s) • paid by {s.paidBy || "-"} on {nice(s.paidAt)}
                 </Text>
               </View>
@@ -797,10 +805,10 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
         <View className="flex-1 bg-black/50 justify-center items-center p-4">
           <View className="w-full max-w-md bg-white rounded-3xl p-5">
             <View className="flex-row justify-between items-center mb-3">
-              <Text className="text-base font-black text-[#1F1B3D]">Change rule</Text>
+              <Text className="text-base font-black text-brand-dark">Change rule</Text>
               <TouchableOpacity onPress={() => setEdit(null)}><X size={18} color="#7A76A6" /></TouchableOpacity>
             </View>
-            <Text className="text-xs font-bold text-[#7A76A6] mb-3">
+            <Text className="text-xs font-bold text-brand-muted mb-3">
               {edit?.scope === "GROUP" ? edit?.designation : `${edit?.name || ""} • ${edit?.empId}`}
               {edit && edit.paidDays > 0 ? " • already paid: only the end date and note can change" : ""}
             </Text>
@@ -810,11 +818,11 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
             </View>
             <Label t="Amount per day (₹)" />
             <TextInput value={editAmount} onChangeText={setEditAmount} keyboardType="decimal-pad"
-              className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-sm font-black text-[#1F1B3D] mb-3" />
+              className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-sm font-black text-brand-dark mb-3" />
             <Label t="Note" />
             <TextInput value={editNote} onChangeText={setEditNote}
-              className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-semibold text-[#1F1B3D] mb-4" />
-            <TouchableOpacity onPress={saveEdit} disabled={busy === "edit"} className="bg-[#5B4FD1] rounded-xl py-3 items-center">
+              className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-semibold text-brand-dark mb-4" />
+            <TouchableOpacity onPress={saveEdit} disabled={busy === "edit"} className="bg-brand-primary rounded-xl py-3 items-center">
               {busy === "edit" ? <ActivityIndicator size="small" color="#fff" /> : <Text className="text-white text-xs font-black uppercase">Save changes</Text>}
             </TouchableOpacity>
           </View>
@@ -826,16 +834,16 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
         <View className="flex-1 bg-black/50 justify-center items-center p-4">
           <View className="w-full max-w-md bg-white rounded-3xl p-5">
             <View className="flex-row justify-between items-center mb-1">
-              <Text className="text-base font-black text-[#1F1B3D]">Edit day allowance</Text>
+              <Text className="text-base font-black text-brand-dark">Edit day allowance</Text>
               <TouchableOpacity onPress={() => setDayEdit(null)}><X size={18} color="#7A76A6" /></TouchableOpacity>
             </View>
             {dayEdit && (
               <>
-                <Text className="text-xs font-bold text-[#7A76A6]">{dayEdit.name} • {dayEdit.empId}</Text>
-                <Text className="text-sm font-black text-[#1F1B3D] mt-1">
+                <Text className="text-xs font-bold text-brand-muted">{dayEdit.name} • {dayEdit.empId}</Text>
+                <Text className="text-sm font-black text-brand-dark mt-1">
                   {nice(dayEdit.day.date)}{dayEdit.day.dayType ? ` • ${dayEdit.day.dayType}` : ""}
                 </Text>
-                <Text className="text-[11px] font-semibold text-[#7A76A6] mb-3">
+                <Text className="text-[11px] font-semibold text-brand-muted mb-3">
                   Now: {dayLabel(dayEdit.day)} • {inr(dayEdit.day.amount)}
                 </Text>
 
@@ -854,22 +862,22 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
 
                 <Label t="Amount for this day (₹)" />
                 <TextInput value={dayAmount} onChangeText={setDayAmount} keyboardType="decimal-pad" placeholder="e.g. 300"
-                  className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-sm font-black text-[#1F1B3D] mb-3" />
+                  className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-sm font-black text-brand-dark mb-3" />
                 <Label t="Reason (required)" />
                 <TextInput value={dayReason} onChangeText={setDayReason} placeholder="e.g. Worked Sunday - client visit"
-                  className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-semibold text-[#1F1B3D] mb-4" />
+                  className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-semibold text-brand-dark mb-4" />
 
-                <TouchableOpacity onPress={saveDay} disabled={busy === "day"} className="bg-[#5B4FD1] rounded-xl py-3 items-center">
+                <TouchableOpacity onPress={saveDay} disabled={busy === "day"} className="bg-brand-primary rounded-xl py-3 items-center">
                   {busy === "day" ? <ActivityIndicator size="small" color="#fff" /> : <Text className="text-white text-xs font-black uppercase">Save day</Text>}
                 </TouchableOpacity>
                 {dayEdit.day.edited && (
-                  <TouchableOpacity onPress={resetDay} disabled={busy === "day"} className="mt-2 border border-[#E7E4F5] rounded-xl py-3 flex-row items-center justify-center">
+                  <TouchableOpacity onPress={resetDay} disabled={busy === "day"} className="mt-2 border border-brand-border rounded-xl py-3 flex-row items-center justify-center">
                     <RotateCw size={13} color="#7A76A6" />
-                    <Text className="text-[#7A76A6] text-xs font-black uppercase ml-1.5">Reset to automatic</Text>
+                    <Text className="text-brand-muted text-xs font-black uppercase ml-1.5">Reset to automatic</Text>
                   </TouchableOpacity>
                 )}
                 {dayEdit.day.edited && !!dayEdit.day.editedAt && (
-                  <Text className="text-[10px] font-semibold text-[#A6A2CE] mt-2 text-center">
+                  <Text className="text-[10px] font-semibold text-brand-low mt-2 text-center">
                     Last edited by {dayEdit.day.editedBy || "-"} on {nice(dayEdit.day.editedAt)}
                   </Text>
                 )}
@@ -885,31 +893,31 @@ export default function DailyAllowanceScreen({ navigation }: { navigation?: any 
           <View className="w-full max-w-lg bg-white rounded-3xl p-5" style={{ maxHeight: "85%" }}>
             <View className="flex-row justify-between items-start mb-1">
               <View style={{ flex: 1, paddingRight: 8 }}>
-                <Text className="text-base font-black text-[#1F1B3D]">Edit history</Text>
-                <Text className="text-[11px] font-bold text-[#7A76A6]">{hist?.title} • {nice(from)} – {nice(to)}</Text>
+                <Text className="text-base font-black text-brand-dark">Edit history</Text>
+                <Text className="text-[11px] font-bold text-brand-muted">{hist?.title} • {nice(from)} – {nice(to)}</Text>
               </View>
               <TouchableOpacity onPress={() => setHist(null)}><X size={18} color="#7A76A6" /></TouchableOpacity>
             </View>
             {histLoading && <ActivityIndicator size="small" color="#5B4FD1" style={{ marginVertical: 16 }} />}
             {!histLoading && hist && hist.rows.length === 0 && (
-              <Text className="text-xs font-semibold text-[#A6A2CE] text-center my-6">No changes in this period.</Text>
+              <Text className="text-xs font-semibold text-brand-low text-center my-6">No changes in this period.</Text>
             )}
             <ScrollView style={{ marginTop: 8 }}>
               {(hist?.rows || []).map((h) => (
-                <View key={h.id} className="border border-[#E7E4F5] rounded-2xl p-3 mb-2">
+                <View key={h.id} className="border border-brand-border rounded-2xl p-3 mb-2">
                   <View className="flex-row justify-between items-center">
-                    <Text className="text-xs font-black text-[#1F1B3D]">
+                    <Text className="text-xs font-black text-brand-dark">
                       {nice(h.date)}{hist?.title === "All sales staff" ? ` • ${h.name || h.empId}` : ""}
                     </Text>
-                    <Text className={`text-[10px] font-black uppercase ${h.action === "REMOVED" ? "text-rose-600" : h.action === "RESET" ? "text-[#7A76A6]" : "text-[#5B4FD1]"}`}>
+                    <Text className={`text-[10px] font-black uppercase ${h.action === "REMOVED" ? "text-rose-600" : h.action === "RESET" ? "text-brand-muted" : "text-brand-primary"}`}>
                       {ACTION_LABEL[h.action] || h.action}
                     </Text>
                   </View>
-                  <Text className="text-xs font-bold text-[#1F1B3D] mt-1">
+                  <Text className="text-xs font-bold text-brand-dark mt-1">
                     {rupees(h.oldAmount)} → {rupees(h.newAmount)}
                   </Text>
-                  {!!h.reason && <Text className="text-[11px] font-semibold text-[#7A76A6] mt-0.5">Reason: {h.reason}</Text>}
-                  <Text className="text-[10px] font-semibold text-[#A6A2CE] mt-1">
+                  {!!h.reason && <Text className="text-[11px] font-semibold text-brand-muted mt-0.5">Reason: {h.reason}</Text>}
+                  <Text className="text-[10px] font-semibold text-brand-low mt-1">
                     By {h.byName || h.by || "-"}{h.by && h.byName ? ` (${h.by})` : ""} • {nice(h.at)} {String(h.at).slice(11, 16)}
                   </Text>
                 </View>

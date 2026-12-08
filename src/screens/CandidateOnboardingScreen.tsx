@@ -41,12 +41,12 @@ function DocRow({ label, required, tag, note, file, onPick, onRemove }: {
   label: string; required: boolean; tag?: string; note?: string; file: any; onPick: () => void; onRemove?: () => void;
 }) {
   return (
-    <View className={`flex-row items-center justify-between bg-slate-50 border rounded-2xl p-3.5 gap-3 ${required && !file ? "border-[#5B4FD1]/30" : "border-slate-200"}`}>
+    <View className={`flex-row items-center justify-between bg-slate-50 border rounded-2xl p-3.5 gap-3 ${required && !file ? "border-brand-primary/30" : "border-slate-200"}`}>
       <View className="flex-row items-center gap-2.5 flex-1 pr-1">
         <FileText size={18} color="#5B4FD1" />
         <View className="flex-1">
           <View className="flex-row items-center flex-wrap gap-1.5">
-            <Text className="text-xs font-bold text-[#1F1B3D]">
+            <Text className="text-xs font-bold text-brand-dark">
               {label}
               {required ? <Text className="text-[#E4453C]">*</Text> : <Text className="text-[10px] font-semibold text-slate-400"> (Optional)</Text>}
             </Text>
@@ -71,9 +71,9 @@ function DocRow({ label, required, tag, note, file, onPick, onRemove }: {
         ) : null}
         <TouchableOpacity
           onPress={onPick}
-          className={`px-3.5 py-2 rounded-xl border ${file ? "bg-emerald-50 border-emerald-200" : "bg-[#EEECFA] border-[#5B4FD1]/30"}`}
+          className={`px-3.5 py-2 rounded-xl border ${file ? "bg-emerald-50 border-emerald-200" : "bg-brand-cardTint border-brand-primary/30"}`}
         >
-          <Text className={`text-[10px] font-black ${file ? "text-emerald-700" : "text-[#5B4FD1]"}`}>
+          <Text className={`text-[10px] font-black ${file ? "text-emerald-700" : "text-brand-primary"}`}>
             {file ? "CHANGE ✓" : "BROWSE"}
           </Text>
         </TouchableOpacity>
@@ -347,7 +347,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
         <View className="flex-1 items-center justify-center p-6">
           <View className="bg-white rounded-3xl p-8 border border-emerald-100 items-center max-w-md w-full">
             <CheckCircle2 size={44} color="#059669" />
-            <Text className="text-base font-black text-[#1F1B3D] mt-3 mb-1">Details submitted</Text>
+            <Text className="text-base font-black text-brand-dark mt-3 mb-1">Details submitted</Text>
             <Text className="text-xs text-center text-slate-600 leading-relaxed">
               Thank you. HR will verify your details and documents. You can close this page now.
             </Text>
@@ -386,14 +386,14 @@ export default function CandidateOnboardingScreen({ route }: any) {
           <View className="bg-white rounded-[24px] p-5 md:p-6 shadow-sm border border-slate-100">
             <View className="flex-row items-center gap-2.5 mb-4 border-b border-slate-100 pb-3">
               <User size={18} color="#5B4FD1" />
-              <Text className="text-xs md:text-sm font-black text-[#1F1B3D] uppercase tracking-wider">1. Employee Details</Text>
+              <Text className="text-xs md:text-sm font-black text-brand-dark uppercase tracking-wider">1. Employee Details</Text>
             </View>
 
             <View className="gap-4">
               <View>
-                <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Full Name (As per ID)*</Text>
+                <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Full Name (As per ID)*</Text>
                 <TextInput 
-                  className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                  className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                   placeholder="Enter full name"
                   placeholderTextColor="#94A3B8"
                   value={formData.fullName}
@@ -401,9 +401,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
                 />
               </View>
               <View>
-                <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Father's Name*</Text>
+                <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Father's Name*</Text>
                 <TextInput 
-                  className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                  className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                   placeholder="Enter father's name"
                   placeholderTextColor="#94A3B8"
                   value={formData.fathersName}
@@ -412,9 +412,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
               </View>
               <View className="flex-col md:flex-row gap-3">
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Designation</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Designation</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="e.g. Software Engineer"
                     placeholderTextColor="#94A3B8"
                     value={formData.designation}
@@ -422,9 +422,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
                   />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Department</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Department</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="e.g. IT / Operations"
                     placeholderTextColor="#94A3B8"
                     value={formData.department}
@@ -439,13 +439,13 @@ export default function CandidateOnboardingScreen({ route }: any) {
           <View className="bg-white rounded-[24px] p-5 md:p-6 shadow-sm border border-slate-100">
             <View className="flex-row items-center gap-2.5 mb-4 border-b border-slate-100 pb-3">
               <User size={18} color="#5B4FD1" />
-              <Text className="text-xs md:text-sm font-black text-[#1F1B3D] uppercase tracking-wider">2. Personal Information</Text>
+              <Text className="text-xs md:text-sm font-black text-brand-dark uppercase tracking-wider">2. Personal Information</Text>
             </View>
 
             <View className="gap-4">
               <View className="flex-col md:flex-row gap-3">
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Date of Birth</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Date of Birth</Text>
                   <DateField
                     value={formData.dateOfBirth}
                     onChange={(val) => handleInputChange("dateOfBirth", val)}
@@ -455,13 +455,13 @@ export default function CandidateOnboardingScreen({ route }: any) {
                     minimumDate={new Date(1950, 0, 1)}
                     openAt={yearsAgo(25)}
                     boxClassName="bg-slate-50 border border-slate-200 rounded-xl p-3"
-                    textClassName="text-sm text-[#1F1B3D]"
+                    textClassName="text-sm text-brand-dark"
                   />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Gender</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Gender</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="Male / Female / Other"
                     placeholderTextColor="#94A3B8"
                     value={formData.gender}
@@ -472,9 +472,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
 
               <View className="flex-col md:flex-row gap-3">
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Marital Status</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Marital Status</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="Single / Married"
                     placeholderTextColor="#94A3B8"
                     value={formData.maritalStatus}
@@ -482,9 +482,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
                   />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Blood Group</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Blood Group</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="e.g. O+ve"
                     placeholderTextColor="#94A3B8"
                     value={formData.bloodGroup}
@@ -495,9 +495,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
 
               <View className="flex-col md:flex-row gap-3">
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Nationality & Religion</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Nationality & Religion</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="Nationality / Religion"
                     placeholderTextColor="#94A3B8"
                     value={formData.religion}
@@ -505,9 +505,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
                   />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Family Income</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Family Income</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="Annual Income"
                     placeholderTextColor="#94A3B8"
                     value={formData.familyIncome}
@@ -517,9 +517,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
               </View>
 
               <View>
-                <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Identification Mark</Text>
+                <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Identification Mark</Text>
                 <TextInput 
-                  className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                  className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                   placeholder="e.g. Mole on right cheek"
                   placeholderTextColor="#94A3B8"
                   value={formData.identificationMark}
@@ -529,9 +529,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
 
               <View className="flex-col md:flex-row gap-3">
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Aadhaar Number*</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Aadhaar Number*</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="12-digit Aadhaar"
                     placeholderTextColor="#94A3B8"
                     maxLength={12}
@@ -541,9 +541,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
                   />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">PAN Number*</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">PAN Number*</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="10-digit PAN"
                     placeholderTextColor="#94A3B8"
                     autoCapitalize="characters"
@@ -560,13 +560,13 @@ export default function CandidateOnboardingScreen({ route }: any) {
           <View className="bg-white rounded-[24px] p-5 md:p-6 shadow-sm border border-slate-100">
             <View className="flex-row items-center gap-2.5 mb-4 border-b border-slate-100 pb-3">
               <MapPin size={18} color="#5B4FD1" />
-              <Text className="text-xs md:text-sm font-black text-[#1F1B3D] uppercase tracking-wider">3. Contact Details</Text>
+              <Text className="text-xs md:text-sm font-black text-brand-dark uppercase tracking-wider">3. Contact Details</Text>
             </View>
 
             <View className="gap-4">
               <View className="flex-col md:flex-row gap-3">
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Mobile Number*</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Mobile Number*</Text>
                   <TextInput 
                     className="bg-slate-100 border border-slate-200 rounded-xl p-3 text-sm text-slate-500"
                     value={formData.mobileNumber}
@@ -574,9 +574,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
                   />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Email Address*</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Email Address*</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="name@example.com"
                     placeholderTextColor="#94A3B8"
                     autoCapitalize="none"
@@ -588,13 +588,13 @@ export default function CandidateOnboardingScreen({ route }: any) {
 
               {([["permanentAddress", "Permanent Address"], ["currentAddress", "Current Address"]] as [AddressKind, string][]).map(([kind, title]) => (
                 <View key={kind} className="gap-3">
-                  <Text className="text-xs font-black text-[#1F1B3D] uppercase">{title}</Text>
+                  <Text className="text-xs font-black text-brand-dark uppercase">{title}</Text>
                   {ADDRESS_FIELDS.map((field) => {
                     const districts = districtsOf(formData[kind].state);
                     const selectBox = "bg-slate-50 border border-slate-200 rounded-xl p-3";
                     return (
                       <View key={field.key}>
-                        <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">{field.label}</Text>
+                        <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">{field.label}</Text>
                         {field.key === "state" ? (
                           <SelectField
                             value={formData[kind].state}
@@ -604,7 +604,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
                             placeholder="Select state"
                             allowCustom
                             boxClassName={selectBox}
-                            textClassName="text-sm text-[#1F1B3D]"
+                            textClassName="text-sm text-brand-dark"
                           />
                         ) : field.key === "district" && districts.length ? (
                           <SelectField
@@ -615,11 +615,11 @@ export default function CandidateOnboardingScreen({ route }: any) {
                             placeholder="Select district"
                             allowCustom
                             boxClassName={selectBox}
-                            textClassName="text-sm text-[#1F1B3D]"
+                            textClassName="text-sm text-brand-dark"
                           />
                         ) : (
                           <TextInput
-                            className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                            className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                             placeholder={field.placeholder}
                             placeholderTextColor="#94A3B8"
                             keyboardType={field.key === "pincode" ? "number-pad" : "default"}
@@ -641,10 +641,10 @@ export default function CandidateOnboardingScreen({ route }: any) {
             <View className="flex-row items-center justify-between mb-4 border-b border-slate-100 pb-3">
               <View className="flex-row items-center gap-2.5">
                 <Users size={18} color="#5B4FD1" />
-                <Text className="text-xs md:text-sm font-black text-[#1F1B3D] uppercase tracking-wider">4. Family Information</Text>
+                <Text className="text-xs md:text-sm font-black text-brand-dark uppercase tracking-wider">4. Family Information</Text>
               </View>
               <TouchableOpacity onPress={addFamilyRow} className="bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-100">
-                <Text className="text-xs font-black text-[#5B4FD1]">+ Add Row</Text>
+                <Text className="text-xs font-black text-brand-primary">+ Add Row</Text>
               </TouchableOpacity>
             </View>
 
@@ -653,7 +653,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
                 <View key={index} className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 gap-3">
                   <View className="flex-col md:flex-row gap-2.5">
                     <TextInput 
-                      className="flex-1 bg-white border border-slate-200 rounded-xl p-3 text-xs text-[#1F1B3D]"
+                      className="flex-1 bg-white border border-slate-200 rounded-xl p-3 text-xs text-brand-dark"
                       placeholder="Name"
                       placeholderTextColor="#94A3B8"
                       value={member.name}
@@ -664,7 +664,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
                       }}
                     />
                     <TextInput 
-                      className="flex-1 bg-white border border-slate-200 rounded-xl p-3 text-xs text-[#1F1B3D]"
+                      className="flex-1 bg-white border border-slate-200 rounded-xl p-3 text-xs text-brand-dark"
                       placeholder="Relationship"
                       placeholderTextColor="#94A3B8"
                       value={member.relationship}
@@ -677,7 +677,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
                   </View>
                   <View className="flex-col md:flex-row gap-2.5">
                     <TextInput 
-                      className="flex-1 bg-white border border-slate-200 rounded-xl p-3 text-xs text-[#1F1B3D]"
+                      className="flex-1 bg-white border border-slate-200 rounded-xl p-3 text-xs text-brand-dark"
                       placeholder="Occupation"
                       placeholderTextColor="#94A3B8"
                       value={member.occupation}
@@ -688,7 +688,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
                       }}
                     />
                     <TextInput 
-                      className="flex-1 bg-white border border-slate-200 rounded-xl p-3 text-xs text-[#1F1B3D]"
+                      className="flex-1 bg-white border border-slate-200 rounded-xl p-3 text-xs text-brand-dark"
                       placeholder="Contact No"
                       placeholderTextColor="#94A3B8"
                       keyboardType="phone-pad"
@@ -709,15 +709,15 @@ export default function CandidateOnboardingScreen({ route }: any) {
           <View className="bg-white rounded-[24px] p-5 md:p-6 shadow-sm border border-slate-100">
             <View className="flex-row items-center gap-2.5 mb-4 border-b border-slate-100 pb-3">
               <Phone size={18} color="#5B4FD1" />
-              <Text className="text-xs md:text-sm font-black text-[#1F1B3D] uppercase tracking-wider">5. Emergency Contact</Text>
+              <Text className="text-xs md:text-sm font-black text-brand-dark uppercase tracking-wider">5. Emergency Contact</Text>
             </View>
 
             <View className="gap-4">
               <View className="flex-col md:flex-row gap-3">
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Contact Name*</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Contact Name*</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="Name"
                     placeholderTextColor="#94A3B8"
                     value={formData.emergencyName}
@@ -725,9 +725,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
                   />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Relationship*</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Relationship*</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="Relationship"
                     placeholderTextColor="#94A3B8"
                     value={formData.emergencyRelationship}
@@ -738,9 +738,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
 
               <View className="flex-col md:flex-row gap-3">
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Phone Num 1*</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Phone Num 1*</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="Primary Phone"
                     placeholderTextColor="#94A3B8"
                     keyboardType="phone-pad"
@@ -749,9 +749,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
                   />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Phone Num 2 (Alt)</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Phone Num 2 (Alt)</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="Alternate Phone"
                     placeholderTextColor="#94A3B8"
                     keyboardType="phone-pad"
@@ -767,15 +767,15 @@ export default function CandidateOnboardingScreen({ route }: any) {
           <View className="bg-white rounded-[24px] p-5 md:p-6 shadow-sm border border-slate-100">
             <View className="flex-row items-center gap-2.5 mb-4 border-b border-slate-100 pb-3">
               <CreditCard size={18} color="#5B4FD1" />
-              <Text className="text-xs md:text-sm font-black text-[#1F1B3D] uppercase tracking-wider">6. Bank Details (For Salary)</Text>
+              <Text className="text-xs md:text-sm font-black text-brand-dark uppercase tracking-wider">6. Bank Details (For Salary)</Text>
             </View>
 
             <View className="gap-4">
               <View className="flex-col md:flex-row gap-3">
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Bank Name*</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Bank Name*</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="Bank Name"
                     placeholderTextColor="#94A3B8"
                     value={formData.bankName}
@@ -783,9 +783,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
                   />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Account Holder Name*</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Account Holder Name*</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="Holder Name"
                     placeholderTextColor="#94A3B8"
                     value={formData.accountHolderName}
@@ -796,9 +796,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
 
               <View className="flex-col md:flex-row gap-3">
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Account Number*</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Account Number*</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="Account Number"
                     placeholderTextColor="#94A3B8"
                     secureTextEntry
@@ -807,9 +807,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
                   />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">IFSC Code*</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">IFSC Code*</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="IFSC Code"
                     placeholderTextColor="#94A3B8"
                     autoCapitalize="characters"
@@ -820,9 +820,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
               </View>
 
               <View>
-                <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Branch Name*</Text>
+                <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Branch Name*</Text>
                 <TextInput 
-                  className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                  className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                   placeholder="Branch location"
                   placeholderTextColor="#94A3B8"
                   value={formData.branch}
@@ -837,7 +837,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
             <View className="flex-row items-center justify-between mb-4 border-b border-slate-100 pb-3">
               <View className="flex-row items-center gap-2.5 flex-1 pr-2">
                 <Briefcase size={18} color="#5B4FD1" />
-                <Text className="text-xs md:text-sm font-black text-[#1F1B3D] uppercase tracking-wider flex-1" numberOfLines={1}>
+                <Text className="text-xs md:text-sm font-black text-brand-dark uppercase tracking-wider flex-1" numberOfLines={1}>
                   7. Work & Experience
                 </Text>
               </View>
@@ -857,7 +857,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
                   <View key={index} className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 gap-2.5">
                     <View className="flex-col md:flex-row gap-2.5">
                       <TextInput 
-                        className="flex-1 bg-white border border-slate-200 rounded-xl p-3 text-xs text-[#1F1B3D]"
+                        className="flex-1 bg-white border border-slate-200 rounded-xl p-3 text-xs text-brand-dark"
                         placeholder="Company Name"
                         placeholderTextColor="#94A3B8"
                         value={exp.company}
@@ -868,7 +868,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
                         }}
                       />
                       <TextInput 
-                        className="flex-1 bg-white border border-slate-200 rounded-xl p-3 text-xs text-[#1F1B3D]"
+                        className="flex-1 bg-white border border-slate-200 rounded-xl p-3 text-xs text-brand-dark"
                         placeholder="Location"
                         placeholderTextColor="#94A3B8"
                         value={exp.location}
@@ -881,7 +881,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
                     </View>
                     <View className="flex-col md:flex-row gap-2.5">
                       <TextInput 
-                        className="flex-1 bg-white border border-slate-200 rounded-xl p-3 text-xs text-[#1F1B3D]"
+                        className="flex-1 bg-white border border-slate-200 rounded-xl p-3 text-xs text-brand-dark"
                         placeholder="Duration (e.g., 2 Years)"
                         placeholderTextColor="#94A3B8"
                         value={exp.duration}
@@ -892,7 +892,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
                         }}
                       />
                       <TextInput 
-                        className="flex-1 bg-white border border-slate-200 rounded-xl p-3 text-xs text-[#1F1B3D]"
+                        className="flex-1 bg-white border border-slate-200 rounded-xl p-3 text-xs text-brand-dark"
                         placeholder="Role / Designation"
                         placeholderTextColor="#94A3B8"
                         value={exp.role}
@@ -909,7 +909,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
                   onPress={() => setWorkExperience([...workExperience, { company: "", location: "", duration: "", role: "", salary: "", reason: "" }])}
                   className="bg-indigo-50 py-3 rounded-xl items-center border border-indigo-100"
                 >
-                  <Text className="text-xs font-black text-[#5B4FD1]">+ Add Another Experience</Text>
+                  <Text className="text-xs font-black text-brand-primary">+ Add Another Experience</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -919,7 +919,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
           <View className="bg-white rounded-[24px] p-5 md:p-6 shadow-sm border border-slate-100">
             <View className="flex-row items-center gap-2.5 mb-4 border-b border-slate-100 pb-3">
               <GraduationCap size={18} color="#5B4FD1" />
-              <Text className="text-xs md:text-sm font-black text-[#1F1B3D] uppercase tracking-wider">8. Educational Qualification</Text>
+              <Text className="text-xs md:text-sm font-black text-brand-dark uppercase tracking-wider">8. Educational Qualification</Text>
             </View>
 
             <View className="gap-3">
@@ -930,11 +930,11 @@ export default function CandidateOnboardingScreen({ route }: any) {
                 { key: "pg", label: "Post Graduate (PG)" },
               ].map((item) => (
                 <View key={item.key} className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 gap-2.5">
-                  <Text className="text-xs font-black text-[#5B4FD1] uppercase">{item.label}</Text>
+                  <Text className="text-xs font-black text-brand-primary uppercase">{item.label}</Text>
                   
                   {/* Institution Name Full Width */}
                   <TextInput 
-                    className="w-full bg-white border border-slate-200 rounded-xl p-3 text-xs text-[#1F1B3D]"
+                    className="w-full bg-white border border-slate-200 rounded-xl p-3 text-xs text-brand-dark"
                     placeholder="Institution Name"
                     placeholderTextColor="#94A3B8"
                     value={(education as any)[item.key].institution}
@@ -948,7 +948,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
                   <View style={{ flexDirection: "row", justifyContent: "space-between", width: "100%" }}>
                     <TextInput 
                       style={{ width: "48%" }}
-                      className="bg-white border border-slate-200 rounded-xl p-3 text-xs text-[#1F1B3D]"
+                      className="bg-white border border-slate-200 rounded-xl p-3 text-xs text-brand-dark"
                       placeholder="Year of Passing"
                       placeholderTextColor="#94A3B8"
                       keyboardType="numeric"
@@ -960,7 +960,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
                     />
                     <TextInput 
                       style={{ width: "48%" }}
-                      className="bg-white border border-slate-200 rounded-xl p-3 text-xs text-[#1F1B3D]"
+                      className="bg-white border border-slate-200 rounded-xl p-3 text-xs text-brand-dark"
                       placeholder="Percentage %"
                       placeholderTextColor="#94A3B8"
                       keyboardType="numeric"
@@ -980,22 +980,22 @@ export default function CandidateOnboardingScreen({ route }: any) {
           <View className="bg-white rounded-[24px] p-5 md:p-6 shadow-sm border border-slate-100">
             <View className="flex-row items-center gap-2.5 mb-4 border-b border-slate-100 pb-3">
               <Upload size={18} color="#5B4FD1" />
-              <Text className="text-xs md:text-sm font-black text-[#1F1B3D] uppercase tracking-wider">9. Documents Submitted (Upload)</Text>
+              <Text className="text-xs md:text-sm font-black text-brand-dark uppercase tracking-wider">9. Documents Submitted (Upload)</Text>
             </View>
 
-            <Text className="text-[11px] font-semibold text-[#7A76A6] mb-3">
+            <Text className="text-[11px] font-semibold text-brand-muted mb-3">
               PDF, JPG or PNG, up to 10 MB each. Items marked * are required.
             </Text>
 
             {/* who needs which document */}
             <View className="gap-2 mb-4">
               <View className="flex-row items-center justify-between bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200">
-                <Text className="text-xs font-bold text-[#1F1B3D] flex-1 pr-2">I hold a Degree / Diploma</Text>
+                <Text className="text-xs font-bold text-brand-dark flex-1 pr-2">I hold a Degree / Diploma</Text>
                 <Switch value={degreeRequired} onValueChange={setIsDegreeHolder} disabled={degreeRequired && !isDegreeHolder}
                   trackColor={{ false: "#CBD5E1", true: "#5B4FD1" }} />
               </View>
               <View className="flex-row items-center justify-between bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200">
-                <Text className="text-xs font-bold text-[#1F1B3D] flex-1 pr-2">I am joining as a Sales person</Text>
+                <Text className="text-xs font-bold text-brand-dark flex-1 pr-2">I am joining as a Sales person</Text>
                 <Switch value={licenceRequired} onValueChange={setIsSalesPerson} disabled={licenceRequired && !isSalesPerson}
                   trackColor={{ false: "#CBD5E1", true: "#5B4FD1" }} />
               </View>
@@ -1032,7 +1032,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
               },
             ].map((group) => (
               <View key={group.title} className="mb-4">
-                <Text className="text-[10px] font-black text-[#5B4FD1] uppercase tracking-wider mb-2">{group.title}</Text>
+                <Text className="text-[10px] font-black text-brand-primary uppercase tracking-wider mb-2">{group.title}</Text>
                 <View className="gap-2.5">
                   {group.docs.map((doc: any) => (
                     <DocRow
@@ -1051,7 +1051,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
 
             {/* extra course certificates: add one, then "Add another" */}
             <View>
-              <Text className="text-[10px] font-black text-[#5B4FD1] uppercase tracking-wider mb-2">
+              <Text className="text-[10px] font-black text-brand-primary uppercase tracking-wider mb-2">
                 Extra Course Certificates (Optional)
               </Text>
               <View className="gap-2.5">
@@ -1073,7 +1073,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
                       disabled={!canAdd}
                       className={`py-3 rounded-xl items-center border ${canAdd ? "bg-indigo-50 border-indigo-100" : "bg-slate-50 border-slate-200"}`}
                     >
-                      <Text className={`text-xs font-black ${canAdd ? "text-[#5B4FD1]" : "text-slate-400"}`}>
+                      <Text className={`text-xs font-black ${canAdd ? "text-brand-primary" : "text-slate-400"}`}>
                         {courseFiles.length >= MAX_COURSE_FILES
                           ? `Maximum ${MAX_COURSE_FILES} certificates`
                           : "+ Add Another Certificate"}
@@ -1089,15 +1089,15 @@ export default function CandidateOnboardingScreen({ route }: any) {
           <View className="bg-white rounded-[24px] p-5 md:p-6 shadow-sm border border-slate-100">
             <View className="flex-row items-center gap-2.5 mb-4 border-b border-slate-100 pb-3">
               <User size={18} color="#5B4FD1" />
-              <Text className="text-xs md:text-sm font-black text-[#1F1B3D] uppercase tracking-wider">10. Reference Details (Optional)</Text>
+              <Text className="text-xs md:text-sm font-black text-brand-dark uppercase tracking-wider">10. Reference Details (Optional)</Text>
             </View>
 
             <View className="gap-4">
               <View className="flex-col md:flex-row gap-3">
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Referred Person Name</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Referred Person Name</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="Name"
                     placeholderTextColor="#94A3B8"
                     value={formData.referenceName}
@@ -1105,9 +1105,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
                   />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Contact No</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Contact No</Text>
                   <TextInput 
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                     placeholder="Phone No"
                     placeholderTextColor="#94A3B8"
                     keyboardType="phone-pad"
@@ -1117,9 +1117,9 @@ export default function CandidateOnboardingScreen({ route }: any) {
                 </View>
               </View>
               <View>
-                <Text className="text-[11px] font-bold text-[#7A76A6] uppercase mb-1">Department</Text>
+                <Text className="text-[11px] font-bold text-brand-muted uppercase mb-1">Department</Text>
                 <TextInput 
-                  className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-[#1F1B3D]"
+                  className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-brand-dark"
                   placeholder="Department"
                   placeholderTextColor="#94A3B8"
                   value={formData.referenceDepartment}
@@ -1133,7 +1133,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
           <View className="bg-white rounded-[24px] p-5 md:p-6 shadow-sm border border-slate-100 gap-4">
             <View className="flex-row items-center gap-2.5 border-b border-slate-100 pb-3">
               <FileText size={18} color="#5B4FD1" />
-              <Text className="text-xs md:text-sm font-black text-[#1F1B3D] uppercase tracking-wider">11. Employee Declaration</Text>
+              <Text className="text-xs md:text-sm font-black text-brand-dark uppercase tracking-wider">11. Employee Declaration</Text>
             </View>
 
             <Text className="text-xs text-slate-600 leading-relaxed">
@@ -1149,7 +1149,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
               ) : (
                 <Square size={20} color="#94A3B8" />
               )}
-              <Text className="text-xs font-bold text-[#1F1B3D] flex-1 leading-snug">
+              <Text className="text-xs font-bold text-brand-dark flex-1 leading-snug">
                 I have checked all my details carefully and confirm they are correct.
               </Text>
             </TouchableOpacity>
@@ -1158,7 +1158,7 @@ export default function CandidateOnboardingScreen({ route }: any) {
               onPress={handleSubmitForm}
               disabled={loading}
               activeOpacity={0.85}
-              className={`rounded-2xl py-4 items-center shadow-lg mt-2 ${declarationAccepted ? "bg-[#5B4FD1] shadow-indigo-900/30" : "bg-slate-300 shadow-none"}`}
+              className={`rounded-2xl py-4 items-center shadow-lg mt-2 ${declarationAccepted ? "bg-brand-primary shadow-indigo-900/30" : "bg-slate-300 shadow-none"}`}
             >
               {loading ? (
                 <ActivityIndicator color="#FFFFFF" />

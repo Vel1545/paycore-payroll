@@ -165,6 +165,7 @@ export default function NotificationsScreen({ navigation, userSession }: { navig
     if (it.type === "ANNOUNCEMENT") return { Icon: Megaphone, bg: C.soft, fg: C.primary };
     if (it.type === "CHAT") return { Icon: MessageSquare, bg: "#E0F2FE", fg: "#0369A1" };
     if (it.type === "REQUEST") return { Icon: Bell, bg: "#FEF3C7", fg: "#B45309" };
+    if (it.type === "PAYSLIP") return { Icon: CheckCircle2, bg: "#DCFCE7", fg: "#15803D" };
     if (it.type === "APPROVAL") {
       const rejected = parseData(it.data).status === "REJECTED";
       return rejected
@@ -272,13 +273,13 @@ export default function NotificationsScreen({ navigation, userSession }: { navig
                 
                 {/* --- BELL TEST BUTTON --- */}
                 {Platform.OS !== "web" && (
-                  <View className="py-2.5 border-t border-[#E7E4F5] mt-1">
+                  <View className="py-2.5 border-t border-brand-border mt-1">
                     <TouchableOpacity
                       onPress={async () => {
                         await sendBellTest();
                       }}
                       activeOpacity={0.8}
-                      className="flex-row items-center justify-center py-2.5 px-4 rounded-2xl bg-[#EEECFA]"
+                      className="flex-row items-center justify-center py-2.5 px-4 rounded-2xl bg-brand-cardTint"
                     >
                       <Volume2 size={16} color={C.primary} />
                       <Text style={{ color: C.primary }} className="text-xs font-black ml-2">
@@ -331,6 +332,12 @@ export default function NotificationsScreen({ navigation, userSession }: { navig
                           navigation.navigate("Celebrations");
                           return;
                         }
+                      }
+                      if (it.type === "PAYSLIP") {
+                        // salary paid: open My payslip of that month
+                        const d = parseData(it.data);
+                        navigation.navigate("MyHub", { initialTab: "payslip", month: d.month ? String(d.month) : undefined });
+                        return;
                       }
                       if (it.type === "APPROVAL") {
                         // employee: open "My Requests" on the decided request

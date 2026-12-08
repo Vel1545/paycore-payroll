@@ -44,8 +44,8 @@ export default function ChangePasswordForm({ onDone, minLength = 8 }: { onDone: 
 
   const field = (label: string, value: string, set: (v: string) => void, ph: string) => (
     <View key={label} className="mb-3">
-      <Text className="text-[11px] font-bold text-[#7A76A6] mb-1">{label}</Text>
-      <View className="flex-row items-center bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3">
+      <Text className="text-[11px] font-bold text-brand-muted mb-1">{label}</Text>
+      <View className="flex-row items-center bg-brand-canvas border border-brand-border rounded-xl px-3">
         <TextInput
           value={value}
           onChangeText={set}
@@ -54,7 +54,7 @@ export default function ChangePasswordForm({ onDone, minLength = 8 }: { onDone: 
           secureTextEntry={!show}
           autoCapitalize="none"
           autoCorrect={false}
-          className="flex-1 py-2.5 text-sm font-bold text-[#1F1B3D]"
+          className="flex-1 py-2.5 text-sm font-bold text-brand-dark"
         />
         <TouchableOpacity onPress={() => setShow(!show)} className="pl-2">
           {show ? <EyeOff size={16} color="#7A76A6" /> : <Eye size={16} color="#7A76A6" />}
@@ -68,19 +68,19 @@ export default function ChangePasswordForm({ onDone, minLength = 8 }: { onDone: 
       {field("Current password", current, setCurrent, "Your current password")}
       {field("New password", next, setNext, `At least ${minLength} characters`)}
       {field("New password again", again, setAgain, "Same new password")}
-      <Text className="text-[10.5px] font-semibold text-[#7A76A6] mb-2">
+      <Text className="text-[10.5px] font-semibold text-brand-muted mb-2">
         At least {minLength} characters with letters and numbers. Not 123456 / password / your Employee ID, mobile, date of
         birth or name.
       </Text>
       {!!msg && <Text className="text-[11px] font-bold text-[#E4453C] mb-2">{msg}</Text>}
-      <Text className="text-[10.5px] font-semibold text-[#7A76A6] mb-3">
+      <Text className="text-[10.5px] font-semibold text-brand-muted mb-3">
         Forgot your current password? Log out, enter your Employee ID and tap "Forgot password?" - an OTP is sent to your
         e-mail.
       </Text>
       <TouchableOpacity
         onPress={save}
         disabled={busy}
-        className="bg-[#5B4FD1] rounded-xl py-3 items-center active:opacity-90"
+        className="bg-brand-primary rounded-xl py-3 items-center active:opacity-90"
       >
         {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text className="text-white text-xs font-black uppercase">Change password</Text>}
       </TouchableOpacity>

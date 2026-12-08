@@ -49,9 +49,9 @@ export default function MyAllowancesCard({ empId }: { empId: string }) {
     <View className="bg-white border border-slate-100 rounded-3xl p-5 mt-4 shadow-xl shadow-slate-200/50">
       <View className="flex-row items-center mb-1">
         <Wallet size={16} color="#5B4FD1" />
-        <Text className="text-sm font-black text-[#1F1B3D] ml-2">Daily allowance</Text>
+        <Text className="text-sm font-black text-brand-dark ml-2">Daily allowance</Text>
       </View>
-      <Text className="text-[10.5px] font-semibold text-[#7A76A6] mb-3">
+      <Text className="text-[10.5px] font-semibold text-brand-muted mb-3">
         Paid separately from your salary. Present / OD = full day, half day = 50%. Sundays and holidays are not included.
       </Text>
       <MonthStepper month={month} onChange={setMonth} />
@@ -61,36 +61,36 @@ export default function MyAllowancesCard({ empId }: { empId: string }) {
       ) : (
         <>
           <View className="flex-row gap-2 mb-2">
-            <View className="flex-1 bg-[#F6F5FC] rounded-2xl p-3">
-              <Text className="text-[10px] font-black text-[#7A76A6] uppercase">{monthLabel(month)}</Text>
-              <Text className="text-lg font-black text-[#1F1B3D]">{inr(data.total)}</Text>
-              <Text className="text-[10.5px] font-semibold text-[#7A76A6]">{data.fullDays} full • {data.halfDays} half day(s)</Text>
+            <View className="flex-1 bg-brand-canvas rounded-2xl p-3">
+              <Text className="text-[10px] font-black text-brand-muted uppercase">{monthLabel(month)}</Text>
+              <Text className="text-lg font-black text-brand-dark">{inr(data.total)}</Text>
+              <Text className="text-[10.5px] font-semibold text-brand-muted">{data.fullDays} full • {data.halfDays} half day(s)</Text>
             </View>
-            <View className="flex-1 bg-[#F6F5FC] rounded-2xl p-3">
-              <Text className="text-[10px] font-black text-[#7A76A6] uppercase">Paid / not yet</Text>
+            <View className="flex-1 bg-brand-canvas rounded-2xl p-3">
+              <Text className="text-[10px] font-black text-brand-muted uppercase">Paid / not yet</Text>
               <Text className="text-sm font-black text-emerald-700">{inr(data.paid)} paid</Text>
               <Text className="text-sm font-black text-amber-700">{inr(data.unpaid)} not paid yet</Text>
             </View>
           </View>
           {data.days.length > 0 ? (
             <TouchableOpacity onPress={() => setOpen(!open)} className="flex-row items-center justify-center py-2">
-              <Text className="text-xs font-black text-[#5B4FD1] mr-1">{open ? "Hide days" : `Show ${data.days.length} day(s)`}</Text>
+              <Text className="text-xs font-black text-brand-primary mr-1">{open ? "Hide days" : `Show ${data.days.length} day(s)`}</Text>
               {open ? <ChevronUp size={14} color="#5B4FD1" /> : <ChevronDown size={14} color="#5B4FD1" />}
             </TouchableOpacity>
           ) : (
-            <Text className="text-[11px] font-semibold text-[#A6A2CE] text-center py-2">No allowance for this month yet.</Text>
+            <Text className="text-[11px] font-semibold text-brand-low text-center py-2">No allowance for this month yet.</Text>
           )}
           {open && data.days.map((d) => (
-            <View key={d.date} className="flex-row justify-between py-1.5 border-b border-[#F6F5FC]">
-              <Text className="text-[11px] font-bold text-[#1F1B3D] w-28">{nice(d.date)}</Text>
-              <Text className="text-[11px] font-semibold text-[#7A76A6] flex-1">
+            <View key={d.date} className="flex-row justify-between py-1.5 border-b border-brand-canvas">
+              <Text className="text-[11px] font-bold text-brand-dark w-28">{nice(d.date)}</Text>
+              <Text className="text-[11px] font-semibold text-brand-muted flex-1">
                 {d.reason?.startsWith("Edited: ") ? `Adjusted by admin: ${d.reason.slice(8)}` : d.reason}
               </Text>
-              <Text className="text-[11px] font-black text-[#1F1B3D]">{inr(d.amount)}{d.paid ? " ✓" : ""}</Text>
+              <Text className="text-[11px] font-black text-brand-dark">{inr(d.amount)}{d.paid ? " ✓" : ""}</Text>
             </View>
           ))}
           {!!data.lastCalculatedDay && (
-            <Text className="text-[10px] font-semibold text-[#A6A2CE] mt-2">Updated every night • today is added tomorrow • ✓ = paid</Text>
+            <Text className="text-[10px] font-semibold text-brand-low mt-2">Updated every night • today is added tomorrow • ✓ = paid</Text>
           )}
         </>
       )}

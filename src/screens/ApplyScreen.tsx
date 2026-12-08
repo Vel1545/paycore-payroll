@@ -20,6 +20,7 @@ import {
   Wallet,
   AlertCircle,
   Home,
+  X,
 } from "lucide-react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import WebBackButton from "../components/WebBackButton";
@@ -43,6 +44,11 @@ interface AttachedFile {
   uri: string;
   mimeType?: string;
 }
+
+// One claim can carry several bills (one total amount). Must match claims.max-bills / storage.max-file-mb on the server.
+const MAX_CLAIM_BILLS = 5;
+const MAX_BILL_MB = 10;
+const BILL_EXTS = ["pdf", "jpg", "jpeg", "png"];
 
 interface DatePickerFieldProps {
   label: string;
@@ -71,10 +77,10 @@ const formatDateIso = (date: Date) => {
   if (Platform.OS === "web") {
     return (
       <View className="flex-1">
-        <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+        <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
           {label}
         </Text>
-        <View className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 flex-row justify-between items-center">
+        <View className="bg-brand-canvas border border-brand-border rounded-xl p-3 flex-row justify-between items-center">
           <input
             type="date"
             value={formatDateIso(value)}
@@ -103,14 +109,14 @@ const formatDateIso = (date: Date) => {
 
   return (
     <View className="flex-1">
-      <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+      <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
         {label}
       </Text>
       <TouchableOpacity
         onPress={() => setShowNativePicker(true)}
-        className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 flex-row justify-between items-center"
+        className="bg-brand-canvas border border-brand-border rounded-xl p-3 flex-row justify-between items-center"
       >
-        <Text className="text-xs font-bold text-[#1F1B3D]">{formatDateDisplay(value)}</Text>
+        <Text className="text-xs font-bold text-brand-dark">{formatDateDisplay(value)}</Text>
         <CalendarIcon size={15} color="#5B4FD1" />
       </TouchableOpacity>
 
@@ -152,8 +158,8 @@ function TimePickerField({ label, value, onChange }: TimePickerFieldProps) {
   if (Platform.OS === "web") {
     return (
       <View className="flex-1">
-        <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">{label}</Text>
-        <View className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 flex-row justify-between items-center">
+        <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">{label}</Text>
+        <View className="bg-brand-canvas border border-brand-border rounded-xl p-3 flex-row justify-between items-center">
           <input
             type="time"
             value={`${pad2(value.getHours())}:${pad2(value.getMinutes())}`}
@@ -184,12 +190,12 @@ function TimePickerField({ label, value, onChange }: TimePickerFieldProps) {
 
   return (
     <View className="flex-1">
-      <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">{label}</Text>
+      <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">{label}</Text>
       <TouchableOpacity
         onPress={() => setShowNativePicker(true)}
-        className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 flex-row justify-between items-center"
+        className="bg-brand-canvas border border-brand-border rounded-xl p-3 flex-row justify-between items-center"
       >
-        <Text className="text-xs font-bold text-[#1F1B3D]">{formatTime12(value)}</Text>
+        <Text className="text-xs font-bold text-brand-dark">{formatTime12(value)}</Text>
         <Clock size={15} color="#5B4FD1" />
       </TouchableOpacity>
 
@@ -324,7 +330,7 @@ useEffect(() => {
   const [expenseAmount, setExpenseAmount] = useState("320.50");
   const [expenseDate, setExpenseDate] = useState<Date>(new Date());
   const [expenseDescription, setExpenseDescription] = useState("");
-  const [attachedFile, setAttachedFile] = useState<AttachedFile | null>(null);
+  const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([]);
 
   // Overtime State
   const [otProject, setOtProject] = useState("PRJ-8092 • Core Banking Migration");
@@ -474,27 +480,49 @@ const handleSubmitOvertime = async () => {
     }
   };
 
+  /** Adds bills to the claim (several at once); each picked file is checked here, the server checks again. */
   const handlePickDocument = async () => {
+    const notifyMsg = (title: string, msg: string) =>
+      Platform.OS === "web" ? window.alert(`${title}\n\n${msg}`) : Alert.alert(title, msg);
+    if (attachedFiles.length >= MAX_CLAIM_BILLS) {
+      notifyMsg("Limit reached", `A claim can have up to ${MAX_CLAIM_BILLS} bills.`);
+      return;
+    }
     try {
       const result = await DocumentPicker.getDocumentAsync({
-        type: ["image/*", "application/pdf"],
+        type: ["image/jpeg", "image/png", "application/pdf"],
+        multiple: true,
         copyToCacheDirectory: true,
       });
+      if (result.canceled || !result.assets?.length) return;
 
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        const file = result.assets[0];
-        setAttachedFile({
-          name: file.name,
-          size: file.size,
+      const next = [...attachedFiles];
+      const refused: string[] = [];
+      for (const file of result.assets) {
+        const name = file.name || "bill";
+        const size = Number(file.size || (file as any).file?.size || 0);
+        const ext = name.includes(".") ? name.split(".").pop()!.toLowerCase() : "";
+        if (!BILL_EXTS.includes(ext)) { refused.push(`${name} (only PDF, JPG or PNG)`); continue; }
+        if (size > MAX_BILL_MB * 1024 * 1024) { refused.push(`${name} (over ${MAX_BILL_MB} MB)`); continue; }
+        if (next.length >= MAX_CLAIM_BILLS) { refused.push(`${name} (only ${MAX_CLAIM_BILLS} bills per claim)`); continue; }
+        if (next.some((f) => f.name === name && f.size === size)) continue;   // same file picked twice
+        next.push({
+          name,
+          size,
           uri: file.uri,
           mimeType: file.mimeType,
           ...((file as any).file ? { file: (file as any).file } : {}), // website: the browser File for the upload
         } as AttachedFile);
       }
+      setAttachedFiles(next);
+      if (refused.length) notifyMsg("Some files were not added", refused.join("\n"));
     } catch {
       Alert.alert("File Error", "Unable to select document.");
     }
   };
+
+  const removeAttachedFile = (index: number) =>
+    setAttachedFiles((files) => files.filter((_, i) => i !== index));
 
 // Hourly OD: duration and time window come from the start / end time
 const odMinutesPicked =
@@ -634,7 +662,7 @@ const handleSubmitLeave = async () => {
 };
 
   const handleSubmitExpense = async () => {
-    if (!attachedFile) {
+    if (attachedFiles.length === 0) {
       const msg = "Please attach the bill / receipt. A claim cannot be raised without it.";
       Platform.OS === "web" ? window.alert(msg) : Alert.alert("Bill required", msg);
       return;
@@ -647,20 +675,23 @@ const handleSubmitLeave = async () => {
     setSubmitting(true);
     try {
       const amount = parseFloat(expenseAmount.replace(/[^0-9.]/g, "")) || 0;
-      // The bill FILE goes with the claim: the server stores it in the bucket
-      // (Claims/<Name>_<EmpID>/<Name>_<bill date>_CLM<code>) before the claim is created.
+      // The bill FILES go with the claim (each as a "file" part; one total amount): the server stores them in the
+      // bucket (Claims/<Name>_<EmpID>/<Name>_<bill date>_CLM<code>_1, _2 ...) before the claim is created.
       const form = new FormData();
       form.append("claimType", String(expenseCategory));
       form.append("amount", String(amount));
       form.append("expenseDate", formatDateIso(expenseDate));
       form.append("description", expenseDescription.trim() || "Reimbursement claim");
-      const fileName = attachedFile.name || "bill";
-      if (Platform.OS === "web") {
-        const blob: Blob = (attachedFile as any).file ?? (await (await fetch(attachedFile.uri)).blob());
-        form.append("file", blob, fileName);
-      } else {
-        form.append("file", { uri: attachedFile.uri, name: fileName, type: attachedFile.mimeType || "application/octet-stream" } as any);
+      for (const bill of attachedFiles) {
+        const name = bill.name || "bill";
+        if (Platform.OS === "web") {
+          const blob: Blob = (bill as any).file ?? (await (await fetch(bill.uri)).blob());
+          form.append("file", blob, name);
+        } else {
+          form.append("file", { uri: bill.uri, name, type: bill.mimeType || "application/octet-stream" } as any);
+        }
       }
+      const fileName = attachedFiles[0].name || "bill";
 
       let res = await fetch(`${API_BASE_URL}/users/${UserSession.empId}/expense-with-bill`, { method: "POST", body: form });
       if (res.status === 404 || res.status === 405) {
@@ -679,10 +710,12 @@ const handleSubmitLeave = async () => {
       }
 
       if (res.ok) {
-        const msg = "Expense claim submitted with the bill.";
+        const msg = attachedFiles.length === 1
+          ? "Expense claim submitted with the bill."
+          : `Expense claim submitted with ${attachedFiles.length} bills.`;
         Platform.OS === "web" ? window.alert(msg) : Alert.alert("Success", msg);
         setExpenseDescription("");
-        setAttachedFile(null);
+        setAttachedFiles([]);
       } else {
         const j = await res.json().catch(() => ({}));
         throw new Error(j?.message || j?.error || "Could not submit the expense claim.");
@@ -771,24 +804,24 @@ const handleSubmitAdvance = async () => {
         <View className="flex-row items-center justify-between">
           <View className="flex-row items-center">
             <WebBackButton />
-            <Text className="text-2xl font-black text-[#1F1B3D] tracking-tight">
+            <Text className="text-2xl font-black text-brand-dark tracking-tight">
               Unified Request
             </Text>
           </View>
-          <View className="bg-[#EEECFA] px-2.5 py-1 rounded-full border border-[#5B4FD1]/20">
-            <Text className="text-[10px] font-black text-[#5B4FD1] uppercase tracking-wider">
+          <View className="bg-brand-cardTint px-2.5 py-1 rounded-full border border-brand-primary/20">
+            <Text className="text-[10px] font-black text-brand-primary uppercase tracking-wider">
               {CURRENT_EMP_ID}
             </Text>
           </View>
         </View>
-        <Text className="text-xs font-bold text-[#7A76A6] mt-0.5">
+        <Text className="text-xs font-bold text-brand-muted mt-0.5">
           Submit leaves, reimbursement claims, overtime or advances
         </Text>
       </View>
       )}
 
       {/* 2. Four-Tab Switcher */}
-      <View className="flex-row bg-[#EEECFA]/70 p-1.5 rounded-2xl mb-5 border border-[#E7E4F5]">
+      <View className="flex-row bg-brand-cardTint/70 p-1.5 rounded-2xl mb-5 border border-brand-border">
         {[
           { id: "leave", label: "Leave", icon: CalendarIcon },
           { id: "expense", label: "Expense", icon: FileText },
@@ -807,14 +840,14 @@ const handleSubmitAdvance = async () => {
               key={tab.id}
               onPress={() => setActiveTab(tab.id as any)}
               className={`flex-1 py-2 rounded-xl items-center justify-center ${
-                isActive ? "bg-[#5B4FD1] shadow-xs" : ""
+                isActive ? "bg-brand-primary shadow-xs" : ""
               }`}
             >
               <Icon size={14} color={isActive ? "#FFFFFF" : "#7A76A6"} />
               <Text
                 numberOfLines={1}
                 className={`text-[10px] font-black mt-1 ${
-                  isActive ? "text-white" : "text-[#7A76A6]"
+                  isActive ? "text-white" : "text-brand-muted"
                 }`}
               >
                 {tab.label}
@@ -830,8 +863,8 @@ const handleSubmitAdvance = async () => {
       {activeTab === "leave" && (
         <View className="mb-4">
           {/* Balance Cards */}
-          <View className="bg-white border border-[#E7E4F5] rounded-2xl p-4 mb-4 shadow-xs">
-            <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-2">
+          <View className="bg-white border border-brand-border rounded-2xl p-4 mb-4 shadow-xs">
+            <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-2">
               Available Leave Balances
             </Text>
             <View className="flex-row justify-between">
@@ -851,16 +884,16 @@ const handleSubmitAdvance = async () => {
           </View>
 
           {/* Form */}
-          <View className="bg-white border border-[#E7E4F5] rounded-2xl p-4 shadow-xs mb-8">
+          <View className="bg-white border border-brand-border rounded-2xl p-4 shadow-xs mb-8">
             <View className="mb-3">
-              <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+              <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
                 Request Type
               </Text>
               <TouchableOpacity
                 onPress={() => setShowRequestTypeModal(true)}
-                className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 flex-row justify-between items-center"
+                className="bg-brand-canvas border border-brand-border rounded-xl p-3 flex-row justify-between items-center"
               >
-                <Text className="text-xs font-bold text-[#1F1B3D]">
+                <Text className="text-xs font-bold text-brand-dark">
                   {requestType === "LEAVE"
                     ? "Full / Multi-Day Leave"
                     : requestType === "HALF_DAY"
@@ -876,14 +909,14 @@ const handleSubmitAdvance = async () => {
             {/* Category selection for Full or Half Day Leave */}
             {requestType !== "PERMISSION" && requestType !== "OD" && (
               <View className="mb-3">
-                <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
                   Leave Category
                 </Text>
                 <TouchableOpacity
                   onPress={() => setShowLeaveCategoryModal(true)}
-                  className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 flex-row justify-between items-center"
+                  className="bg-brand-canvas border border-brand-border rounded-xl p-3 flex-row justify-between items-center"
                 >
-                  <Text className="text-xs font-bold text-[#1F1B3D]">{leaveCategory}</Text>
+                  <Text className="text-xs font-bold text-brand-dark">{leaveCategory}</Text>
                   <ChevronDown size={16} color="#7A76A6" />
                 </TouchableOpacity>
               </View>
@@ -892,31 +925,31 @@ const handleSubmitAdvance = async () => {
             {/* On Duty: choose full day(s) for travel, or hours for a local visit */}
             {requestType === "OD" && (
               <View className="mb-3">
-                <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
                   On Duty For
                 </Text>
                 <View className="flex-row">
                   <TouchableOpacity
                     onPress={() => setOdMode("FULL")}
                     className={`flex-1 py-3 px-2 rounded-xl mr-2 border items-center ${
-                      odMode === "FULL" ? "bg-[#EEECFA] border-[#5B4FD1]" : "bg-[#F6F5FC] border-[#E7E4F5]"
+                      odMode === "FULL" ? "bg-brand-cardTint border-brand-primary" : "bg-brand-canvas border-brand-border"
                     }`}
                   >
-                    <Text className={`text-xs font-bold ${odMode === "FULL" ? "text-[#5B4FD1]" : "text-[#1F1B3D]"}`}>
+                    <Text className={`text-xs font-bold ${odMode === "FULL" ? "text-brand-primary" : "text-brand-dark"}`}>
                       Full Day(s)
                     </Text>
-                    <Text className="text-[9.5px] text-[#7A76A6] mt-0.5">Travel / multiple places</Text>
+                    <Text className="text-[9.5px] text-brand-muted mt-0.5">Travel / multiple places</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => setOdMode("HOURLY")}
                     className={`flex-1 py-3 px-2 rounded-xl border items-center ${
-                      odMode === "HOURLY" ? "bg-[#EEECFA] border-[#5B4FD1]" : "bg-[#F6F5FC] border-[#E7E4F5]"
+                      odMode === "HOURLY" ? "bg-brand-cardTint border-brand-primary" : "bg-brand-canvas border-brand-border"
                     }`}
                   >
-                    <Text className={`text-xs font-bold ${odMode === "HOURLY" ? "text-[#5B4FD1]" : "text-[#1F1B3D]"}`}>
+                    <Text className={`text-xs font-bold ${odMode === "HOURLY" ? "text-brand-primary" : "text-brand-dark"}`}>
                       Hourly
                     </Text>
-                    <Text className="text-[9.5px] text-[#7A76A6] mt-0.5">Local visit, 1-2 hrs</Text>
+                    <Text className="text-[9.5px] text-brand-muted mt-0.5">Local visit, 1-2 hrs</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -940,9 +973,9 @@ const handleSubmitAdvance = async () => {
                     <DatePickerField label="To Date" value={toDate} onChange={setToDate} />
                   </View>
                 </View>
-                <View className="bg-[#EEECFA] rounded-xl p-2.5 flex-row justify-between items-center">
-                  <Text className="text-[11px] font-bold text-[#7A76A6]">Total Duration</Text>
-                  <Text className="text-xs font-black text-[#5B4FD1]">
+                <View className="bg-brand-cardTint rounded-xl p-2.5 flex-row justify-between items-center">
+                  <Text className="text-[11px] font-bold text-brand-muted">Total Duration</Text>
+                  <Text className="text-xs font-black text-brand-primary">
                     {calculateLeaveDays()} Working Days
                   </Text>
                 </View>
@@ -961,7 +994,7 @@ const handleSubmitAdvance = async () => {
                 </View>
 
                 {/* First Half / Second Half Selection */}
-                <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
                   Select Session
                 </Text>
                 <View className="flex-row mb-3">
@@ -969,42 +1002,42 @@ const handleSubmitAdvance = async () => {
                     onPress={() => setHalfDaySession("FIRST_HALF")}
                     className={`flex-1 py-3 px-2 rounded-xl mr-2 border items-center ${
                       halfDaySession === "FIRST_HALF"
-                        ? "bg-[#EEECFA] border-[#5B4FD1]"
-                        : "bg-[#F6F5FC] border-[#E7E4F5]"
+                        ? "bg-brand-cardTint border-brand-primary"
+                        : "bg-brand-canvas border-brand-border"
                     }`}
                   >
                     <Text
                       className={`text-xs font-bold ${
-                        halfDaySession === "FIRST_HALF" ? "text-[#5B4FD1]" : "text-[#1F1B3D]"
+                        halfDaySession === "FIRST_HALF" ? "text-brand-primary" : "text-brand-dark"
                       }`}
                     >
                       First Half
                     </Text>
-                    <Text className="text-[9.5px] text-[#7A76A6] mt-0.5">Morning Session</Text>
+                    <Text className="text-[9.5px] text-brand-muted mt-0.5">Morning Session</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
                     onPress={() => setHalfDaySession("SECOND_HALF")}
                     className={`flex-1 py-3 px-2 rounded-xl border items-center ${
                       halfDaySession === "SECOND_HALF"
-                        ? "bg-[#EEECFA] border-[#5B4FD1]"
-                        : "bg-[#F6F5FC] border-[#E7E4F5]"
+                        ? "bg-brand-cardTint border-brand-primary"
+                        : "bg-brand-canvas border-brand-border"
                     }`}
                   >
                     <Text
                       className={`text-xs font-bold ${
-                        halfDaySession === "SECOND_HALF" ? "text-[#5B4FD1]" : "text-[#1F1B3D]"
+                        halfDaySession === "SECOND_HALF" ? "text-brand-primary" : "text-brand-dark"
                       }`}
                     >
                       Second Half
                     </Text>
-                    <Text className="text-[9.5px] text-[#7A76A6] mt-0.5">Afternoon Session</Text>
+                    <Text className="text-[9.5px] text-brand-muted mt-0.5">Afternoon Session</Text>
                   </TouchableOpacity>
                 </View>
 
-                <View className="bg-[#EEECFA] rounded-xl p-2.5 flex-row justify-between items-center">
-                  <Text className="text-[11px] font-bold text-[#7A76A6]">Total Duration</Text>
-                  <Text className="text-xs font-black text-[#5B4FD1]">0.5 Working Day</Text>
+                <View className="bg-brand-cardTint rounded-xl p-2.5 flex-row justify-between items-center">
+                  <Text className="text-[11px] font-bold text-brand-muted">Total Duration</Text>
+                  <Text className="text-xs font-black text-brand-primary">0.5 Working Day</Text>
                 </View>
               </View>
             )}
@@ -1023,11 +1056,11 @@ const handleSubmitAdvance = async () => {
                     <TimePickerField label="To Time" value={odEnd} onChange={setOdEnd} />
                   </View>
                 </View>
-                <View className="bg-[#EEECFA] rounded-xl p-2.5 flex-row justify-between items-center">
-                  <Text className="text-[11px] font-bold text-[#7A76A6]">OD Hours (auto)</Text>
+                <View className="bg-brand-cardTint rounded-xl p-2.5 flex-row justify-between items-center">
+                  <Text className="text-[11px] font-bold text-brand-muted">OD Hours (auto)</Text>
                   <Text
                     className={`text-xs font-black ${
-                      odMinutesPicked > 0 && odMinutesPicked <= 720 ? "text-[#5B4FD1]" : "text-[#E4453C]"
+                      odMinutesPicked > 0 && odMinutesPicked <= 720 ? "text-brand-primary" : "text-[#E4453C]"
                     }`}
                   >
                     {odMinutesPicked > 0 && odMinutesPicked <= 720
@@ -1052,9 +1085,9 @@ const handleSubmitAdvance = async () => {
                     <TimePickerField label="To Time" value={permEnd} onChange={setPermEnd} />
                   </View>
                 </View>
-                <View className="bg-[#EEECFA] rounded-xl p-2.5 flex-row justify-between items-center">
-                  <Text className="text-[11px] font-bold text-[#7A76A6]">Permission Hours (auto)</Text>
-                  <Text className={`text-xs font-black ${permValid ? "text-[#5B4FD1]" : "text-[#E4453C]"}`}>
+                <View className="bg-brand-cardTint rounded-xl p-2.5 flex-row justify-between items-center">
+                  <Text className="text-[11px] font-bold text-brand-muted">Permission Hours (auto)</Text>
+                  <Text className={`text-xs font-black ${permValid ? "text-brand-primary" : "text-[#E4453C]"}`}>
                     {permValid
                       ? `${formatHoursLabel(permMinutes)}  •  ${permSlotText}`
                       : permMinutes > PERM_MAX_MIN
@@ -1067,7 +1100,7 @@ const handleSubmitAdvance = async () => {
 
             {!autoPunchHere && (<>
             <View className="mb-4">
-              <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+              <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
                 Reason / Handover Note
               </Text>
               <TextInput
@@ -1077,14 +1110,14 @@ const handleSubmitAdvance = async () => {
                 numberOfLines={3}
                 placeholder="Provide reason or team handover details..."
                 placeholderTextColor="#A6A2CE"
-                className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-medium text-[#1F1B3D] min-h-[75px]"
+                className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-medium text-brand-dark min-h-[75px]"
               />
             </View>
 
             <TouchableOpacity
               onPress={handleSubmitLeave}
               disabled={submitting}
-              className="bg-[#5B4FD1] rounded-xl py-3.5 items-center active:opacity-90 shadow-sm"
+              className="bg-brand-primary rounded-xl py-3.5 items-center active:opacity-90 shadow-sm"
             >
               {submitting ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
@@ -1103,23 +1136,23 @@ const handleSubmitAdvance = async () => {
       {/* TAB 2: EXPENSE                                                            */}
       {/* ========================================================================= */}
       {activeTab === "expense" && (
-        <View className="bg-white border border-[#E7E4F5] rounded-2xl p-4 shadow-xs mb-8">
+        <View className="bg-white border border-brand-border rounded-2xl p-4 shadow-xs mb-8">
           <View className="mb-3">
-            <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+            <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
               Expense Category
             </Text>
             <TouchableOpacity
               onPress={() => setShowExpenseCategoryModal(true)}
-              className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 flex-row justify-between items-center"
+              className="bg-brand-canvas border border-brand-border rounded-xl p-3 flex-row justify-between items-center"
             >
-              <Text className="text-xs font-bold text-[#1F1B3D]">{expenseCategory}</Text>
+              <Text className="text-xs font-bold text-brand-dark">{expenseCategory}</Text>
               <ChevronDown size={16} color="#7A76A6" />
             </TouchableOpacity>
           </View>
 
           <View className="flex-row mb-3">
             <View className="flex-1 mr-2">
-              <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+              <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
                 Amount (₹)
               </Text>
               <TextInput
@@ -1128,7 +1161,7 @@ const handleSubmitAdvance = async () => {
                 placeholder="e.g. 1,250"
                 placeholderTextColor="#A6A2CE"
                 keyboardType="numeric"
-                className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-sm font-black text-[#5B4FD1]"
+                className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-sm font-black text-brand-primary"
               />
             </View>
             <View className="flex-1">
@@ -1137,7 +1170,7 @@ const handleSubmitAdvance = async () => {
           </View>
 
           <View className="mb-3">
-            <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+            <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
               Description / Purpose
             </Text>
             <TextInput
@@ -1145,44 +1178,76 @@ const handleSubmitAdvance = async () => {
               onChangeText={setExpenseDescription}
               placeholder="e.g. Client dinner and team cab fare"
               placeholderTextColor="#A6A2CE"
-              className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-medium text-[#1F1B3D]"
+              className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-medium text-brand-dark"
             />
           </View>
 
-          <TouchableOpacity
-            onPress={handlePickDocument}
-            className="border-2 border-dashed border-[#E7E4F5] bg-[#F6F5FC] rounded-xl p-4 items-center justify-center mb-4 active:bg-[#EEECFA]"
-          >
-            <Upload size={22} color="#5B4FD1" />
-            {attachedFile ? (
+          {/* Attached bills: each can be removed */}
+          {attachedFiles.length > 0 && (
+            <View className="mb-2">
+              {attachedFiles.map((f, i) => (
+                <View
+                  key={`${f.name}-${i}`}
+                  className="flex-row items-center bg-brand-canvas border border-brand-border rounded-xl px-3 py-2 mb-1.5"
+                >
+                  <FileText size={14} color="#5B4FD1" />
+                  <Text className="flex-1 text-xs font-bold text-brand-dark ml-2" numberOfLines={1}>
+                    {i + 1}. {f.name} {formatFileSize(f.size)}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => removeAttachedFile(i)}
+                    disabled={submitting}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    accessibilityLabel={`Remove ${f.name}`}
+                  >
+                    <X size={16} color="#94A3B8" />
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {attachedFiles.length < MAX_CLAIM_BILLS && (
+            <TouchableOpacity
+              onPress={handlePickDocument}
+              disabled={submitting}
+              className="border-2 border-dashed border-brand-border bg-brand-canvas rounded-xl p-4 items-center justify-center mb-4 active:bg-brand-cardTint"
+            >
+              <Upload size={22} color="#5B4FD1" />
               <View className="items-center mt-1">
-                <Text className="text-xs font-bold text-[#1F1B3D] text-center" numberOfLines={1}>
-                  {attachedFile.name} {formatFileSize(attachedFile.size)}
+                <Text className="text-xs font-bold text-brand-dark">
+                  {attachedFiles.length === 0
+                    ? "Upload Bill Receipts / Documents (required)"
+                    : `Add more bills (${attachedFiles.length} of ${MAX_CLAIM_BILLS})`}
                 </Text>
-                <Text className="text-[10px] font-bold text-emerald-600 mt-0.5">
-                  ✓ File attached. Tap to replace.
+                <Text className="text-[10px] font-medium text-brand-muted mt-0.5">
+                  PDF, PNG, JPG up to {MAX_BILL_MB}MB each, at most {MAX_CLAIM_BILLS} bills
                 </Text>
               </View>
-            ) : (
-              <View className="items-center mt-1">
-                <Text className="text-xs font-bold text-[#1F1B3D]">Upload Bill Receipt / Document (required)</Text>
-                <Text className="text-[10px] font-medium text-[#7A76A6] mt-0.5">PDF, PNG, JPG up to 10MB</Text>
-              </View>
-            )}
-          </TouchableOpacity>
+            </TouchableOpacity>
+          )}
+          {attachedFiles.length >= MAX_CLAIM_BILLS && (
+            <Text className="text-[10px] font-bold text-brand-muted text-center mb-4">
+              {MAX_CLAIM_BILLS} bills attached (the most for one claim).
+            </Text>
+          )}
 
           <TouchableOpacity
             onPress={handleSubmitExpense}
-            disabled={submitting || !attachedFile}
+            disabled={submitting || attachedFiles.length === 0}
             className={`rounded-xl py-3.5 items-center shadow-sm ${
-              attachedFile ? "bg-[#5B4FD1] active:opacity-90" : "bg-slate-300 opacity-80"
+              attachedFiles.length > 0 ? "bg-brand-primary active:opacity-90" : "bg-slate-300 opacity-80"
             }`}
           >
             {submitting ? (
               <ActivityIndicator size="small" color="#FFFFFF" />
             ) : (
               <Text className="text-white font-black text-xs uppercase tracking-wider">
-                {attachedFile ? "Submit Claim" : "Attach Bill to Submit"}
+                {attachedFiles.length === 0
+                  ? "Attach Bill to Submit"
+                  : attachedFiles.length === 1
+                  ? "Submit Claim"
+                  : `Submit Claim (${attachedFiles.length} bills)`}
               </Text>
             )}
           </TouchableOpacity>
@@ -1193,9 +1258,9 @@ const handleSubmitAdvance = async () => {
       {/* TAB 3: OVERTIME                                                           */}
       {/* ========================================================================= */}
     {activeTab === "overtime" && (
-        <View className="bg-white border border-[#E7E4F5] rounded-2xl p-4 shadow-xs mb-8">
+        <View className="bg-white border border-brand-border rounded-2xl p-4 shadow-xs mb-8">
           <View className="mb-3">
-            <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+            <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
               Project / Cost Center
             </Text>
             <TextInput
@@ -1203,7 +1268,7 @@ const handleSubmitAdvance = async () => {
               onChangeText={setOtProject}
               placeholder="e.g. Project Apollo / Production Support"
               placeholderTextColor="#A6A2CE"
-              className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3 text-xs font-bold text-[#1F1B3D]"
+              className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-bold text-brand-dark"
             />
           </View>
 
@@ -1218,9 +1283,9 @@ const handleSubmitAdvance = async () => {
               <TimePickerField label="To Time" value={otEnd} onChange={setOtEnd} />
             </View>
           </View>
-          <View className="bg-[#EEECFA] rounded-xl p-2.5 flex-row justify-between items-center mb-4">
-            <Text className="text-[11px] font-bold text-[#7A76A6]">OT Hours (auto)</Text>
-            <Text className={`text-xs font-black ${otValid ? "text-[#5B4FD1]" : "text-[#E4453C]"}`}>
+          <View className="bg-brand-cardTint rounded-xl p-2.5 flex-row justify-between items-center mb-4">
+            <Text className="text-[11px] font-bold text-brand-muted">OT Hours (auto)</Text>
+            <Text className={`text-xs font-black ${otValid ? "text-brand-primary" : "text-[#E4453C]"}`}>
               {otValid
                 ? `${formatHoursLabel(otMinutes)}  •  ${otSlotText}`
                 : otMinutes > OT_MAX_MIN
@@ -1233,7 +1298,7 @@ const handleSubmitAdvance = async () => {
             onPress={handleSubmitOvertime}
             disabled={submittingOt || !otValid}
             className={`rounded-xl py-3.5 items-center shadow-sm ${
-              submittingOt || !otValid ? "bg-[#5B4FD1]/50" : "bg-[#5B4FD1] active:opacity-90"
+              submittingOt || !otValid ? "bg-brand-primary/50" : "bg-brand-primary active:opacity-90"
             }`}
           >
             {submittingOt ? (
@@ -1313,7 +1378,7 @@ const handleSubmitAdvance = async () => {
                 >
                   {isAdvanceWindowOpen ? "Advance Window Open" : "Advance Window Closed"}
                 </Text>
-                <Text className="text-[11px] font-semibold text-[#7A76A6] mt-0.5">
+                <Text className="text-[11px] font-semibold text-brand-muted mt-0.5">
                   {isAdvanceWindowOpen
                     ? "Requests are open for this month's salary advance."
                     : `Salary advance requests are only accepted after the 15th of the month. Window opens in ${
@@ -1324,9 +1389,9 @@ const handleSubmitAdvance = async () => {
             </View>
 
             {/* Advance Request Form */}
-            <View className="bg-white border border-[#E7E4F5] rounded-2xl p-4 shadow-xs">
+            <View className="bg-white border border-brand-border rounded-2xl p-4 shadow-xs">
               <View className="mb-3">
-                <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
                   Advance Type
                 </Text>
                 <TouchableOpacity
@@ -1334,17 +1399,17 @@ const handleSubmitAdvance = async () => {
                   disabled={!isAdvanceWindowOpen}
                   className={`border rounded-xl p-3 flex-row items-center justify-between ${
                     isAdvanceWindowOpen
-                      ? "bg-[#F6F5FC] border-[#E7E4F5]"
+                      ? "bg-brand-canvas border-brand-border"
                       : "bg-slate-100 border-slate-200 opacity-60"
                   }`}
                 >
-                  <Text className="text-xs font-bold text-[#1F1B3D]">{advanceType}</Text>
+                  <Text className="text-xs font-bold text-brand-dark">{advanceType}</Text>
                   <ChevronDown size={16} color="#7A76A6" />
                 </TouchableOpacity>
               </View>
 
               <View className="mb-3">
-                <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
                   Amount (INR)
                 </Text>
                 <TextInput
@@ -1356,14 +1421,14 @@ const handleSubmitAdvance = async () => {
                   placeholderTextColor="#A6A2CE"
                   className={`border rounded-xl p-3 text-sm font-black ${
                     isAdvanceWindowOpen
-                      ? "bg-[#F6F5FC] border-[#E7E4F5] text-[#5B4FD1]"
+                      ? "bg-brand-canvas border-brand-border text-brand-primary"
                       : "bg-slate-100 border-slate-200 text-slate-400"
                   }`}
                 />
               </View>
 
               <View className="mb-3">
-                <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
                   Reason
                 </Text>
                 <TextInput
@@ -1374,14 +1439,14 @@ const handleSubmitAdvance = async () => {
                   placeholderTextColor="#A6A2CE"
                   className={`border rounded-xl p-3 text-xs font-medium ${
                     isAdvanceWindowOpen
-                      ? "bg-[#F6F5FC] border-[#E7E4F5] text-[#1F1B3D]"
+                      ? "bg-brand-canvas border-brand-border text-brand-dark"
                       : "bg-slate-100 border-slate-200 text-slate-400"
                   }`}
                 />
               </View>
 
               <View className="mb-4">
-                <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider mb-1.5">
+                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
                   Repayment Type
                 </Text>
                 <TouchableOpacity
@@ -1389,11 +1454,11 @@ const handleSubmitAdvance = async () => {
                   disabled={!isAdvanceWindowOpen}
                   className={`border rounded-xl p-3 flex-row items-center justify-between ${
                     isAdvanceWindowOpen
-                      ? "bg-[#F6F5FC] border-[#E7E4F5]"
+                      ? "bg-brand-canvas border-brand-border"
                       : "bg-slate-100 border-slate-200 opacity-60"
                   }`}
                 >
-                  <Text className="text-xs font-bold text-[#1F1B3D]">{repaymentType}</Text>
+                  <Text className="text-xs font-bold text-brand-dark">{repaymentType}</Text>
                   <ChevronDown size={16} color="#7A76A6" />
                 </TouchableOpacity>
               </View>
@@ -1403,7 +1468,7 @@ const handleSubmitAdvance = async () => {
                 disabled={submitting || !isAdvanceWindowOpen}
                 className={`rounded-xl py-3.5 items-center shadow-sm ${
                   isAdvanceWindowOpen
-                    ? "bg-[#5B4FD1] active:opacity-90"
+                    ? "bg-brand-primary active:opacity-90"
                     : "bg-slate-300 opacity-80"
                 }`}
               >
@@ -1443,8 +1508,8 @@ const handleSubmitAdvance = async () => {
           onPress={() => setShowRequestTypeModal(false)}
           className="flex-1 bg-black/40 justify-center items-center p-4"
         >
-          <View className="w-full max-w-sm bg-white rounded-2xl p-4 shadow-xl border border-[#E7E4F5]">
-            <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-wider mb-2">
+          <View className="w-full max-w-sm bg-white rounded-2xl p-4 shadow-xl border border-brand-border">
+            <Text className="text-xs font-black text-brand-dark uppercase tracking-wider mb-2">
               Select Request Type
             </Text>
             <TouchableOpacity
@@ -1454,11 +1519,11 @@ const handleSubmitAdvance = async () => {
               }}
               className={`p-3 rounded-xl border mb-2 ${
                 requestType === "LEAVE"
-                  ? "bg-[#EEECFA] border-[#5B4FD1]"
-                  : "bg-[#F6F5FC] border-[#E7E4F5]"
+                  ? "bg-brand-cardTint border-brand-primary"
+                  : "bg-brand-canvas border-brand-border"
               }`}
             >
-              <Text className="text-xs font-bold text-[#1F1B3D]">Full / Multi-Day Leave</Text>
+              <Text className="text-xs font-bold text-brand-dark">Full / Multi-Day Leave</Text>
             </TouchableOpacity>
 
             {/* Half Day Option */}
@@ -1469,11 +1534,11 @@ const handleSubmitAdvance = async () => {
               }}
               className={`p-3 rounded-xl border mb-2 ${
                 requestType === "HALF_DAY"
-                  ? "bg-[#EEECFA] border-[#5B4FD1]"
-                  : "bg-[#F6F5FC] border-[#E7E4F5]"
+                  ? "bg-brand-cardTint border-brand-primary"
+                  : "bg-brand-canvas border-brand-border"
               }`}
             >
-              <Text className="text-xs font-bold text-[#1F1B3D]">Half Day Leave</Text>
+              <Text className="text-xs font-bold text-brand-dark">Half Day Leave</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -1483,11 +1548,11 @@ const handleSubmitAdvance = async () => {
               }}
               className={`p-3 rounded-xl border mb-2 ${
                 requestType === "PERMISSION"
-                  ? "bg-[#EEECFA] border-[#5B4FD1]"
-                  : "bg-[#F6F5FC] border-[#E7E4F5]"
+                  ? "bg-brand-cardTint border-brand-primary"
+                  : "bg-brand-canvas border-brand-border"
               }`}
             >
-              <Text className="text-xs font-bold text-[#1F1B3D]">Short Permission (Hourly)</Text>
+              <Text className="text-xs font-bold text-brand-dark">Short Permission (Hourly)</Text>
             </TouchableOpacity>
 
             {/* On Duty: full day(s) or hourly */}
@@ -1498,12 +1563,12 @@ const handleSubmitAdvance = async () => {
               }}
               className={`p-3 rounded-xl border ${
                 requestType === "OD"
-                  ? "bg-[#EEECFA] border-[#5B4FD1]"
-                  : "bg-[#F6F5FC] border-[#E7E4F5]"
+                  ? "bg-brand-cardTint border-brand-primary"
+                  : "bg-brand-canvas border-brand-border"
               }`}
             >
-              <Text className="text-xs font-bold text-[#1F1B3D]">On Duty (OD)</Text>
-              <Text className="text-[9.5px] text-[#7A76A6] mt-0.5">
+              <Text className="text-xs font-bold text-brand-dark">On Duty (OD)</Text>
+              <Text className="text-[9.5px] text-brand-muted mt-0.5">
                 Full day(s) for travel, or by the hour for a local visit
               </Text>
             </TouchableOpacity>
@@ -1517,8 +1582,8 @@ const handleSubmitAdvance = async () => {
           onPress={() => setShowLeaveCategoryModal(false)}
           className="flex-1 bg-black/40 justify-center items-center p-4"
         >
-          <View className="w-full max-w-sm bg-white rounded-2xl p-4 shadow-xl border border-[#E7E4F5]">
-            <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-wider mb-2">
+          <View className="w-full max-w-sm bg-white rounded-2xl p-4 shadow-xl border border-brand-border">
+            <Text className="text-xs font-black text-brand-dark uppercase tracking-wider mb-2">
               Select Category
             </Text>
             {leaveOptions.map((opt) => (
@@ -1530,11 +1595,11 @@ const handleSubmitAdvance = async () => {
                 }}
                 className={`p-3 rounded-xl border flex-row items-center justify-between mb-2 ${
                   leaveCategory === opt
-                    ? "bg-[#EEECFA] border-[#5B4FD1]"
-                    : "bg-[#F6F5FC] border-[#E7E4F5]"
+                    ? "bg-brand-cardTint border-brand-primary"
+                    : "bg-brand-canvas border-brand-border"
                 }`}
               >
-                <Text className="text-xs font-bold text-[#1F1B3D]">{opt}</Text>
+                <Text className="text-xs font-bold text-brand-dark">{opt}</Text>
                 {leaveCategory === opt && <CheckCircle2 size={15} color="#5B4FD1" />}
               </TouchableOpacity>
             ))}
@@ -1548,8 +1613,8 @@ const handleSubmitAdvance = async () => {
           onPress={() => setShowExpenseCategoryModal(false)}
           className="flex-1 bg-black/40 justify-center items-center p-4"
         >
-          <View className="w-full max-w-sm bg-white rounded-2xl p-4 shadow-xl border border-[#E7E4F5]">
-            <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-wider mb-2">
+          <View className="w-full max-w-sm bg-white rounded-2xl p-4 shadow-xl border border-brand-border">
+            <Text className="text-xs font-black text-brand-dark uppercase tracking-wider mb-2">
               Select Expense Category
             </Text>
             {expenseOptions.map((opt) => (
@@ -1561,11 +1626,11 @@ const handleSubmitAdvance = async () => {
                 }}
                 className={`p-3 rounded-xl border flex-row items-center justify-between mb-2 ${
                   expenseCategory === opt
-                    ? "bg-[#EEECFA] border-[#5B4FD1]"
-                    : "bg-[#F6F5FC] border-[#E7E4F5]"
+                    ? "bg-brand-cardTint border-brand-primary"
+                    : "bg-brand-canvas border-brand-border"
                 }`}
               >
-                <Text className="text-xs font-bold text-[#1F1B3D]">{opt}</Text>
+                <Text className="text-xs font-bold text-brand-dark">{opt}</Text>
                 {expenseCategory === opt && <CheckCircle2 size={15} color="#5B4FD1" />}
               </TouchableOpacity>
             ))}
@@ -1579,8 +1644,8 @@ const handleSubmitAdvance = async () => {
           onPress={() => setShowAdvanceTypeModal(false)}
           className="flex-1 bg-black/40 justify-center items-center p-4"
         >
-          <View className="w-full max-w-sm bg-white rounded-2xl p-4 shadow-xl border border-[#E7E4F5]">
-            <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-wider mb-2">
+          <View className="w-full max-w-sm bg-white rounded-2xl p-4 shadow-xl border border-brand-border">
+            <Text className="text-xs font-black text-brand-dark uppercase tracking-wider mb-2">
               Select Advance Type
             </Text>
             {advanceTypeOptions.map((opt) => (
@@ -1592,11 +1657,11 @@ const handleSubmitAdvance = async () => {
                 }}
                 className={`p-3 rounded-xl border flex-row items-center justify-between mb-2 ${
                   advanceType === opt
-                    ? "bg-[#EEECFA] border-[#5B4FD1]"
-                    : "bg-[#F6F5FC] border-[#E7E4F5]"
+                    ? "bg-brand-cardTint border-brand-primary"
+                    : "bg-brand-canvas border-brand-border"
                 }`}
               >
-                <Text className="text-xs font-bold text-[#1F1B3D]">{opt}</Text>
+                <Text className="text-xs font-bold text-brand-dark">{opt}</Text>
                 {advanceType === opt && <CheckCircle2 size={15} color="#5B4FD1" />}
               </TouchableOpacity>
             ))}
@@ -1610,8 +1675,8 @@ const handleSubmitAdvance = async () => {
           onPress={() => setShowRepaymentTypeModal(false)}
           className="flex-1 bg-black/40 justify-center items-center p-4"
         >
-          <View className="w-full max-w-sm bg-white rounded-2xl p-4 shadow-xl border border-[#E7E4F5]">
-            <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-wider mb-2">
+          <View className="w-full max-w-sm bg-white rounded-2xl p-4 shadow-xl border border-brand-border">
+            <Text className="text-xs font-black text-brand-dark uppercase tracking-wider mb-2">
               Select Repayment Frequency
             </Text>
             {repaymentOptions.map((opt) => (
@@ -1623,11 +1688,11 @@ const handleSubmitAdvance = async () => {
                 }}
                 className={`p-3 rounded-xl border flex-row items-center justify-between mb-2 ${
                   repaymentType === opt
-                    ? "bg-[#EEECFA] border-[#5B4FD1]"
-                    : "bg-[#F6F5FC] border-[#E7E4F5]"
+                    ? "bg-brand-cardTint border-brand-primary"
+                    : "bg-brand-canvas border-brand-border"
                 }`}
               >
-                <Text className="text-xs font-bold text-[#1F1B3D]">{opt}</Text>
+                <Text className="text-xs font-bold text-brand-dark">{opt}</Text>
                 {repaymentType === opt && <CheckCircle2 size={15} color="#5B4FD1" />}
               </TouchableOpacity>
             ))}

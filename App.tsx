@@ -42,6 +42,7 @@ import CandidateFormRoute from "./src/screens/CandidateFormRoute";
 import AdminOnboardingSubmissionsScreen from "./src/screens/AdminOnboardingSubmissionsScreen";
 import LiveTrackingScreen from "./src/screens/LiveTrackingScreen";
 import AttendanceAuditTabsScreen from "./src/screens/AttendanceAuditTabsScreen";
+import MonthlyAttendanceScreen from "./src/screens/MonthlyAttendanceScreen";
 import NotificationsScreen from "./src/screens/Notificationsscreen";
 import AdminHolidaysScreen from "./src/screens/Adminholidaysscreen";
 
@@ -58,6 +59,8 @@ import PolicyAcceptanceReportScreen from "./src/screens/PolicyAcceptanceReportSc
 import DailyAllowanceScreen from "./src/screens/DailyAllowanceScreen";
 import DataRetentionScreen from "./src/screens/DataRetentionScreen";
 import BirthdayTodayPopup from "./src/components/BirthdayTodayPopup";
+import BrandThemeProvider from "./src/theme/BrandThemeProvider";
+import { loadSavedTheme, useBrand } from "./src/theme/brandTheme";
 
 // Every fetch to our server now carries the login token (also inside background tasks)
 installAuthFetch();
@@ -74,7 +77,9 @@ const RootStack = createNativeStackNavigator();
 // ==========================================
 // NOTCHED CENTER BUTTON
 // ==========================================
-const NotchedCenterButton = ({ onPress }: any) => (
+const NotchedCenterButton = ({ onPress }: any) => {
+  const brand = useBrand();
+  return (
   <View style={{ width: 72, height: 64, alignItems: "center", justifyContent: "flex-start" }}>
     <TouchableOpacity
       activeOpacity={0.88}
@@ -85,10 +90,10 @@ const NotchedCenterButton = ({ onPress }: any) => (
         width: 58,
         height: 58,
         borderRadius: 29,
-        backgroundColor: "#150F38",
+        backgroundColor: brand.hero,
         justifyContent: "center",
         alignItems: "center",
-        shadowColor: "#5B4FD1",
+        shadowColor: brand.primary,
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 6,
@@ -100,7 +105,8 @@ const NotchedCenterButton = ({ onPress }: any) => (
       <FingerprintIcon size={26} color="#FFFFFF" weight="bold" />
     </TouchableOpacity>
   </View>
-);
+  );
+};
 
 // Website addresses for every page, so refresh and the browser's back button keep the page
 const webLinkingConfig = {
@@ -133,6 +139,7 @@ const webLinkingConfig = {
         DataRetention: "old-data",
         LiveTracking: "live-tracking",
         AttendanceAuditTabs: "attendance-audit",
+        MonthlyAttendance: "monthly-attendance",
       },
     },
   },
@@ -162,6 +169,7 @@ const linking: LinkingOptions<any> = {
       UserDirectory: "user-directory",
       LiveTracking: "live-tracking",
       AttendanceAuditTabs: "attendance-audit",
+      MonthlyAttendance: "monthly-attendance",
     },
   },
 };
@@ -196,6 +204,7 @@ function MainTabs({ userSession, onLogout }: { userSession: any; onLogout: () =>
 
   // Laptop/PC website: left menu instead of the floating bottom bar. Phones keep the bottom bar.
   const { isWebDesktop } = useResponsive();
+  const brand = useBrand();   // company colours for the tab bar
 
   return (
     <>
@@ -211,7 +220,7 @@ function MainTabs({ userSession, onLogout }: { userSession: any; onLogout: () =>
         tabBarShowLabel: true,
         tabBarHideOnKeyboard: true, 
         tabBarLabelPosition: "below-icon",
-        tabBarActiveTintColor: "#5B4FD1",
+        tabBarActiveTintColor: brand.primary,
         tabBarInactiveTintColor: "#94A3B8",
         tabBarItemStyle: {
           justifyContent: "center",
@@ -228,13 +237,13 @@ function MainTabs({ userSession, onLogout }: { userSession: any; onLogout: () =>
           borderTopWidth: 0,
           paddingBottom: 8,
           paddingTop: 4,
-          shadowColor: "#5B4FD1",
+          shadowColor: brand.primary,
           shadowOffset: { width: 0, height: 8 },
           shadowOpacity: 0.12,
           shadowRadius: 18,
           elevation: 10,
           borderWidth: 1,
-          borderColor: "#F1EFFB",
+          borderColor: brand.border,
         },
         tabBarLabelStyle: {
           fontSize: 10,
@@ -249,7 +258,7 @@ function MainTabs({ userSession, onLogout }: { userSession: any; onLogout: () =>
         options={{
           tabBarLabel: "Home",
           tabBarIcon: ({ color, focused }) => (
-            <House color={focused ? "#5B4FD1" : color} size={20} />
+            <House color={focused ? brand.primary : color} size={20} />
           ),
         }}
       >
@@ -270,7 +279,7 @@ function MainTabs({ userSession, onLogout }: { userSession: any; onLogout: () =>
           tabBarBadge: chatUnread > 0 ? (chatUnread > 99 ? "99+" : chatUnread) : undefined,
 tabBarBadgeStyle: { backgroundColor: "#16A34A", color: "#FFFFFF", fontSize: 10, fontWeight: "800" },
           tabBarIcon: ({ color, focused }) => (
-            <MessagesSquare color={focused ? "#5B4FD1" : color} size={20} />
+            <MessagesSquare color={focused ? brand.primary : color} size={20} />
           ),
         }}
       >
@@ -295,7 +304,7 @@ tabBarBadgeStyle: { backgroundColor: "#16A34A", color: "#FFFFFF", fontSize: 10, 
         options={{
           tabBarLabel: "Attendance",
           tabBarIcon: ({ color, focused }) => (
-            <CalendarClock color={focused ? "#5B4FD1" : color} size={20} />
+            <CalendarClock color={focused ? brand.primary : color} size={20} />
           ),
         }}
       />
@@ -306,7 +315,7 @@ tabBarBadgeStyle: { backgroundColor: "#16A34A", color: "#FFFFFF", fontSize: 10, 
         options={{
           tabBarLabel: "Settings",
           tabBarIcon: ({ color, focused }) => (
-            <UserRoundCog color={focused ? "#5B4FD1" : color} size={20} />
+            <UserRoundCog color={focused ? brand.primary : color} size={20} />
           ),
         }}
       >
@@ -336,6 +345,7 @@ tabBarBadgeStyle: { backgroundColor: "#16A34A", color: "#FFFFFF", fontSize: 10, 
       {/* Live Fleet Tracking & Route Polyline Maps */}
       <Tab.Screen name="LiveTracking" component={LiveTrackingScreen} options={{ tabBarItemStyle: { display: "none" } }} />
       <Tab.Screen name="AttendanceAuditTabs" component={AttendanceAuditTabsScreen} options={{ tabBarItemStyle: { display: "none" } }} />
+      <Tab.Screen name="MonthlyAttendance" component={MonthlyAttendanceScreen} options={{ tabBarItemStyle: { display: "none" } }} />
     </Tab.Navigator>
     </>
   );
@@ -363,10 +373,12 @@ const fetchAccountStatus = async (empId: string): Promise<{ active: boolean; mes
 
 const showDeactivatedAlert = (message?: string) => {
   const msg = message || "Your account has been deactivated. Please contact HR.";
+  // company refusals from the server all start with "Your company" (no company data / inactive / trial ended)
+  const title = /^your company/i.test(msg.trim()) ? "Company Access Disabled" : "Account Inactive";
   if (Platform.OS === "web") {
-    try { window.alert(`Account Inactive\n\n${msg}`); } catch {}
+    try { window.alert(`${title}\n\n${msg}`); } catch {}
   } else {
-    Alert.alert("Account Inactive", msg, [{ text: "OK" }]);
+    Alert.alert(title, msg, [{ text: "OK" }]);
   }
 };
 
@@ -438,16 +450,20 @@ const clearRememberedLogin = async () => {
   } catch {}
 };
 
-// Update gate first: an outdated phone app shows the update screen instead of the app
+// Update gate first: an outdated phone app shows the update screen instead of the app.
+// BrandThemeProvider: the logged-in company's colours for every screen (src/theme).
 export default function App() {
   return (
-    <AppUpdateGate>
-      <AppRoot />
-    </AppUpdateGate>
+    <BrandThemeProvider>
+      <AppUpdateGate>
+        <AppRoot />
+      </AppUpdateGate>
+    </BrandThemeProvider>
   );
 }
 
 function AppRoot() {
+  const brand = useBrand();
   const [initialLoading, setInitialLoading] = useState(true);
   const [userSession, setUserSession] = useState<{
     isAuthenticated: boolean;
@@ -467,6 +483,8 @@ function AppRoot() {
   useEffect(() => {
     const restoreSessionAndCheckLink = async () => {
       try {
+        // company colours saved at the last login: applied before the first screen shows
+        await loadSavedTheme();
         const initialUrl = await Linking.getInitialURL();
         if (initialUrl && initialUrl.includes("candidate-form")) {
           setInitialDeepLinkRoute(initialUrl);
@@ -568,13 +586,14 @@ function AppRoot() {
     };
 
     // The server refused the login token and its silent renewal: back to the login screen
-    const unsubscribeExpired = onSessionExpired(async (reason) => {
+    const unsubscribeExpired = onSessionExpired(async (reason, message) => {
       if (cancelled) return;
       cancelled = true;
-      if (reason === "ACCOUNT_INACTIVE") {
+      // account deactivated, or the company was deactivated / removed / its trial ended: log out with the reason
+      if (reason === "ACCOUNT_INACTIVE" || reason === "COMPANY_BLOCKED") {
         await clearRememberedLogin();
         await handleLogout();
-        showDeactivatedAlert();
+        showDeactivatedAlert(message);
         return;
       }
       await handleLogout();
@@ -638,9 +657,9 @@ function AppRoot() {
 
   if (initialLoading) {
     return (
-      <SafeAreaProvider className="flex-1 bg-[#F6F5FC]">
-        <View className="flex-1 justify-center items-center bg-[#F6F5FC]">
-          <ActivityIndicator size="large" color="#5B4FD1" />
+      <SafeAreaProvider className="flex-1 bg-brand-canvas">
+        <View className="flex-1 justify-center items-center bg-brand-canvas">
+          <ActivityIndicator size="large" color={brand.primary} />
         </View>
       </SafeAreaProvider>
     );
@@ -649,7 +668,7 @@ function AppRoot() {
   // A candidate opening the onboarding link sees ONLY the form: no login, no tabs, no employee screens.
   if (initialDeepLinkRoute) {
     return (
-      <SafeAreaProvider className="flex-1 bg-[#F6F5FC]">
+      <SafeAreaProvider className="flex-1 bg-brand-canvas">
         <CandidateFormRoute />
       </SafeAreaProvider>
     );
@@ -659,9 +678,9 @@ function AppRoot() {
 
   if (isUserAllowedIn && policyGate === "checking") {
     return (
-      <SafeAreaProvider className="flex-1 bg-[#F6F5FC]">
-        <View className="flex-1 justify-center items-center bg-[#F6F5FC]">
-          <ActivityIndicator size="large" color="#5B4FD1" />
+      <SafeAreaProvider className="flex-1 bg-brand-canvas">
+        <View className="flex-1 justify-center items-center bg-brand-canvas">
+          <ActivityIndicator size="large" color={brand.primary} />
         </View>
       </SafeAreaProvider>
     );
@@ -669,8 +688,8 @@ function AppRoot() {
 
   return (
     <AuthProvider>
-      <SafeAreaProvider className="flex-1 bg-[#F6F5FC]">
-        <View className="flex-1 bg-[#F6F5FC]">
+      <SafeAreaProvider className="flex-1 bg-brand-canvas">
+        <View className="flex-1 bg-brand-canvas">
           {/* Top-level NavigationContainer wraps all routes */}
           <NavigationContainer linking={linking}>
             <RootStack.Navigator screenOptions={{ headerShown: false }}>

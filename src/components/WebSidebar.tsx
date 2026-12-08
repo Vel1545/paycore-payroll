@@ -21,10 +21,10 @@ export default function WebSidebar({ state, descriptors, navigation }: BottomTab
   return (
     <View
       style={{ width: SIDEBAR_WIDTH, height: "100%" }}
-      className="bg-white border-r border-[#E7E4F5] px-3 pt-6"
+      className="bg-white border-r border-brand-border px-3 pt-6"
     >
       <View className="flex-row items-center px-3 mb-8">
-        <View className="w-9 h-9 rounded-xl bg-[#5B4FD1] items-center justify-center mr-2.5">
+        <View className="w-9 h-9 rounded-xl bg-brand-primary items-center justify-center mr-2.5">
           <ShieldCheck size={20} color="#FFFFFF" />
         </View>
         <Txt variant="section" numberOfLines={1} style={{ fontSize: 16 }}>
@@ -51,7 +51,7 @@ export default function WebSidebar({ state, descriptors, navigation }: BottomTab
             accessibilityLabel={label}
             accessibilityState={{ selected: active }}
             className={`flex-row items-center h-11 px-3 mb-1 rounded-xl ${
-              active ? "bg-[#EEECFA]" : "web:hover:bg-[#F6F5FC]"
+              active ? "bg-brand-cardTint" : "web:hover:bg-brand-canvas"
             }`}
           >
             <Icon size={20} color={active ? "#5B4FD1" : "#7A76A6"} />

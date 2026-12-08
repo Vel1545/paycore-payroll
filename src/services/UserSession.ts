@@ -6,7 +6,14 @@ export interface UserData {
   email: string;
   role: string;
   designation: string;
+  /** Every active role from the server (user_roles). Missing = old server. */
+  roles?: string[];
+  /** Pages this person may open, decided by the server. Missing = old server: Access.ts uses its built-in defaults. */
+  features?: string[];
 }
+
+const strList = (v: unknown): string[] | null =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "").map((x) => x.trim()) : null;
 
 // In-memory constant reference
 class SessionManager {
@@ -15,6 +22,18 @@ class SessionManager {
   private _email: string = "";
   private _role: string = "";
   private _designation: string ="";
+  private _roles: string[] | null = null;
+  private _features: string[] | null = null;
+
+  /** null when the server did not send roles (old backend). */
+  get roles(): string[] | null {
+    return this._roles;
+  }
+
+  /** null when the server did not send a page list (old backend). */
+  get features(): string[] | null {
+    return this._features;
+  }
 
   // Direct getters — access them like regular constants: UserSession.empId
   get empId(): string {
@@ -44,6 +63,8 @@ class SessionManager {
     this._email = data.email;
     this._role = data.role;
     this._designation =data.designation;
+    this._roles = strList(data.roles);
+    this._features = strList(data.features);
     await AsyncStorage.setItem("@session_user", JSON.stringify(data));
   }
 
@@ -58,6 +79,8 @@ class SessionManager {
         this._email = data.email;
         this._role = data.role;
         this._designation = data.designation;
+        this._roles = strList(data.roles);
+        this._features = strList(data.features);
         return true;
       }
     } catch (e) {
@@ -73,6 +96,8 @@ class SessionManager {
     this._email = "";
     this._role = "";
      this._designation="";
+    this._roles = null;
+    this._features = null;
     await AsyncStorage.removeItem("@session_user");
   }
 }

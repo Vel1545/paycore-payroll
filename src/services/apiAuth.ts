@@ -19,27 +19,102 @@ const REMEMBERED_EMP_KEY = "paycore_remembered_emp_id";
 
 let memToken: string | null = null;
 let loaded = false;
+let loading: Promise<string | null> | null = null;
+
+// ------------------------------- token storage -------------------------------
+// Phone: the token lives in the encrypted store (iOS Keychain / Android Keystore), not in plain AsyncStorage.
+// Web: there is no secure store, so it stays in AsyncStorage (localStorage).
+//
+// expo-secure-store is a native module. It is loaded lazily because runtimeVersion is "appVersion":
+// an OTA update can reach a build made before the module was added, where a normal import would crash
+// at start. On such a build getSecureStore() returns null and the old AsyncStorage path is used.
+type SecureStoreModule = typeof import("expo-secure-store");
+let secureStore: SecureStoreModule | null | undefined;
+
+function getSecureStore(): SecureStoreModule | null {
+  if (secureStore !== undefined) return secureStore;
+  secureStore = null;
+  if (Platform.OS === "web") return null;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    secureStore = require("expo-secure-store") as SecureStoreModule;
+  } catch {
+    secureStore = null; // build without the native module
+  }
+  return secureStore;
+}
+
+// AFTER_FIRST_UNLOCK: shift location tracking calls the API in the background while the phone is locked,
+// so the token must stay readable then (the default WHEN_UNLOCKED would not be on iOS).
+function secureOptions(store: SecureStoreModule) {
+  return { keychainAccessible: store.AFTER_FIRST_UNLOCK };
+}
+
+async function readStoredToken(): Promise<string | null> {
+  const store = getSecureStore();
+  if (!store) return AsyncStorage.getItem(TOKEN_KEY);
+
+  try {
+    const secure = await store.getItemAsync(TOKEN_KEY, secureOptions(store));
+    if (secure) return secure;
+  } catch {
+    /* fall through to the old location */
+  }
+
+  // one-time move: a token saved in AsyncStorage by an older version goes to the secure store
+  const legacy = await AsyncStorage.getItem(TOKEN_KEY);
+  if (legacy) {
+    try {
+      await store.setItemAsync(TOKEN_KEY, legacy, secureOptions(store));
+      await AsyncStorage.removeItem(TOKEN_KEY);
+    } catch {
+      /* move failed: keep the old copy so the user stays logged in; it is retried on the next start */
+    }
+  }
+  return legacy;
+}
+
+async function writeStoredToken(token: string | null): Promise<void> {
+  const store = getSecureStore();
+  if (!store) {
+    if (token) await AsyncStorage.setItem(TOKEN_KEY, token);
+    else await AsyncStorage.removeItem(TOKEN_KEY);
+    return;
+  }
+  // never leave a plain copy behind on the phone
+  await AsyncStorage.removeItem(TOKEN_KEY).catch(() => {});
+  if (token) await store.setItemAsync(TOKEN_KEY, token, secureOptions(store));
+  else await store.deleteItemAsync(TOKEN_KEY, secureOptions(store));
+}
 
 export async function loadAuthToken(): Promise<string | null> {
-  if (!loaded) {
-    try {
-      memToken = await AsyncStorage.getItem(TOKEN_KEY);
-    } catch {
-      memToken = null;
-    }
-    loaded = true;
+  if (loaded) return memToken;
+  // many requests at start must share one storage read
+  if (!loading) {
+    loading = (async () => {
+      try {
+        const stored = await readStoredToken();
+        // a login that finished while we were reading wins
+        if (!loaded) memToken = stored;
+      } catch {
+        if (!loaded) memToken = null;
+      }
+      loaded = true;
+      loading = null;
+      return memToken;
+    })();
   }
-  return memToken;
+  return loading;
 }
 
 export async function setAuthToken(token: string | null): Promise<void> {
   memToken = token || null;
   loaded = true;
   try {
-    if (memToken) await AsyncStorage.setItem(TOKEN_KEY, memToken);
-    else await AsyncStorage.removeItem(TOKEN_KEY);
+    await writeStoredToken(memToken);
   } catch {
-    /* storage unavailable: the in-memory token still works for this session */
+    /* storage unavailable: the in-memory token still works for this session,
+       and after a restart the silent renewal gets a new one */
   }
 }
 
@@ -63,7 +138,8 @@ export function authHeaders(extra?: Record<string, string>): Record<string, stri
 }
 
 // ------------------------------- session expired -------------------------------
-type ExpiredListener = (reason: string) => void;
+/** reason: ACCOUNT_INACTIVE / COMPANY_BLOCKED / TOKEN_INVALID ...; message: the server's text, when it sent one. */
+type ExpiredListener = (reason: string, message?: string) => void;
 const expiredListeners = new Set<ExpiredListener>();
 
 /** App.tsx: log out when the server no longer accepts this login. Returns an unsubscribe function. */
@@ -75,13 +151,13 @@ export function onSessionExpired(listener: ExpiredListener): () => void {
 }
 
 let lastExpiredNotice = 0;
-function notifyExpired(reason: string) {
+function notifyExpired(reason: string, message?: string) {
   // many requests can fail together: tell the app once
   if (Date.now() - lastExpiredNotice < 5000) return;
   lastExpiredNotice = Date.now();
   expiredListeners.forEach((l) => {
     try {
-      l(reason);
+      l(reason, message);
     } catch {
       /* a listener must not break the request */
     }
@@ -143,12 +219,12 @@ function withAuth(init: RequestInit | undefined, token: string | null): RequestI
   return { ...(init || {}), headers };
 }
 
-async function errorCode(res: Response): Promise<string> {
+async function errorBody(res: Response): Promise<{ code: string; message: string }> {
   try {
     const j: any = await res.clone().json();
-    return String(j?.code || "");
+    return { code: String(j?.code || ""), message: String(j?.message || "") };
   } catch {
-    return "";
+    return { code: "", message: "" };
   }
 }
 
@@ -188,9 +264,10 @@ export function installAuthFetch(): void {
     const res = checkOutdated(await rawFetch(input, withAuth(init, used)));
     if (res.status !== 401) return res;
 
-    const code = await errorCode(res);
-    if (code === "ACCOUNT_INACTIVE") {
-      notifyExpired(code);
+    const { code, message } = await errorBody(res);
+    // refusals a token renewal cannot fix: log out at once, with the server's reason
+    if (code === "ACCOUNT_INACTIVE" || code === "COMPANY_BLOCKED") {
+      notifyExpired(code, message || undefined);
       return res;
     }
 

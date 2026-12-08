@@ -441,7 +441,7 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
         {/* 1. TOP PURPLE BANNER HEADER                                              */}
         {/* ========================================================================= */}
         {!isWebDesktop && (
-        <View className="bg-[#5B4FD1] rounded-3xl p-4 mb-4 shadow-xs relative overflow-hidden shrink-0">
+        <View className="bg-brand-primary rounded-3xl p-4 mb-4 shadow-xs relative overflow-hidden shrink-0">
           <View
             className="absolute -top-3 -right-4 w-20 h-20 rounded-3xl border-2 border-white/20 pointer-events-none"
             style={{ transform: [{ rotate: "20deg" }] }}
@@ -499,21 +499,21 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
           <TouchableOpacity
             onPress={() => navigation.navigate("PunchClock")}
             activeOpacity={0.88}
-            className="bg-white border border-[#E7E4F5] rounded-3xl p-4 mb-4 shadow-xs flex-row items-center justify-between"
+            className="bg-white border border-brand-border rounded-3xl p-4 mb-4 shadow-xs flex-row items-center justify-between"
           >
             <View className="flex-row items-center gap-3">
-              <View className="w-12 h-12 rounded-2xl bg-[#EEECFA] items-center justify-center border border-[#5B4FD1]/20 shadow-xs">
+              <View className="w-12 h-12 rounded-2xl bg-brand-cardTint items-center justify-center border border-brand-primary/20 shadow-xs">
                 <Fingerprint size={24} color="#5B4FD1" />
               </View>
               <View>
-                <Text className="text-xs font-black text-[#1F1B3D]">Geofence & Camera Clock-In</Text>
-                <Text className="text-[10px] font-semibold text-[#7A76A6] mt-0.5">
+                <Text className="text-xs font-black text-brand-dark">Geofence & Camera Clock-In</Text>
+                <Text className="text-[10px] font-semibold text-brand-muted mt-0.5">
                   Office HQ • Live GPS Shift Check-in
                 </Text>
               </View>
             </View>
 
-            <View className="bg-[#5B4FD1] px-3 py-1.5 rounded-xl flex-row items-center shadow-xs">
+            <View className="bg-brand-primary px-3 py-1.5 rounded-xl flex-row items-center shadow-xs">
               <Camera size={13} color="#FFFFFF" />
               <Text className="text-white text-[11px] font-black ml-1">Punch</Text>
             </View>
@@ -521,11 +521,11 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
 
           {/* Today Check-In & Check-Out Dual Cards */}
           <View className="flex-row space-x-3 gap-3 mb-4">
-            <View className="flex-1 bg-white rounded-2xl p-4 shadow-xs border border-[#E7E4F5]">
-              <Text className="text-[10px] font-black text-[#7A76A6] uppercase tracking-wider mb-1">
+            <View className="flex-1 bg-white rounded-2xl p-4 shadow-xs border border-brand-border">
+              <Text className="text-[10px] font-black text-brand-muted uppercase tracking-wider mb-1">
                 Today's Check-In
               </Text>
-              <Text className="text-lg md:text-xl font-black text-[#1F1B3D]">
+              <Text className="text-lg md:text-xl font-black text-brand-dark">
                 {todayData.checkIn}
               </Text>
               <View className="bg-[#E7FAEE] self-start px-2.5 py-0.5 rounded-full flex-row items-center border border-[#1FAE5C]/20 mt-2">
@@ -536,11 +536,11 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
               </View>
             </View>
 
-            <View className="flex-1 bg-white rounded-2xl p-4 shadow-xs border border-[#E7E4F5]">
-              <Text className="text-[10px] font-black text-[#7A76A6] uppercase tracking-wider mb-1">
+            <View className="flex-1 bg-white rounded-2xl p-4 shadow-xs border border-brand-border">
+              <Text className="text-[10px] font-black text-brand-muted uppercase tracking-wider mb-1">
                 Today's Check-Out
               </Text>
-              <Text className="text-lg md:text-xl font-black text-[#A6A2CE]">
+              <Text className="text-lg md:text-xl font-black text-brand-low">
                 {todayData.checkOut}
               </Text>
               <View className="bg-[#FEF2D9] self-start px-2.5 py-0.5 rounded-full flex-row items-center border border-[#D08A0C]/20 mt-2">
@@ -553,12 +553,12 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
           </View>
 
           {/* Monthly KPI Statistics Strip */}
-          <View className="bg-white border border-[#E7E4F5] rounded-3xl p-4 mb-4 shadow-xs">
+          <View className="bg-white border border-brand-border rounded-3xl p-4 mb-4 shadow-xs">
             <View className="flex-row justify-between items-center mb-3">
-              <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-wider">
+              <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">
                 Monthly Summary
               </Text>
-              <Text className="text-[10px] font-bold text-[#5B4FD1]">
+              <Text className="text-[10px] font-bold text-brand-primary">
                 {new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" })}
               </Text>
             </View>
@@ -568,36 +568,36 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                 <Text className="text-base md:text-lg font-black text-[#1FAE5C]">
                   {monthlySummary.present}
                 </Text>
-                <Text className="text-[9.5px] font-bold text-[#7A76A6] uppercase mt-0.5">Present</Text>
+                <Text className="text-[9.5px] font-bold text-brand-muted uppercase mt-0.5">Present</Text>
               </View>
               <View className="flex-1 items-center px-2">
                 <Text className="text-base md:text-lg font-black text-[#D08A0C]">
                   {String(monthlySummary.lateHalf).padStart(2, "0")}
                 </Text>
-                <Text className="text-[9.5px] font-bold text-[#7A76A6] uppercase mt-0.5">Late/Half</Text>
+                <Text className="text-[9.5px] font-bold text-brand-muted uppercase mt-0.5">Late/Half</Text>
               </View>
               <View className="flex-1 items-center px-2">
                 <Text className="text-base md:text-lg font-black text-[#E4453C]">
                   {String(monthlySummary.absent).padStart(2, "0")}
                 </Text>
-                <Text className="text-[9.5px] font-bold text-[#7A76A6] uppercase mt-0.5">Absent</Text>
+                <Text className="text-[9.5px] font-bold text-brand-muted uppercase mt-0.5">Absent</Text>
               </View>
               <View className="flex-1 items-center px-2">
-                <Text className="text-base md:text-lg font-black text-[#5B4FD1]">
+                <Text className="text-base md:text-lg font-black text-brand-primary">
                   {monthlySummary.ratio}%
                 </Text>
-                <Text className="text-[9.5px] font-bold text-[#7A76A6] uppercase mt-0.5">Ratio</Text>
+                <Text className="text-[9.5px] font-bold text-brand-muted uppercase mt-0.5">Ratio</Text>
               </View>
             </View>
           </View>
 
           {/* Leave Balances Header & Cards */}
           <View className="flex-row items-center justify-between mb-2.5 px-1">
-            <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-wider">
+            <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">
               Available Leave Balances
             </Text>
             <TouchableOpacity onPress={() => navigation.navigate("Apply")}>
-              <Text className="text-xs font-bold text-[#5B4FD1]">+ Apply</Text>
+              <Text className="text-xs font-bold text-brand-primary">+ Apply</Text>
             </TouchableOpacity>
           </View>
 
@@ -620,7 +620,7 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
           {/* DAILY ATTENDANCE RECORDS STREAM (SINGLE DEDUPLICATED RENDER)              */}
           {/* ========================================================================= */}
           <View className="flex-row items-center justify-between mb-3 px-1">
-            <Text className="text-xs font-black text-[#1F1B3D] uppercase tracking-wider">
+            <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">
               Attendance Records
             </Text>
 
@@ -628,17 +628,17 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ gap: 4 }}
-              className="flex-row bg-white border border-[#E7E4F5] rounded-xl p-0.5 shadow-xs"
+              className="flex-row bg-white border border-brand-border rounded-xl p-0.5 shadow-xs"
             >
               {(["All", "Present", "Leave", "Permission", "OD"] as FilterTab[]).map((t) => (
                 <TouchableOpacity
                   key={t}
                   onPress={() => setFilterType(t)}
-                  className={`px-2.5 py-1 rounded-lg ${filterType === t ? "bg-[#5B4FD1]" : "bg-transparent"
+                  className={`px-2.5 py-1 rounded-lg ${filterType === t ? "bg-brand-primary" : "bg-transparent"
                     }`}
                 >
                   <Text
-                    className={`text-[10px] font-bold ${filterType === t ? "text-white" : "text-[#7A76A6]"
+                    className={`text-[10px] font-bold ${filterType === t ? "text-white" : "text-brand-muted"
                       }`}
                   >
                     {t}
@@ -671,11 +671,11 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                 return (
                   <View
                     key={recordKey}
-                    className="bg-white border border-[#E7E4F5] rounded-2xl p-3.5 shadow-xs mb-3"
+                    className="bg-white border border-brand-border rounded-2xl p-3.5 shadow-xs mb-3"
                   >
                     {/* 1. Header: Date | small request buttons | Status Badge */}
                     <View className="flex-row items-center pb-2 mb-2 border-b border-slate-100">
-                      <Text className="text-xs font-black text-[#1F1B3D]">{item.date}</Text>
+                      <Text className="text-xs font-black text-brand-dark">{item.date}</Text>
 
                       {/* Small action buttons sit between the date and the status, so the card body stays short */}
                       <View className="flex-1 flex-row flex-wrap items-center justify-center px-2" style={{ gap: 4 }}>
@@ -683,22 +683,22 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                           <TouchableOpacity
                             onPress={() => openLatePunch(item)}
                             activeOpacity={0.85}
-                            className="flex-row items-center bg-[#EEECFA] border border-[#5B4FD1]/30 rounded-full px-2.5 py-1"
+                            className="flex-row items-center bg-brand-cardTint border border-brand-primary/30 rounded-full px-2.5 py-1"
                           >
                             <Clock size={10} color="#5B4FD1" />
-                            <Text className="text-[9.5px] font-black text-[#5B4FD1] ml-1">Late punch</Text>
+                            <Text className="text-[9.5px] font-black text-brand-primary ml-1">Late punch</Text>
                           </TouchableOpacity>
                         )}
                         {isPresent && isLatePunchCard(item) && lateElig.limitReached && !lateElig.requestStatus && (
                           <View className="flex-row items-center bg-slate-100 border border-slate-200 rounded-full px-2.5 py-1">
                             <Clock size={10} color="#7A76A6" />
-                            <Text className="text-[9.5px] font-black text-[#7A76A6] ml-1">Late punch limit {lateElig.used}/{lateElig.limit}</Text>
+                            <Text className="text-[9.5px] font-black text-brand-muted ml-1">Late punch limit {lateElig.used}/{lateElig.limit}</Text>
                           </View>
                         )}
                         {isPresent && isLatePunchCard(item) && lateElig.requestStatus === "PENDING" && (
-                          <View className="flex-row items-center bg-[#EEECFA] border border-[#5B4FD1]/20 rounded-full px-2.5 py-1">
+                          <View className="flex-row items-center bg-brand-cardTint border border-brand-primary/20 rounded-full px-2.5 py-1">
                             <Clock size={10} color="#5B4FD1" />
-                            <Text className="text-[9.5px] font-black text-[#5B4FD1] ml-1">Late punch sent</Text>
+                            <Text className="text-[9.5px] font-black text-brand-primary ml-1">Late punch sent</Text>
                           </View>
                         )}
                         {isPresent && isLatePunchCard(item) && lateElig.requestStatus === "APPROVED" && (
@@ -725,7 +725,7 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                             : isLeave
                               ? "bg-[#FEF2D9] border-[#D08A0C]/20"
                               : isPermission
-                                ? "bg-[#EEECFA] border-[#5B4FD1]/20"
+                                ? "bg-brand-cardTint border-brand-primary/20"
                                 : isOD
                                   ? "bg-[#E0F2FE] border-[#0284C7]/20"
                                   : "bg-[#FDE9E8] border-[#E4453C]/20"
@@ -737,7 +737,7 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                               : isLeave
                                 ? "text-[#D08A0C]"
                                 : isPermission
-                                  ? "text-[#5B4FD1]"
+                                  ? "text-brand-primary"
                                   : isOD
                                     ? "text-[#0284C7]"
                                     : "text-[#E4453C]"
@@ -750,9 +750,9 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
 
                     {/* Missed check-out request */}
                     {isPresent && isMissingTime(item.checkOut) && requestStatusOf(item) === "PENDING" && (
-                      <View className="flex-row items-center justify-center bg-[#EEECFA] border border-[#5B4FD1]/20 rounded-xl py-2 mb-2">
+                      <View className="flex-row items-center justify-center bg-brand-cardTint border border-brand-primary/20 rounded-xl py-2 mb-2">
                         <Clock size={12} color="#5B4FD1" />
-                        <Text className="text-[11px] font-black text-[#5B4FD1] ml-1.5">Request sent • waiting for admin</Text>
+                        <Text className="text-[11px] font-black text-brand-primary ml-1.5">Request sent • waiting for admin</Text>
                       </View>
                     )}
                     {isPresent && requestStatusOf(item) === "APPROVED" && (
@@ -774,10 +774,10 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                       <View className="flex-row items-center justify-between py-1">
                         {/* Left Column: Check In */}
                         <View className="flex-1 items-start">
-                          <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider">
+                          <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider">
                             Check In
                           </Text>
-                          <Text className="text-xs font-black text-[#1F1B3D] mt-0.5">
+                          <Text className="text-xs font-black text-brand-dark mt-0.5">
                             {item.checkIn || "--:--"}
                           </Text>
                         </View>
@@ -787,11 +787,11 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                           <TouchableOpacity
                             activeOpacity={0.75}
                             onPress={() => handleOpenDetails(item)}
-                            className="bg-[#EEECFA] border border-[#5B4FD1]/25 px-2.5 py-1.5 rounded-xl items-center flex-row gap-1 shadow-2xs active:bg-[#E3E0F8]"
+                            className="bg-brand-cardTint border border-brand-primary/25 px-2.5 py-1.5 rounded-xl items-center flex-row gap-1 shadow-2xs active:bg-[#E3E0F8]"
                           >
                             <Coffee size={12} color="#5B4FD1" />
                             <View className="items-center">
-                              <Text className="text-[10.5px] font-black text-[#5B4FD1]">
+                              <Text className="text-[10.5px] font-black text-brand-primary">
                                 {breakMins}m Breaks
                               </Text>
                               {penaltyInr > 0 ? (
@@ -799,7 +799,7 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                                   -₹{penaltyInr} penalty
                                 </Text>
                               ) : (
-                                <Text className="text-[8.5px] font-semibold text-[#7A76A6]">
+                                <Text className="text-[8.5px] font-semibold text-brand-muted">
                                   {breakCount} session{breakCount === 1 ? "" : "s"}
                                 </Text>
                               )}
@@ -810,20 +810,20 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
 
                         {/* Right Column: Check Out */}
                         <View className="flex-1 items-end">
-                          <Text className="text-[10px] font-bold text-[#7A76A6] uppercase tracking-wider">
+                          <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider">
                             Check Out
                           </Text>
-                          <Text className="text-xs font-black text-[#1F1B3D] mt-0.5">
+                          <Text className="text-xs font-black text-brand-dark mt-0.5">
                             {shownCheckOut(item)}
                           </Text>
                         </View>
                       </View>
                     ) : (
                       <View className="flex-row justify-between items-center py-1">
-                        <Text className="text-[11px] font-semibold text-[#7A76A6]">
+                        <Text className="text-[11px] font-semibold text-brand-muted">
                           {item.subtitle || "No punch recorded"}
                         </Text>
-                        <Text className="text-[11px] font-black text-[#1F1B3D]">
+                        <Text className="text-[11px] font-black text-brand-dark">
                           {item.detailRight || (isOffDay ? "—" : "Absent")}
                         </Text>
                       </View>
@@ -845,30 +845,30 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
           onRequestClose={() => setIsDetailModalVisible(false)}
         >
           <View className="flex-1 bg-black/60 items-center justify-center px-4">
-            <View className="w-full max-w-sm bg-white rounded-3xl p-5 shadow-2xl border border-[#E7E4F5]">
+            <View className="w-full max-w-sm bg-white rounded-3xl p-5 shadow-2xl border border-brand-border">
 
               {/* Modal Header */}
-              <View className="flex-row items-center justify-between pb-3 mb-3 border-b border-[#E7E4F5]">
+              <View className="flex-row items-center justify-between pb-3 mb-3 border-b border-brand-border">
                 <View>
-                  <Text className="text-sm font-black text-[#1F1B3D]">Shift & Break Breakdown</Text>
-                  <Text className="text-[10px] font-semibold text-[#7A76A6]">{selectedRecord?.date}</Text>
+                  <Text className="text-sm font-black text-brand-dark">Shift & Break Breakdown</Text>
+                  <Text className="text-[10px] font-semibold text-brand-muted">{selectedRecord?.date}</Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => setIsDetailModalVisible(false)}
-                  className="w-7 h-7 rounded-full bg-[#F6F5FC] items-center justify-center active:bg-slate-200"
+                  className="w-7 h-7 rounded-full bg-brand-canvas items-center justify-center active:bg-slate-200"
                 >
                   <X size={16} color="#1F1B3D" />
                 </TouchableOpacity>
               </View>
 
               {/* Penalty / Allowance Overview Card */}
-              <View className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-2xl p-3 mb-3">
+              <View className="bg-brand-canvas border border-brand-border rounded-2xl p-3 mb-3">
                 <View className="flex-row items-center justify-between mb-2">
                   <View className="flex-row items-center gap-1.5">
                     <Clock size={13} color="#5B4FD1" />
-                    <Text className="text-[11px] font-bold text-[#1F1B3D]">Total Break Used</Text>
+                    <Text className="text-[11px] font-bold text-brand-dark">Total Break Used</Text>
                   </View>
-                  <Text className={`text-xs font-black ${totalBreakMins > 80 ? "text-rose-600" : "text-[#5B4FD1]"}`}>
+                  <Text className={`text-xs font-black ${totalBreakMins > 80 ? "text-rose-600" : "text-brand-primary"}`}>
                     {totalBreakMins}m / 80m
                   </Text>
                 </View>
@@ -903,21 +903,21 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
               </View>
 
               {/* Break Sessions Log */}
-              <Text className="text-[11px] font-black text-[#1F1B3D] uppercase tracking-wider mb-2">
+              <Text className="text-[11px] font-black text-brand-dark uppercase tracking-wider mb-2">
                 Logged Break Sessions ({selectedBreaks.length})
               </Text>
 
               {selectedBreaks.length === 0 ? (
                 <View className="py-5 items-center justify-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 mb-4">
                   <Coffee size={20} color="#94A3B8" />
-                  <Text className="text-xs font-semibold text-[#7A76A6] mt-1.5">No breaks logged for this date</Text>
+                  <Text className="text-xs font-semibold text-brand-muted mt-1.5">No breaks logged for this date</Text>
                 </View>
               ) : (
                 <ScrollView style={{ maxHeight: 180 }} showsVerticalScrollIndicator={false} className="mb-4 space-y-2">
                   {selectedBreaks.map((b, idx) => (
                     <View
                       key={b.id || idx}
-                      className="flex-row items-center justify-between p-2.5 bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl mb-1.5"
+                      className="flex-row items-center justify-between p-2.5 bg-brand-canvas border border-brand-border rounded-xl mb-1.5"
                     >
                       <View className="flex-row items-center gap-2">
                         <View className={`w-7 h-7 rounded-lg items-center justify-center ${b.type === "LUNCH" ? "bg-amber-100" : "bg-indigo-100"
@@ -929,13 +929,13 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                           )}
                         </View>
                         <View>
-                          <Text className="text-xs font-bold text-[#1F1B3D]">{b.title || "Break"}</Text>
-                          <Text className="text-[9.5px] font-semibold text-[#7A76A6]">
+                          <Text className="text-xs font-bold text-brand-dark">{b.title || "Break"}</Text>
+                          <Text className="text-[9.5px] font-semibold text-brand-muted">
                             {b.startTime || "--"} - {b.endTime || "--"}
                           </Text>
                         </View>
                       </View>
-                      <Text className="text-xs font-black text-[#1F1B3D]">
+                      <Text className="text-xs font-black text-brand-dark">
                         {b.durationMinutes ?? (b.durationSeconds ? Math.ceil(b.durationSeconds / 60) : 0)}m
                       </Text>
                     </View>
@@ -946,7 +946,7 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
               {/* Close Button */}
               <TouchableOpacity
                 onPress={() => setIsDetailModalVisible(false)}
-                className="w-full py-2.5 bg-[#5B4FD1] rounded-xl items-center active:opacity-90"
+                className="w-full py-2.5 bg-brand-primary rounded-xl items-center active:opacity-90"
               >
                 <Text className="text-xs font-black text-white uppercase tracking-wider">Close Details</Text>
               </TouchableOpacity>
@@ -964,20 +964,20 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
           onRequestClose={() => setReqRecord(null)}
         >
           <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            behavior="padding"
             className="flex-1 bg-black/60 items-center justify-center px-4"
           >
-            <View className="w-full max-w-sm bg-white rounded-3xl p-5 border border-[#E7E4F5]">
-              <View className="flex-row items-center justify-between pb-3 mb-3 border-b border-[#E7E4F5]">
+            <View className="w-full max-w-sm bg-white rounded-3xl p-5 border border-brand-border">
+              <View className="flex-row items-center justify-between pb-3 mb-3 border-b border-brand-border">
                 <View>
-                  <Text className="text-sm font-black text-[#1F1B3D]">Request Check-Out</Text>
-                  <Text className="text-[10px] font-semibold text-[#7A76A6]">
+                  <Text className="text-sm font-black text-brand-dark">Request Check-Out</Text>
+                  <Text className="text-[10px] font-semibold text-brand-muted">
                     {reqRecord?.date} • Check-in {reqRecord?.checkIn}
                   </Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => setReqRecord(null)}
-                  className="w-7 h-7 rounded-full bg-[#F6F5FC] items-center justify-center"
+                  className="w-7 h-7 rounded-full bg-brand-canvas items-center justify-center"
                 >
                   <X size={16} color="#1F1B3D" />
                 </TouchableOpacity>
@@ -990,14 +990,14 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                   </View>
                   <TouchableOpacity
                     onPress={() => setReqRecord(null)}
-                    className="w-full py-2.5 bg-[#5B4FD1] rounded-xl items-center"
+                    className="w-full py-2.5 bg-brand-primary rounded-xl items-center"
                   >
                     <Text className="text-xs font-black text-white uppercase tracking-wider">Done</Text>
                   </TouchableOpacity>
                 </View>
               ) : (
                 <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-                  <Text className="text-[10px] font-black text-[#7A76A6] uppercase tracking-wider mb-1.5">
+                  <Text className="text-[10px] font-black text-brand-muted uppercase tracking-wider mb-1.5">
                     Time you left
                   </Text>
                   <View className="flex-row items-center mb-3">
@@ -1008,9 +1008,9 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                       placeholderTextColor="#9CA3AF"
                       keyboardType="number-pad"
                       maxLength={2}
-                      className="w-14 text-center bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl py-2 text-sm font-black text-[#1F1B3D]"
+                      className="w-14 text-center bg-brand-canvas border border-brand-border rounded-xl py-2 text-sm font-black text-brand-dark"
                     />
-                    <Text className="mx-1.5 text-base font-black text-[#1F1B3D]">:</Text>
+                    <Text className="mx-1.5 text-base font-black text-brand-dark">:</Text>
                     <TextInput
                       value={reqMinute}
                       onChangeText={(t) => setReqMinute(t.replace(/[^0-9]/g, "").slice(0, 2))}
@@ -1018,16 +1018,16 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                       placeholderTextColor="#9CA3AF"
                       keyboardType="number-pad"
                       maxLength={2}
-                      className="w-14 text-center bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl py-2 text-sm font-black text-[#1F1B3D]"
+                      className="w-14 text-center bg-brand-canvas border border-brand-border rounded-xl py-2 text-sm font-black text-brand-dark"
                     />
-                    <View className="flex-row ml-3 bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-0.5">
+                    <View className="flex-row ml-3 bg-brand-canvas border border-brand-border rounded-xl p-0.5">
                       {(["AM", "PM"] as const).map((ap) => (
                         <TouchableOpacity
                           key={ap}
                           onPress={() => setReqAmPm(ap)}
-                          className={`px-3 py-1.5 rounded-lg ${reqAmPm === ap ? "bg-[#5B4FD1]" : "bg-transparent"}`}
+                          className={`px-3 py-1.5 rounded-lg ${reqAmPm === ap ? "bg-brand-primary" : "bg-transparent"}`}
                         >
-                          <Text className={`text-[11px] font-black ${reqAmPm === ap ? "text-white" : "text-[#7A76A6]"}`}>
+                          <Text className={`text-[11px] font-black ${reqAmPm === ap ? "text-white" : "text-brand-muted"}`}>
                             {ap}
                           </Text>
                         </TouchableOpacity>
@@ -1035,7 +1035,7 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                     </View>
                   </View>
 
-                  <Text className="text-[10px] font-black text-[#7A76A6] uppercase tracking-wider mb-1.5">
+                  <Text className="text-[10px] font-black text-brand-muted uppercase tracking-wider mb-1.5">
                     What went wrong
                   </Text>
                   <View className="flex-row flex-wrap gap-2 mb-3">
@@ -1044,10 +1044,10 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                         key={r}
                         onPress={() => setReqReason(r)}
                         className={`px-3 py-1.5 rounded-full border ${
-                          reqReason === r ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-white border-[#E7E4F5]"
+                          reqReason === r ? "bg-brand-primary border-brand-primary" : "bg-white border-brand-border"
                         }`}
                       >
-                        <Text className={`text-[11px] font-bold ${reqReason === r ? "text-white" : "text-[#7A76A6]"}`}>
+                        <Text className={`text-[11px] font-bold ${reqReason === r ? "text-white" : "text-brand-muted"}`}>
                           {r}
                         </Text>
                       </TouchableOpacity>
@@ -1060,7 +1060,7 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                     placeholder="Add a note (optional)"
                     placeholderTextColor="#9CA3AF"
                     multiline
-                    className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 py-2 text-xs font-semibold text-[#1F1B3D] mb-3"
+                    className="bg-brand-canvas border border-brand-border rounded-xl px-3 py-2 text-xs font-semibold text-brand-dark mb-3"
                     style={{ minHeight: 60, textAlignVertical: "top" }}
                   />
 
@@ -1071,7 +1071,7 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                   <TouchableOpacity
                     onPress={submitCheckoutRequest}
                     disabled={reqSending}
-                    className={`w-full py-2.5 rounded-xl items-center ${reqSending ? "bg-[#5B4FD1]/60" : "bg-[#5B4FD1]"}`}
+                    className={`w-full py-2.5 rounded-xl items-center ${reqSending ? "bg-brand-primary/60" : "bg-brand-primary"}`}
                   >
                     {reqSending ? (
                       <ActivityIndicator size="small" color="#FFFFFF" />
@@ -1096,20 +1096,20 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
           onRequestClose={() => setLpRecord(null)}
         >
           <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            behavior="padding"
             className="flex-1 bg-black/60 items-center justify-center px-4"
           >
-            <View className="w-full max-w-sm bg-white rounded-3xl p-5 border border-[#E7E4F5]">
-              <View className="flex-row items-center justify-between pb-3 mb-3 border-b border-[#E7E4F5]">
+            <View className="w-full max-w-sm bg-white rounded-3xl p-5 border border-brand-border">
+              <View className="flex-row items-center justify-between pb-3 mb-3 border-b border-brand-border">
                 <View>
-                  <Text className="text-sm font-black text-[#1F1B3D]">Late Punch Request</Text>
-                  <Text className="text-[10px] font-semibold text-[#7A76A6]">
+                  <Text className="text-sm font-black text-brand-dark">Late Punch Request</Text>
+                  <Text className="text-[10px] font-semibold text-brand-muted">
                     {lpRecord?.date} • Saved check-in {lpRecord?.checkIn}
                   </Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => setLpRecord(null)}
-                  className="w-7 h-7 rounded-full bg-[#F6F5FC] items-center justify-center"
+                  className="w-7 h-7 rounded-full bg-brand-canvas items-center justify-center"
                 >
                   <X size={16} color="#1F1B3D" />
                 </TouchableOpacity>
@@ -1122,17 +1122,17 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                   </View>
                   <TouchableOpacity
                     onPress={() => setLpRecord(null)}
-                    className="w-full py-2.5 bg-[#5B4FD1] rounded-xl items-center"
+                    className="w-full py-2.5 bg-brand-primary rounded-xl items-center"
                   >
                     <Text className="text-xs font-black text-white uppercase tracking-wider">Done</Text>
                   </TouchableOpacity>
                 </View>
               ) : (
                 <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-                  <Text className="text-[10px] font-bold text-[#7A76A6] mb-3">
+                  <Text className="text-[10px] font-bold text-brand-muted mb-3">
                     {lateElig.used} of {lateElig.limit} late punch requests used this month
                   </Text>
-                  <Text className="text-[10px] font-black text-[#7A76A6] uppercase tracking-wider mb-1.5">
+                  <Text className="text-[10px] font-black text-brand-muted uppercase tracking-wider mb-1.5">
                     I really arrived at
                   </Text>
                   <View className="flex-row items-center mb-3">
@@ -1143,9 +1143,9 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                       placeholderTextColor="#9CA3AF"
                       keyboardType="number-pad"
                       maxLength={2}
-                      className="w-14 text-center bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl py-2 text-sm font-black text-[#1F1B3D]"
+                      className="w-14 text-center bg-brand-canvas border border-brand-border rounded-xl py-2 text-sm font-black text-brand-dark"
                     />
-                    <Text className="mx-1.5 text-base font-black text-[#1F1B3D]">:</Text>
+                    <Text className="mx-1.5 text-base font-black text-brand-dark">:</Text>
                     <TextInput
                       value={lpMinute}
                       onChangeText={(t) => setLpMinute(t.replace(/[^0-9]/g, "").slice(0, 2))}
@@ -1153,16 +1153,16 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                       placeholderTextColor="#9CA3AF"
                       keyboardType="number-pad"
                       maxLength={2}
-                      className="w-14 text-center bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl py-2 text-sm font-black text-[#1F1B3D]"
+                      className="w-14 text-center bg-brand-canvas border border-brand-border rounded-xl py-2 text-sm font-black text-brand-dark"
                     />
-                    <View className="flex-row ml-3 bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-0.5">
+                    <View className="flex-row ml-3 bg-brand-canvas border border-brand-border rounded-xl p-0.5">
                       {(["AM", "PM"] as const).map((ap) => (
                         <TouchableOpacity
                           key={ap}
                           onPress={() => setLpAmPm(ap)}
-                          className={`px-3 py-1.5 rounded-lg ${lpAmPm === ap ? "bg-[#5B4FD1]" : "bg-transparent"}`}
+                          className={`px-3 py-1.5 rounded-lg ${lpAmPm === ap ? "bg-brand-primary" : "bg-transparent"}`}
                         >
-                          <Text className={`text-[11px] font-black ${lpAmPm === ap ? "text-white" : "text-[#7A76A6]"}`}>
+                          <Text className={`text-[11px] font-black ${lpAmPm === ap ? "text-white" : "text-brand-muted"}`}>
                             {ap}
                           </Text>
                         </TouchableOpacity>
@@ -1170,7 +1170,7 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                     </View>
                   </View>
 
-                  <Text className="text-[10px] font-black text-[#7A76A6] uppercase tracking-wider mb-1.5">
+                  <Text className="text-[10px] font-black text-brand-muted uppercase tracking-wider mb-1.5">
                     What happened
                   </Text>
                   <View className="flex-row flex-wrap gap-2 mb-3">
@@ -1179,10 +1179,10 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                         key={r}
                         onPress={() => setLpReason(r)}
                         className={`px-3 py-1.5 rounded-full border ${
-                          lpReason === r ? "bg-[#5B4FD1] border-[#5B4FD1]" : "bg-white border-[#E7E4F5]"
+                          lpReason === r ? "bg-brand-primary border-brand-primary" : "bg-white border-brand-border"
                         }`}
                       >
-                        <Text className={`text-[11px] font-bold ${lpReason === r ? "text-white" : "text-[#7A76A6]"}`}>
+                        <Text className={`text-[11px] font-bold ${lpReason === r ? "text-white" : "text-brand-muted"}`}>
                           {r}
                         </Text>
                       </TouchableOpacity>
@@ -1196,7 +1196,7 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                     placeholderTextColor="#9CA3AF"
                     multiline
                     maxLength={500}
-                    className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl px-3 py-2 text-xs font-semibold text-[#1F1B3D] mb-3"
+                    className="bg-brand-canvas border border-brand-border rounded-xl px-3 py-2 text-xs font-semibold text-brand-dark mb-3"
                     style={{ minHeight: 60, textAlignVertical: "top" }}
                   />
 
@@ -1207,7 +1207,7 @@ export default function AttendanceScreen({ navigation }: AttendanceScreenProps) 
                   <TouchableOpacity
                     onPress={submitLatePunch}
                     disabled={lpSending}
-                    className={`w-full py-2.5 rounded-xl items-center ${lpSending ? "bg-[#5B4FD1]/60" : "bg-[#5B4FD1]"}`}
+                    className={`w-full py-2.5 rounded-xl items-center ${lpSending ? "bg-brand-primary/60" : "bg-brand-primary"}`}
                   >
                     {lpSending ? (
                       <ActivityIndicator size="small" color="#FFFFFF" />

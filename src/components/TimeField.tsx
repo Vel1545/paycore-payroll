@@ -23,8 +23,8 @@ export default function TimeField({
   onChange,
   placeholder = "Select time",
   title,
-  boxClassName = "bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3",
-  textClassName = "text-xs font-bold text-[#1F1B3D]",
+  boxClassName = "bg-brand-canvas border border-brand-border rounded-xl p-3",
+  textClassName = "text-xs font-bold text-brand-dark",
   style,
 }: {
   value: string;

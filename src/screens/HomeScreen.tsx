@@ -279,11 +279,13 @@ const handleLogoutPress = async () => {
               >
               <NotificationBell navigation={navigation} empId={empId} isAdmin={isAdmin} />
                 {isAdmin ? (
-                  <View className="absolute top-3 right-3 w-2.5 h-2.5 rounded-full bg-rose-400 border border-[#5B4FD1]" />
+                  <View className="absolute top-3 right-3 w-2.5 h-2.5 rounded-full bg-rose-400 border border-brand-primary" />
                 ) : null}
               </TouchableOpacity>
 
               <TouchableOpacity
+                testID="home-logout"
+                accessibilityLabel="Log out"
                 onPress={handleLogoutPress}
                 className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 items-center justify-center active:opacity-80 shadow-sm"
               >
@@ -331,13 +333,13 @@ const handleLogoutPress = async () => {
             >
               <View className="flex-row justify-between items-center mb-4">
                 <View className="flex-row items-center gap-2.5">
-                  <View className="w-9 h-9 rounded-xl bg-[#EEECFA] items-center justify-center">
+                  <View className="w-9 h-9 rounded-xl bg-brand-cardTint items-center justify-center">
                     <Clock size={18} color="#5B4FD1" />
                   </View>
-                  <Text className="text-sm md:text-base font-black text-[#1F1B3D]">Today Attendance Status</Text>
+                  <Text className="text-sm md:text-base font-black text-brand-dark">Today Attendance Status</Text>
                 </View>
-                <View className="bg-[#EEECFA] px-3.5 py-1 rounded-full border border-[#5B4FD1]/10">
-                  <Text className="text-[10px] font-black text-[#5B4FD1] uppercase tracking-wider">
+                <View className="bg-brand-cardTint px-3.5 py-1 rounded-full border border-brand-primary/10">
+                  <Text className="text-[10px] font-black text-brand-primary uppercase tracking-wider">
                     ID #{empId.replace(/[^0-9]/g, "")}
                   </Text>
                 </View>
@@ -345,19 +347,19 @@ const handleLogoutPress = async () => {
 
               <View className="flex-row justify-between items-stretch gap-2 pt-2">
                 <View className="flex-1 bg-white border border-slate-200 rounded-2xl py-3 px-0.5 items-center justify-center shadow-sm">
-                  <Text className="text-sm md:text-xl font-black text-[#1F1B3D]" numberOfLines={1} adjustsFontSizeToFit>
+                  <Text className="text-sm md:text-xl font-black text-brand-dark" numberOfLines={1} adjustsFontSizeToFit>
                     {todaySummary.checkIn}
                   </Text>
-                  <Text className="text-[9px] font-bold text-[#7A76A6] mt-1 tracking-wide uppercase">
+                  <Text className="text-[9px] font-bold text-brand-muted mt-1 tracking-wide uppercase">
                     CHECK-IN
                   </Text>
                 </View>
 
                 <View className="flex-1 bg-white border border-slate-200 rounded-2xl py-3 px-0.5 items-center justify-center shadow-sm">
-                  <Text className="text-sm md:text-xl font-black text-[#1F1B3D]" numberOfLines={1} adjustsFontSizeToFit>
+                  <Text className="text-sm md:text-xl font-black text-brand-dark" numberOfLines={1} adjustsFontSizeToFit>
                     {todaySummary.checkOut}
                   </Text>
-                  <Text className="text-[9px] font-bold text-[#7A76A6] mt-1 tracking-wide uppercase">
+                  <Text className="text-[9px] font-bold text-brand-muted mt-1 tracking-wide uppercase">
                     CHECK-OUT
                   </Text>
                 </View>
@@ -377,10 +379,10 @@ const handleLogoutPress = async () => {
           {/* 3. 4-CARD SERVICE GRID */}
           <View className="mb-10" style={allow("ATTENDANCE") ? undefined : { marginTop: -60 }}>
             <View className="flex-row justify-between items-center mb-3 px-1">
-              <Text className="text-xs md:text-sm font-black text-[#1F1B3D] uppercase tracking-wider">
+              <Text className="text-xs md:text-sm font-black text-brand-dark uppercase tracking-wider">
                 Please Choose Services
               </Text>
-              <Text className="text-xs font-black text-[#5B4FD1] uppercase tracking-widest">
+              <Text className="text-xs font-black text-brand-primary uppercase tracking-widest">
                 Quick Actions
               </Text>
             </View>
@@ -423,7 +425,7 @@ const handleLogoutPress = async () => {
                       </Text>
                     </View>
                     <View style={{ marginTop: 20 }}>
-                      <Text className="text-base font-black text-[#1F1B3D] tracking-wide">Requests</Text>
+                      <Text className="text-base font-black text-brand-dark tracking-wide">Requests</Text>
                       <Text className="text-[11px] font-semibold text-emerald-700/80" style={{ marginTop: 3 }}>
                         Manage requests
                       </Text>
@@ -469,7 +471,7 @@ const handleLogoutPress = async () => {
                       </Text>
                     </View>
                     <View style={{ marginTop: 20 }}>
-                      <Text className="text-base font-black text-[#1F1B3D] tracking-wide">Leaves</Text>
+                      <Text className="text-base font-black text-brand-dark tracking-wide">Leaves</Text>
                       <Text className="text-[11px] font-semibold text-rose-700/80" style={{ marginTop: 3 }}>
                         Apply & track
                       </Text>
@@ -515,7 +517,7 @@ const handleLogoutPress = async () => {
                       </Text>
                     </View>
                     <View style={{ marginTop: 20 }}>
-                      <Text className="text-base font-black text-[#1F1B3D] tracking-wide">Pay Slip</Text>
+                      <Text className="text-base font-black text-brand-dark tracking-wide">Pay Slip</Text>
                       <Text className="text-[11px] font-semibold text-amber-700/80" style={{ marginTop: 3 }}>
                         View & download
                       </Text>
@@ -556,12 +558,12 @@ const handleLogoutPress = async () => {
                       className="absolute bg-indigo-500/15 rounded-full border border-indigo-500/25" 
                       style={{ top: 14, right: 14, paddingHorizontal: 10, paddingVertical: 4, maxWidth: 84 }}
                     >
-                      <Text className="text-[9px] font-black text-[#5B4FD1] uppercase tracking-wider text-center" numberOfLines={1}>
+                      <Text className="text-[9px] font-black text-brand-primary uppercase tracking-wider text-center" numberOfLines={1}>
                         In-Office
                       </Text>
                     </View>
                     <View style={{ marginTop: 20 }}>
-                      <Text className="text-base font-black text-[#1F1B3D] tracking-wide">Punch Entry</Text>
+                      <Text className="text-base font-black text-brand-dark tracking-wide">Punch Entry</Text>
                       <Text className="text-[11px] font-semibold text-indigo-700/80" style={{ marginTop: 3 }}>
                         Time & attendance
                       </Text>
@@ -602,12 +604,12 @@ const handleLogoutPress = async () => {
                       className="absolute bg-indigo-500/15 rounded-full border border-indigo-500/25" 
                       style={{ top: 14, right: 14, paddingHorizontal: 10, paddingVertical: 4, maxWidth: 84 }}
                     >
-                      <Text className="text-[9px] font-black text-[#5B4FD1] uppercase tracking-wider text-center" numberOfLines={1}>
+                      <Text className="text-[9px] font-black text-brand-primary uppercase tracking-wider text-center" numberOfLines={1}>
                         Secure
                       </Text>
                     </View>
                     <View style={{ marginTop: 20 }}>
-                      <Text className="text-base font-black text-[#1F1B3D] tracking-wide">Admin Hub</Text>
+                      <Text className="text-base font-black text-brand-dark tracking-wide">Admin Hub</Text>
                       <Text className="text-[11px] font-semibold text-indigo-700/80" style={{ marginTop: 3 }}>
                         Command Center
                       </Text>
@@ -635,8 +637,34 @@ const handleLogoutPress = async () => {
                       <Users size={20} color="#FFFFFF" />
                     </View>
                     <View style={{ marginTop: 20 }}>
-                      <Text className="text-base font-black text-[#1F1B3D] tracking-wide">Live Tracking</Text>
+                      <Text className="text-base font-black text-brand-dark tracking-wide">Live Tracking</Text>
                       <Text className="text-[11px] font-semibold text-sky-700/80" style={{ marginTop: 3 }}>Team locations</Text>
+                    </View>
+                  </LinearGradient>
+                </TouchableOpacity>
+              ) : null}
+
+              {/* Monthly Attendance: people given the page in user_roles without Admin Hub (admins reach it from Admin Hub) */}
+              {allow("MONTHLY_ATTENDANCE") && !allow("LEAVE_APPROVALS") ? (
+                <TouchableOpacity
+                  onPress={() => navigation.navigate("MonthlyAttendance")}
+                  activeOpacity={0.85}
+                  className="overflow-hidden rounded-[22px] border border-cyan-100"
+                  style={{ minHeight: 150, width: isDesktop ? "23.5%" : "48%", elevation: 3 }}
+                >
+                  <LinearGradient
+                    colors={["#FFFFFF", "#ECFEFF", "#CFFAFE"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={{ minHeight: 150, padding: 16 }}
+                    className="items-start justify-between relative rounded-[22px] overflow-hidden"
+                  >
+                    <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#0891B2" }} className="items-center justify-center">
+                      <CalendarIcon size={20} color="#FFFFFF" />
+                    </View>
+                    <View style={{ marginTop: 20 }}>
+                      <Text className="text-base font-black text-brand-dark tracking-wide">Monthly Attendance</Text>
+                      <Text className="text-[11px] font-semibold text-cyan-700/80" style={{ marginTop: 3 }}>Team, day by day</Text>
                     </View>
                   </LinearGradient>
                 </TouchableOpacity>
@@ -653,7 +681,7 @@ const handleLogoutPress = async () => {
             {/* Header: Month Selector */}
             <View className="flex-row items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
               <View className="flex-row items-center gap-3">
-                <Text className="text-base md:text-lg font-black text-[#1F1B3D]">
+                <Text className="text-base md:text-lg font-black text-brand-dark">
                   {monthNames[currentDate.getMonth()]} {currentDate.getFullYear()}
                 </Text>
                 {currentDate.getMonth() === today.getMonth() && currentDate.getFullYear() === today.getFullYear() ? (
@@ -685,7 +713,7 @@ const handleLogoutPress = async () => {
                 const isSun = idx === 0;
                 return (
                   <View key={label} className="flex-1 items-center justify-center">
-                    <Text className={`text-[11px] font-black tracking-wider ${isSun ? "text-rose-500" : "text-[#7A76A6]"}`}>
+                    <Text className={`text-[11px] font-black tracking-wider ${isSun ? "text-rose-500" : "text-brand-muted"}`}>
                       {label}
                     </Text>
                   </View>
@@ -741,7 +769,7 @@ const handleLogoutPress = async () => {
                         style={isSelected ? { elevation: 3, shadowColor: "#5B4FD1", shadowOpacity: 0.25, shadowRadius: 5 } : undefined}
                         className={`w-10 h-10 rounded-2xl items-center justify-center ${
                           isSelected
-                            ? "bg-[#5B4FD1]"
+                            ? "bg-brand-primary"
                             : isAbsent
                             ? "bg-[#FDE9E8] border border-[#E4453C]/40"
                             : isLeave
@@ -749,7 +777,7 @@ const handleLogoutPress = async () => {
                             : isHoliday
                             ? "bg-[#F3E8FF] border border-[#9333EA]/30"
                             : isRealToday
-                            ? "bg-[#EEECFA] border border-[#5B4FD1]/40"
+                            ? "bg-brand-cardTint border border-brand-primary/40"
                             : "bg-transparent"
                         }`}
                       >
@@ -767,7 +795,7 @@ const handleLogoutPress = async () => {
                               ? "text-slate-300"
                               : isSunday || isOff
                               ? "text-rose-500"
-                              : "text-[#1F1B3D]"
+                              : "text-brand-dark"
                           }`}
                         >
                           {cell.day}
@@ -802,7 +830,7 @@ const handleLogoutPress = async () => {
               ] as const).map(([color, label]) => (
                 <View key={label} className="flex-row items-center gap-1.5 px-1">
                   <View className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: color }} />
-                  <Text className="text-[11px] font-bold text-[#7A76A6]">{label}</Text>
+                  <Text className="text-[11px] font-bold text-brand-muted">{label}</Text>
                 </View>
               ))}
             </View>
@@ -811,14 +839,14 @@ const handleLogoutPress = async () => {
             <View className="p-4 bg-white border-t border-slate-100 flex-row justify-between items-center">
               <View className="flex-row items-center gap-2.5">
                 <CalendarIcon size={16} color="#5B4FD1" />
-                <Text className="text-xs md:text-sm font-bold text-[#1F1B3D]">
+                <Text className="text-xs md:text-sm font-bold text-brand-dark">
                   {monthNames[currentDate.getMonth()]} {selectedDayNumber}, {currentDate.getFullYear()}
                 </Text>
                 {selectedDayNumber === today.getDate() && 
                  currentDate.getMonth() === today.getMonth() && 
                  currentDate.getFullYear() === today.getFullYear() ? (
                   <View className="bg-purple-100 px-2 py-0.5 rounded-md">
-                    <Text className="text-[9px] font-black text-[#5B4FD1]">TODAY</Text>
+                    <Text className="text-[9px] font-black text-brand-primary">TODAY</Text>
                   </View>
                 ) : null}
               </View>
@@ -863,7 +891,7 @@ const handleLogoutPress = async () => {
           {/* 5. QUICK MODULES */}
           {showUserHome ? (
           <>
-          <Text className="text-xs md:text-sm font-black text-[#1F1B3D] uppercase tracking-wider mb-3 px-1">
+          <Text className="text-xs md:text-sm font-black text-brand-dark uppercase tracking-wider mb-3 px-1">
             Other Details & Quick Modules
           </Text>
 
@@ -873,12 +901,12 @@ const handleLogoutPress = async () => {
             className="bg-white rounded-3xl p-4 md:p-5 shadow-sm border border-slate-100 flex-row items-center justify-between mb-4"
           >
             <View className="flex-row items-center gap-4">
-              <View className="w-12 h-12 rounded-2xl bg-[#EEECFA] items-center justify-center">
+              <View className="w-12 h-12 rounded-2xl bg-brand-cardTint items-center justify-center">
                 <Receipt size={22} color="#5B4FD1" />
               </View>
               <View>
-                <Text className="text-sm md:text-base font-black text-[#1F1B3D]">My HUB</Text>
-                <Text className="text-xs font-semibold text-[#7A76A6] mt-0.5">Check-in · Pay Slip · Form 16</Text>
+                <Text className="text-sm md:text-base font-black text-brand-dark">My HUB</Text>
+                <Text className="text-xs font-semibold text-brand-muted mt-0.5">Check-in · Pay Slip · Form 16</Text>
               </View>
             </View>
             <ChevronRight size={20} color="#7A76A6" />
@@ -886,32 +914,32 @@ const handleLogoutPress = async () => {
 
           <View className="bg-white rounded-3xl p-4 md:p-5 shadow-sm border border-slate-100 flex-row justify-between items-center mb-8">
             <TouchableOpacity onPress={() => navigation.navigate("Profile")} className="items-center flex-1 py-1.5 active:opacity-75">
-              <View className="w-11 h-11 rounded-2xl bg-[#EEECFA] items-center justify-center mb-1.5 mx-auto">
+              <View className="w-11 h-11 rounded-2xl bg-brand-cardTint items-center justify-center mb-1.5 mx-auto">
                 <User size={20} color="#5B4FD1" />
               </View>
-              <Text className="text-xs font-bold text-[#1F1B3D] text-center">{isAdmin ? "Admin Profile" : "Profile"}</Text>
+              <Text className="text-xs font-bold text-brand-dark text-center">{isAdmin ? "Admin Profile" : "Profile"}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={() => navigation.navigate("Celebrations")} className="items-center flex-1 py-1.5 active:opacity-75">
-              <View className="w-11 h-11 rounded-2xl bg-[#EEECFA] items-center justify-center mb-1.5 mx-auto">
+              <View className="w-11 h-11 rounded-2xl bg-brand-cardTint items-center justify-center mb-1.5 mx-auto">
                 <Cake size={20} color="#5B4FD1" />
               </View>
-              <Text className="text-xs font-bold text-[#1F1B3D] text-center">
+              <Text className="text-xs font-bold text-brand-dark text-center">
                 Celebrations
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={() => navigation.navigate("HrPolicy")} className="items-center flex-1 py-1.5 active:opacity-75">
-              <View className="w-11 h-11 rounded-2xl bg-[#EEECFA] items-center justify-center mb-1.5 mx-auto">
+              <View className="w-11 h-11 rounded-2xl bg-brand-cardTint items-center justify-center mb-1.5 mx-auto">
                 <Scale size={20} color="#5B4FD1" />
               </View>
-              <Text className="text-xs font-bold text-[#1F1B3D] text-center">
+              <Text className="text-xs font-bold text-brand-dark text-center">
                 {isAdmin ? "Directory" : "Policy"}
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={() => navigation.navigate("Chat")} className="items-center flex-1 py-1.5 active:opacity-75">
-              <View className="w-11 h-11 rounded-2xl bg-[#EEECFA] items-center justify-center mb-1.5 mx-auto">
+              <View className="w-11 h-11 rounded-2xl bg-brand-cardTint items-center justify-center mb-1.5 mx-auto">
                 <MessageSquare size={20} color="#5B4FD1" />
                 {chatUnread > 0 ? (
                   <View
@@ -922,7 +950,7 @@ const handleLogoutPress = async () => {
                   </View>
                 ) : null}
               </View>
-              <Text className="text-xs font-bold text-[#1F1B3D] text-center">Chats</Text>
+              <Text className="text-xs font-bold text-brand-dark text-center">Chats</Text>
             </TouchableOpacity>
           </View>
           </>

@@ -66,15 +66,15 @@ export const StatusPill = ({ status }: { status: string }) => {
 export function MonthStepper({ month, onChange }: { month: string; onChange: (m: string) => void }) {
   const current = monthKey(new Date());
   return (
-    <View className="flex-row items-center justify-between bg-white border border-[#E7E4F5] rounded-2xl px-2 py-2 mb-4">
-      <TouchableOpacity onPress={() => onChange(shiftMonth(month, -1))} className="w-10 h-10 rounded-xl bg-[#F6F5FC] items-center justify-center">
+    <View className="flex-row items-center justify-between bg-white border border-brand-border rounded-2xl px-2 py-2 mb-4">
+      <TouchableOpacity onPress={() => onChange(shiftMonth(month, -1))} className="w-10 h-10 rounded-xl bg-brand-canvas items-center justify-center">
         <ChevronLeft size={18} color="#5B4FD1" />
       </TouchableOpacity>
-      <Text className="text-sm font-black text-[#1F1B3D]">{monthLabel(month)}</Text>
+      <Text className="text-sm font-black text-brand-dark">{monthLabel(month)}</Text>
       <TouchableOpacity
         onPress={() => month < current && onChange(shiftMonth(month, 1))}
         disabled={month >= current}
-        className="w-10 h-10 rounded-xl bg-[#F6F5FC] items-center justify-center"
+        className="w-10 h-10 rounded-xl bg-brand-canvas items-center justify-center"
         style={{ opacity: month >= current ? 0.35 : 1 }}
       >
         <ChevronRight size={18} color="#5B4FD1" />
@@ -87,15 +87,15 @@ export function MonthStepper({ month, onChange }: { month: string; onChange: (m:
 export const Line = ({ label, value, bold, tone, hint }: { label: string; value: string; bold?: boolean; tone?: string; hint?: string }) => (
   <View className="flex-row items-start justify-between py-1.5">
     <View style={{ flex: 1, paddingRight: 8 }}>
-      <Text className={`text-xs ${bold ? "font-black text-[#1F1B3D]" : "font-bold text-[#7A76A6]"}`}>{label}</Text>
-      {hint ? <Text className="text-[10px] text-[#A6A2CE] mt-0.5">{hint}</Text> : null}
+      <Text className={`text-xs ${bold ? "font-black text-brand-dark" : "font-bold text-brand-muted"}`}>{label}</Text>
+      {hint ? <Text className="text-[10px] text-brand-low mt-0.5">{hint}</Text> : null}
     </View>
     <Text className={`text-xs ${bold ? "font-black" : "font-bold"}`} style={{ color: tone || "#1F1B3D" }}>{value}</Text>
   </View>
 );
 export const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <View className="bg-white border border-[#E7E4F5] rounded-3xl p-4 mb-3">
-    <Text className="text-[11px] font-black text-[#5B4FD1] uppercase tracking-wider mb-2">{title}</Text>
+  <View className="bg-white border border-brand-border rounded-3xl p-4 mb-3">
+    <Text className="text-[11px] font-black text-brand-primary uppercase tracking-wider mb-2">{title}</Text>
     {children}
   </View>
 );
@@ -143,7 +143,7 @@ export default function PayslipView({ empId, month, mode, reloadKey = 0, showEmp
     return (
       <View className="items-center mt-10">
         <Text className="text-sm font-bold text-[#E4453C] mb-3 text-center">{error}</Text>
-        <TouchableOpacity onPress={load} className="px-4 py-2 rounded-full bg-[#5B4FD1]">
+        <TouchableOpacity onPress={load} className="px-4 py-2 rounded-full bg-brand-primary">
           <Text className="text-xs font-black text-white">TRY AGAIN</Text>
         </TouchableOpacity>
       </View>
@@ -152,10 +152,10 @@ export default function PayslipView({ empId, month, mode, reloadKey = 0, showEmp
 
   if (data.published === false) {
     return (
-      <View className="bg-white border border-[#E7E4F5] rounded-3xl p-6 items-center">
-        <Text className="text-sm font-black text-[#1F1B3D] text-center">Payslip not ready</Text>
-        <Text className="text-xs font-bold text-[#7A76A6] text-center mt-1">
-          Your salary for {monthLabel(month)} has not been finalized yet. It appears here once the admin completes payroll.
+      <View className="bg-white border border-brand-border rounded-3xl p-6 items-center">
+        <Text className="text-sm font-black text-brand-dark text-center">Payslip not ready</Text>
+        <Text className="text-xs font-bold text-brand-muted text-center mt-1">
+          Your salary for {monthLabel(month)} has not been paid yet. Your payslip appears here (and can be downloaded) once the admin completes the payment.
         </Text>
       </View>
     );
@@ -165,19 +165,19 @@ export default function PayslipView({ empId, month, mode, reloadKey = 0, showEmp
   if (!s) return null;
   return (
     <>
-      <View className="bg-[#1F1B3D] rounded-3xl p-5 mb-3">
-        <Text className="text-[11px] font-black text-[#A6A2CE] uppercase tracking-wider">{s.salaryMonth} • {shortDate(s.periodStart)} to {shortDate(s.periodEnd)}</Text>
+      <View className="bg-brand-dark rounded-3xl p-5 mb-3">
+        <Text className="text-[11px] font-black text-brand-low uppercase tracking-wider">{s.salaryMonth} • {shortDate(s.periodStart)} to {shortDate(s.periodEnd)}</Text>
         <Text className="text-lg font-black text-white mt-1">{s.userName}</Text>
-        <Text className="text-xs font-bold text-[#A6A2CE]">{s.empId}{s.department ? ` • ${s.department}` : ""}</Text>
+        <Text className="text-xs font-bold text-brand-low">{s.empId}{s.department ? ` • ${s.department}` : ""}</Text>
         <View className="flex-row items-end justify-between mt-3">
           <View>
-            <Text className="text-[10px] font-black text-[#A6A2CE] uppercase tracking-wider">Take-home net pay</Text>
+            <Text className="text-[10px] font-black text-brand-low uppercase tracking-wider">Take-home net pay</Text>
             <Text className="text-2xl font-black text-emerald-300">{inr(s.netSalary)}</Text>
           </View>
           <StatusPill status={s.status} />
         </View>
         <View className="flex-row justify-between pt-3 mt-3 border-t border-white/15">
-          <Text className="text-xs font-semibold text-[#A6A2CE]">Gross: <Text className="font-black text-white">{inr(s.grossEarnings)}</Text></Text>
+          <Text className="text-xs font-semibold text-brand-low">Gross: <Text className="font-black text-white">{inr(s.grossEarnings)}</Text></Text>
           <Text className="text-xs font-semibold text-rose-200">Deductions: <Text className="font-black text-rose-200">{inr(s.totalDeductions)}</Text></Text>
         </View>
         {!s.calculated && (
@@ -239,7 +239,7 @@ export default function PayslipView({ empId, month, mode, reloadKey = 0, showEmp
       </Section>
 
       <Section title={`Day-wise attendance (${data.days?.length || 0})`}>
-        {onEditDay && <Text className="text-[11px] font-bold text-[#7A76A6] mb-2">Tap a day to correct its worked minutes. Edited days are highlighted (✎).</Text>}
+        {onEditDay && <Text className="text-[11px] font-bold text-brand-muted mb-2">Tap a day to correct its worked minutes. Edited days are highlighted (✎).</Text>}
         <DayWiseTable days={data.days || []} onEdit={onEditDay} />
       </Section>
     </>
@@ -247,13 +247,13 @@ export default function PayslipView({ empId, month, mode, reloadKey = 0, showEmp
 }
 
 export function LeaveList({ leaves }: { leaves: any[] }) {
-  if (!leaves.length) return <Text className="text-xs font-bold text-[#A6A2CE]">None in this period.</Text>;
+  if (!leaves.length) return <Text className="text-xs font-bold text-brand-low">None in this period.</Text>;
   return (
     <>
       {leaves.map((l: any, i: number) => (
         <View key={i} className="py-2 border-b border-[#F0EEFA]">
-          <Text className="text-xs font-black text-[#1F1B3D]">{l.category || l.nature}</Text>
-          <Text className="text-[11px] font-bold text-[#7A76A6]">
+          <Text className="text-xs font-black text-brand-dark">{l.category || l.nature}</Text>
+          <Text className="text-[11px] font-bold text-brand-muted">
             {shortDate(l.startDate)}{l.endDate !== l.startDate ? ` → ${shortDate(l.endDate)}` : ""} •{" "}
             {Number(l.days) > 0 ? `${num(l.approvedDays ?? l.days)} day(s)` : `${num(l.hours)}h`} • {l.status}
           </Text>
@@ -267,9 +267,9 @@ export function DayWiseTable({ days, onEdit }: { days: any[]; onEdit?: (day: any
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator>
       <View>
-        <View className="flex-row border-b border-[#E7E4F5] pb-1.5">
+        <View className="flex-row border-b border-brand-border pb-1.5">
           {["Date", "Status", "In", "Out", "Net min", "Pay day", "Late", "Early", "Penalty", "OT h"].map((h, i) => (
-            <Text key={h} className="text-[10px] font-black text-[#7A76A6] uppercase" style={{ width: i === 1 ? 84 : 58 }}>{h}</Text>
+            <Text key={h} className="text-[10px] font-black text-brand-muted uppercase" style={{ width: i === 1 ? 84 : 58 }}>{h}</Text>
           ))}
         </View>
         {days.map((d: any) => (
@@ -278,21 +278,21 @@ export function DayWiseTable({ days, onEdit }: { days: any[]; onEdit?: (day: any
             activeOpacity={onEdit ? 0.6 : 1}
             disabled={!onEdit}
             onPress={() => onEdit && onEdit(d)}
-            className="flex-row py-1.5 border-b border-[#F6F5FC]"
+            className="flex-row py-1.5 border-b border-brand-canvas"
             style={d.edited ? { backgroundColor: "#FFF7E0" } : undefined}
           >
-            <Text className="text-[11px] font-bold text-[#1F1B3D]" style={{ width: 58 }}>{shortDate(d.date)}</Text>
+            <Text className="text-[11px] font-bold text-brand-dark" style={{ width: 58 }}>{shortDate(d.date)}</Text>
             <Text className="text-[11px] font-black" style={{ width: 84, color: d.status === "PRESENT" ? "#1FAE5C" : d.status === "HALF_DAY" ? "#B7791F" : "#E4453C" }}>
               {d.status}{d.isOd ? " (OD)" : ""}
             </Text>
-            <Text className="text-[11px] text-[#1F1B3D]" style={{ width: 58 }}>{timeOnly(d.firstIn)}</Text>
-            <Text className="text-[11px] text-[#1F1B3D]" style={{ width: 58 }}>{timeOnly(d.lastOut)}</Text>
-            <Text className="text-[11px] text-[#1F1B3D]" style={{ width: 58 }}>{num(d.netMinutes)}{d.edited ? " ✎" : ""}</Text>
-            <Text className="text-[11px] font-black text-[#1F1B3D]" style={{ width: 58 }}>{num(d.payableDays)}</Text>
-            <Text className="text-[11px] text-[#1F1B3D]" style={{ width: 58 }}>{num(d.lateMinutes)}</Text>
-            <Text className="text-[11px] text-[#1F1B3D]" style={{ width: 58 }}>{num(d.earlyExitMinutes)}</Text>
-            <Text className="text-[11px] text-[#1F1B3D]" style={{ width: 58 }}>{num(d.penaltyInr)}</Text>
-            <Text className="text-[11px] text-[#1F1B3D]" style={{ width: 58 }}>{num(d.approvedOtHours)}</Text>
+            <Text className="text-[11px] text-brand-dark" style={{ width: 58 }}>{timeOnly(d.firstIn)}</Text>
+            <Text className="text-[11px] text-brand-dark" style={{ width: 58 }}>{timeOnly(d.lastOut)}</Text>
+            <Text className="text-[11px] text-brand-dark" style={{ width: 58 }}>{num(d.netMinutes)}{d.edited ? " ✎" : ""}</Text>
+            <Text className="text-[11px] font-black text-brand-dark" style={{ width: 58 }}>{num(d.payableDays)}</Text>
+            <Text className="text-[11px] text-brand-dark" style={{ width: 58 }}>{num(d.lateMinutes)}</Text>
+            <Text className="text-[11px] text-brand-dark" style={{ width: 58 }}>{num(d.earlyExitMinutes)}</Text>
+            <Text className="text-[11px] text-brand-dark" style={{ width: 58 }}>{num(d.penaltyInr)}</Text>
+            <Text className="text-[11px] text-brand-dark" style={{ width: 58 }}>{num(d.approvedOtHours)}</Text>
           </TouchableOpacity>
         ))}
       </View>

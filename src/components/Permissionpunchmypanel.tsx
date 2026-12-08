@@ -67,7 +67,7 @@ export default function Permissionpunchmypanel({ empId, kind }: { empId: string;
   return (
     <View className="mb-4">
       <View className="flex-row items-center justify-between mb-2">
-        <Text className="text-[11px] font-black text-[#1F1B3D] uppercase tracking-wider">
+        <Text className="text-[11px] font-black text-brand-dark uppercase tracking-wider">
           My punched {kind === "OD" ? "OD" : "permission"} (Start / End)
         </Text>
         <TouchableOpacity onPress={load}>
@@ -77,19 +77,19 @@ export default function Permissionpunchmypanel({ empId, kind }: { empId: string;
       {items.map((p: Punch) => {
         const l = label(p);
         return (
-          <View key={p.id} className="bg-white border border-[#E7E4F5] rounded-2xl p-4 mb-2.5">
+          <View key={p.id} className="bg-white border border-brand-border rounded-2xl p-4 mb-2.5">
             <View className="flex-row items-center justify-between mb-1">
-              <Text className="text-xs font-black text-[#1F1B3D]">
+              <Text className="text-xs font-black text-brand-dark">
                 {p.date} • {clock(p.startTime)} to {p.endTime ? clock(p.endTime) : "running"}
               </Text>
               <View className={`px-2.5 py-1 rounded-full border ${l.b}`}>
                 <Text className={`text-[9px] font-black ${l.c}`}>{l.t}</Text>
               </View>
             </View>
-            {!!p.purpose && <Text className="text-[11px] font-semibold text-[#7A76A6]">Purpose: {p.purpose}</Text>}
+            {!!p.purpose && <Text className="text-[11px] font-semibold text-brand-muted">Purpose: {p.purpose}</Text>}
             {p.status !== "OPEN" && (
-              <Text className="text-[11px] font-bold text-[#7A76A6] mt-0.5">
-                Counted: <Text className="text-[#1F1B3D]">{p.chargedMinutes ?? 0} min</Text>
+              <Text className="text-[11px] font-bold text-brand-muted mt-0.5">
+                Counted: <Text className="text-brand-dark">{p.chargedMinutes ?? 0} min</Text>
                 {p.status === "APPROVED" && (
                   <Text>
                     {" "}• Approved: <Text className="text-emerald-700">{p.approvedMinutes ?? 0} min</Text>
@@ -100,7 +100,7 @@ export default function Permissionpunchmypanel({ empId, kind }: { empId: string;
               </Text>
             )}
             {p.missingEnd && <Text className="text-[10px] font-bold text-amber-700 mt-0.5">The end punch was missing, so it was closed automatically.</Text>}
-            {!!p.adminNote && <Text className="text-[10px] font-semibold text-[#7A76A6] mt-0.5">Note: {p.adminNote}</Text>}
+            {!!p.adminNote && <Text className="text-[10px] font-semibold text-brand-muted mt-0.5">Note: {p.adminNote}</Text>}
           </View>
         );
       })}

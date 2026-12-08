@@ -28,9 +28,9 @@ export default function ScreenContainer({
   const { isDesktop, isWebDesktop } = useResponsive();
 
   return (
-    <View className="flex-1 w-full h-full bg-[#F6F5FC]">
+    <View className="flex-1 w-full h-full bg-brand-canvas">
       {isWebDesktop ? webHeader : null}
-      <SafeAreaView className="flex-1 bg-[#F6F5FC]" edges={["top", "left", "right"]}>
+      <SafeAreaView className="flex-1 bg-brand-canvas" edges={["top", "left", "right"]}>
         <View
           style={{
             flex: 1,

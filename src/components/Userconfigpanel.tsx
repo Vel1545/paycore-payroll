@@ -289,16 +289,16 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
 
   if (loading) {
     return (
-      <View className="bg-white border border-[#E7E4F5] rounded-3xl p-8 items-center">
+      <View className="bg-white border border-brand-border rounded-3xl p-8 items-center">
         <ActivityIndicator color="#5B4FD1" />
       </View>
     );
   }
   if (error) {
     return (
-      <View className="bg-white border border-[#E7E4F5] rounded-3xl p-6 items-center gap-3">
+      <View className="bg-white border border-brand-border rounded-3xl p-6 items-center gap-3">
         <Text style={fs(13, 11)} className="font-bold text-[#E4453C] text-center">{error}</Text>
-        <TouchableOpacity onPress={load} className="bg-[#5B4FD1] px-5 py-2.5 rounded-xl">
+        <TouchableOpacity onPress={load} className="bg-brand-primary px-5 py-2.5 rounded-xl">
           <Text className="text-white text-xs font-black">Try again</Text>
         </TouchableOpacity>
       </View>
@@ -306,14 +306,14 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
   }
   if (data && !data.hasConfig) {
     return (
-      <View className="bg-white border border-[#E7E4F5] rounded-3xl p-6 gap-4">
-        <Text style={fs(15, 12)} className="font-black text-[#1F1B3D] uppercase tracking-wider">Work settings</Text>
-        <Text style={fs(13, 11)} className="font-semibold text-[#7A76A6]">
+      <View className="bg-white border border-brand-border rounded-3xl p-6 gap-4">
+        <Text style={fs(15, 12)} className="font-black text-brand-dark uppercase tracking-wider">Work settings</Text>
+        <Text style={fs(13, 11)} className="font-semibold text-brand-muted">
           {data.name || empId} has no work settings yet (shift, grace time, yearly leave quota).
         </Text>
         <TouchableOpacity onPress={createRow} disabled={busy}
           style={{ width: isDesktop ? 260 : "100%" }}
-          className="bg-[#5B4FD1] py-3.5 rounded-xl items-center active:opacity-90">
+          className="bg-brand-primary py-3.5 rounded-xl items-center active:opacity-90">
           {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : (
             <Text style={fs(13, 11)} className="text-white font-black uppercase tracking-wider">Create work settings</Text>
           )}
@@ -330,8 +330,8 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
         const on = draft[f.key] === "true";
         return (
           <TouchableOpacity key={f.key} onPress={() => setDraft(d => ({ ...d, [f.key]: on ? "false" : "true" }))}
-            className="flex-row items-center justify-between bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3.5">
-            <Text style={fs(13, 11)} className="font-bold text-[#7A76A6]">{f.label}</Text>
+            className="flex-row items-center justify-between bg-brand-canvas border border-brand-border rounded-xl p-3.5">
+            <Text style={fs(13, 11)} className="font-bold text-brand-muted">{f.label}</Text>
             {on ? <CheckSquare size={18} color="#5B4FD1" /> : <Square size={18} color="#CBD5E1" />}
           </TouchableOpacity>
         );
@@ -339,10 +339,10 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
       if (f.kind === "select" || f.kind === "time") {
         const v = draft[f.key] ?? "";
         const set = (nv: string) => setDraft(d => ({ ...d, [f.key]: nv }));
-        const boxCls = "bg-white border border-[#5B4FD1]/40 rounded-xl p-3.5";
+        const boxCls = "bg-white border border-brand-primary/40 rounded-xl p-3.5";
         return (
           <View key={f.key} style={{ flexBasis: isDesktop ? "48%" : "100%", flexGrow: 1 }}>
-            <Text style={fs(12, 10)} className="font-bold text-[#7A76A6] uppercase mb-1.5">{f.label}</Text>
+            <Text style={fs(12, 10)} className="font-bold text-brand-muted uppercase mb-1.5">{f.label}</Text>
             {f.kind === "select" ? (
               <SelectField value={v} onChange={set} options={optionsWith(f, v)} title={f.label} searchable={false} boxClassName={boxCls} />
             ) : (
@@ -353,13 +353,13 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
       }
       return (
         <View key={f.key} style={{ flexBasis: isDesktop ? "48%" : "100%", flexGrow: 1 }}>
-          <Text style={fs(12, 10)} className="font-bold text-[#7A76A6] uppercase mb-1.5">{f.label}</Text>
+          <Text style={fs(12, 10)} className="font-bold text-brand-muted uppercase mb-1.5">{f.label}</Text>
           <TextInput value={draft[f.key] ?? ""} autoCapitalize="none"
             onChangeText={(v: string) => setDraft(d => ({ ...d, [f.key]: v }))}
             keyboardType={f.kind === "num" ? "decimal-pad" : "default"}
             multiline={f.kind === "json"}
             style={fs(14, 12)}
-            className="bg-white border border-[#5B4FD1]/40 rounded-xl p-3.5 font-bold text-[#1F1B3D]" />
+            className="bg-white border border-brand-primary/40 rounded-xl p-3.5 font-bold text-brand-dark" />
         </View>
       );
     }
@@ -369,39 +369,39 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
       : f.kind === "json" ? JSON.stringify(raw) : String(raw);
     return (
       <View key={f.key} style={{ flexBasis: isDesktop ? "48%" : "100%", flexGrow: 1 }}>
-        <Text style={fs(12, 10)} className="font-bold text-[#7A76A6] uppercase mb-1.5">{f.label}</Text>
-        <View className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-xl p-3.5">
-          <Text style={fs(14, 12)} className="font-bold text-[#1F1B3D]">{shown}</Text>
+        <Text style={fs(12, 10)} className="font-bold text-brand-muted uppercase mb-1.5">{f.label}</Text>
+        <View className="bg-brand-canvas border border-brand-border rounded-xl p-3.5">
+          <Text style={fs(14, 12)} className="font-bold text-brand-dark">{shown}</Text>
         </View>
       </View>
     );
   };
 
   return (
-    <View className="bg-white border border-[#E7E4F5] rounded-3xl p-6 md:p-7 gap-5">
+    <View className="bg-white border border-brand-border rounded-3xl p-6 md:p-7 gap-5">
       <View className="flex-row justify-between items-center pb-3 border-b border-slate-100">
         <View className="flex-1 pr-3">
-          <Text style={fs(15, 12)} className="font-black text-[#1F1B3D] uppercase tracking-wider">Work settings</Text>
-          <Text style={fs(13, 10)} className="font-bold text-[#7A76A6] mt-0.5">{data.name} • {empId}</Text>
+          <Text style={fs(15, 12)} className="font-black text-brand-dark uppercase tracking-wider">Work settings</Text>
+          <Text style={fs(13, 10)} className="font-bold text-brand-muted mt-0.5">{data.name} • {empId}</Text>
         </View>
         <Clock size={isDesktop ? 20 : 18} color="#5B4FD1" />
       </View>
 
       {GROUPS.map(g => (
         <View key={g.title} className="gap-3">
-          <Text style={fs(12, 10)} className="font-black text-[#5B4FD1] uppercase tracking-wider">{g.title}</Text>
+          <Text style={fs(12, 10)} className="font-black text-brand-primary uppercase tracking-wider">{g.title}</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>{g.fields.map(renderField)}</View>
         </View>
       ))}
 
       {data.balances ? (
         <View className="gap-3">
-          <Text style={fs(12, 10)} className="font-black text-[#5B4FD1] uppercase tracking-wider">Current balances (view only)</Text>
+          <Text style={fs(12, 10)} className="font-black text-brand-primary uppercase tracking-wider">Current balances (view only)</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             {Object.entries(data.balances).map(([k, v]) => (
-              <View key={k} className="bg-[#F6F5FC] border border-[#E7E4F5] rounded-2xl p-3.5 items-center" style={{ minWidth: 120, flexGrow: 1 }}>
-                <Text style={fs(12, 10)} className="font-bold text-[#7A76A6] text-center">{k}</Text>
-                <Text style={fs(18, 15)} className="font-black text-[#1F1B3D] mt-1">{v === null || v === undefined ? "-" : String(v)}</Text>
+              <View key={k} className="bg-brand-canvas border border-brand-border rounded-2xl p-3.5 items-center" style={{ minWidth: 120, flexGrow: 1 }}>
+                <Text style={fs(12, 10)} className="font-bold text-brand-muted text-center">{k}</Text>
+                <Text style={fs(18, 15)} className="font-black text-brand-dark mt-1">{v === null || v === undefined ? "-" : String(v)}</Text>
               </View>
             ))}
           </View>
@@ -417,12 +417,12 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
           <>
             <TouchableOpacity onPress={() => setEditing(false)} disabled={busy}
               style={isDesktop ? { width: 140, height: 48 } : { width: "100%", height: 48, flexGrow: 0, flexShrink: 0 }}
-              className="rounded-xl items-center justify-center border border-[#E7E4F5]">
-              <Text style={fs(13, 11)} className="text-[#1F1B3D] font-black uppercase tracking-wider">Cancel</Text>
+              className="rounded-xl items-center justify-center border border-brand-border">
+              <Text style={fs(13, 11)} className="text-brand-dark font-black uppercase tracking-wider">Cancel</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={save} disabled={busy}
               style={isDesktop ? { width: 220, height: 48 } : { width: "100%", height: 48, flexGrow: 0, flexShrink: 0 }}
-              className="bg-[#5B4FD1] rounded-xl items-center justify-center active:opacity-90">
+              className="bg-brand-primary rounded-xl items-center justify-center active:opacity-90">
               {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : (
                 <Text style={fs(13, 11)} className="text-white font-black uppercase tracking-wider">Save work settings</Text>
               )}
@@ -431,7 +431,7 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
         ) : (
           <TouchableOpacity onPress={startEdit}
             style={{ width: isDesktop ? 260 : "100%" }}
-            className="bg-[#5B4FD1] py-3.5 rounded-xl items-center active:opacity-90">
+            className="bg-brand-primary py-3.5 rounded-xl items-center active:opacity-90">
             <Text style={fs(13, 11)} className="text-white font-black uppercase tracking-wider">Edit work settings</Text>
           </TouchableOpacity>
         )}
