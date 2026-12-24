@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import {
   View,
-  Text,
   TouchableOpacity,
   TextInput,
   ScrollView,
@@ -11,27 +10,38 @@ import {
   Switch,
   ActivityIndicator,
   useWindowDimensions,
-  FlatList
+  FlatList,
+  Pressable
 } from "react-native";
 import CrossPlatformDatePicker from "../components/CrossPlatformDatePicker";
 import MonthFilter from "../components/MonthFilter";
 import UserManagementDesktop from "../components/web/UserManagementDesktop";
+import { checkUserForm, cleanMobile, problemsText } from "../utils/requiredFields";
+import OverallDashboard, { DashboardHeroControls } from "../components/adminHub/OverallDashboard";
 import { LinearGradient } from "expo-linear-gradient";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Text } from "../components/ui/AppText";
+import ScreenContainer from "../components/ScreenContainer";
+import { alpha, useBrand } from "../theme/brandTheme";
+import { finish, RADIUS } from "../theme/finish";
+import { fontFamilyFor } from "../theme/fonts";
+import { useTabBarSpace } from "../hooks/useTabBarSpace";
 import {
   Users, ArrowRight, ChevronLeft,
   Search, Navigation, ChevronRight,
   Landmark,  Edit3,
   UserPlus, X, ClipboardList, BarChart3, FileSpreadsheet, ShieldCheck, CalendarDays,
-  ChevronDown,CalendarOff, Database
+  ChevronDown,CalendarOff, Database, CalendarCheck, Settings
 } from "lucide-react-native";
 import { BASE_HOST } from "../constants/config";
 import { UserSession } from "../services/UserSession";
+import { AccessFeature, canEdit, canView, useAccessVersion } from "../services/Access";
 import UserConfigPanel from "../components/Userconfigpanel";
-import WeekOffApprovalsPanel from "../components/Weekoffapprovalspanel";
-import { Badge, Btn, WebPageHeader, ui } from "../components/web/webUi";
+import WeekOffApprovalsPanel, { WeekOffHeroTabs, type WeekOffFilter } from "../components/Weekoffapprovalspanel";
 
 interface AdminHubScreenProps {
   navigation: any;
+  route?: any;
 }
 
 export type RoleType = "EMPLOYEE" | "MANAGER" | "ADMIN";
@@ -143,18 +153,184 @@ const NativeDropdown = ({ label, selectedValue, options, onSelect, isDesktop }: 
   );
 };
 
-export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
+// ==========================================
+// ADMIN MODULE MENU
+// ==========================================
+type ModuleKey =
+  | "users" | "onboarding" | "policy" | "userReports"
+  | "daily" | "monthly" | "weekoff" | "leavePolicy" | "dashboard"
+  | "reports" | "backups" | "companySettings";
+
+const MODULE_SECTIONS: {
+  key: string;
+  title: string;
+  /** feature = what the person needs at least VIEW on (Company Settings > Modules & Access) to see the card */
+  items: { key: ModuleKey; feature: AccessFeature; title: string; desc: string; color: string; icon: any }[];
+}[] = [
+  {
+    key: "people",
+    title: "People",
+    items: [
+      { key: "users", feature: "EMPLOYEES", title: "Add / Edit User", desc: "Manage directory, salaries & roles", color: "#059669", icon: Users },
+      { key: "onboarding", feature: "ONBOARDING", title: "Onboarding", desc: "Generate secure links & review submissions", color: "#4F46E5", icon: UserPlus },
+      { key: "policy", feature: "HR_POLICY", title: "Policy Acceptance", desc: "New joiners: welcome mail & signed policies", color: "#7C3AED", icon: ShieldCheck },
+      { key: "userReports", feature: "EMPLOYEES", title: "User Reports", desc: "Shift rosters & statutory configs", color: "#C026D3", icon: FileSpreadsheet },
+    ],
+  },
+  {
+    key: "attendance",
+    title: "Attendance",
+    items: [
+      { key: "daily", feature: "DAILY_ATTENDANCE", title: "Daily Attendance", desc: "Check-ins, leaves, permissions & penalties for a day", color: "#0D9488", icon: ClipboardList },
+      { key: "monthly", feature: "MONTHLY_ATTENDANCE", title: "Monthly Attendance", desc: "Every employee, day by day, with monthly totals", color: "#0891B2", icon: CalendarDays },
+      { key: "weekoff", feature: "WEEKOFF_APPROVALS", title: "Week-off Approvals", desc: "Approve or reject flexible week-off requests", color: "#EA580C", icon: CalendarOff },
+      { key: "leavePolicy", feature: "LEAVE_POLICY", title: "Leave Policy", desc: "Yearly or cycle leave credit & each employee's balances", color: "#16A34A", icon: CalendarCheck },
+      { key: "dashboard", feature: "DAILY_ATTENDANCE", title: "Overall Dashboard", desc: "Real-time attendance metrics & pulse", color: "#2563EB", icon: BarChart3 },
+    ],
+  },
+  {
+    key: "data",
+    title: "Reports & data",
+    items: [
+      { key: "reports", feature: "REPORTS", title: "Download Reports", desc: "Export employee master records & audit sheets", color: "#D97706", icon: Landmark },
+      { key: "backups", feature: "DATA_BACKUPS", title: "Old Data & Backups", desc: "Location & punch data: backup to S3, then delete", color: "#E11D48", icon: Database },
+    ],
+  },
+  {
+    key: "settings",
+    title: "Settings",
+    items: [
+      { key: "companySettings", feature: "COMPANY_SETTINGS", title: "Company Settings", desc: "Modules your company uses & what each role can do", color: "#475569", icon: Settings },
+    ],
+  },
+];
+
+// White card in the company theme: tinted icon tile in the module colour, title, one-line description, arrow.
+// Hover / press lifts it and shows the module colour.
+const ModuleCard = ({
+  width,
+  title,
+  desc,
+  color,
+  icon: Icon,
+  onPress,
+}: {
+  width: any;
+  title: string;
+  desc: string;
+  color: string;
+  icon: any;
+  onPress: () => void;
+}) => {
+  const bt = useBrand();
+  const f = finish(bt);
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      style={(s: any) => {
+        const lit = s.hovered || s.pressed;
+        return [
+          {
+            width,
+            backgroundColor: bt.card,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: lit ? alpha(color, 0.4) : f.hairline,
+            padding: 18,
+            transform: [{ translateY: s.hovered ? -2 : 0 }],
+          },
+          f.card,
+          lit ? { boxShadow: `0 1px 2px ${alpha(bt.heroDeep, 0.05)}, 0 18px 32px -16px ${alpha(color, 0.5)}` } : null,
+          Platform.OS === "web" ? ({ transition: "all 160ms ease", cursor: "pointer" } as any) : null,
+        ];
+      }}
+    >
+      {(s: any) => {
+        const lit = s.hovered || s.pressed;
+        return (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+            <LinearGradient
+              colors={[alpha(color, 0.18), alpha(color, 0.07)]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{ width: 48, height: 48, borderRadius: RADIUS.tile, borderWidth: 1, borderColor: alpha(color, 0.18), alignItems: "center", justifyContent: "center" }}
+            >
+              <Icon size={21} color={color} />
+            </LinearGradient>
+            <View style={{ flex: 1, minHeight: 44, justifyContent: "center" }}>
+              <Text style={{ fontSize: 15, fontWeight: "800", color: bt.dark }} numberOfLines={1}>
+                {title}
+              </Text>
+              <Text style={{ fontSize: 12.5, fontWeight: "500", color: bt.muted, marginTop: 3, lineHeight: 18 }} numberOfLines={2}>
+                {desc}
+              </Text>
+            </View>
+            <View
+              style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: lit ? color : bt.canvas }}
+            >
+              <ArrowRight size={15} color={lit ? "#FFFFFF" : color} strokeWidth={2.5} />
+            </View>
+          </View>
+        );
+      }}
+    </Pressable>
+  );
+};
+
+export default function AdminHubScreen({ navigation, route }: AdminHubScreenProps) {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
   const isWebDesktop = Platform.OS === "web" && isDesktop;
+  const bt = useBrand();
+  const f = finish(bt);
+  const tabSpace = useTabBarSpace();
+  // text boxes in the company font (bold, like the old font-bold class)
+  const inputFont = { fontFamily: fontFamilyFor(bt.font, "700"), fontWeight: "normal" as const };
   // Three module cards per row on a wide laptop/PC window
   const moduleCardWidth: any = isWebDesktop && width >= 1280 ? "calc(33.33% - 11px)" : isDesktop ? "48%" : "100%";
 
   // Admin / Super Admin only (the server checks the role again)
   const sessionRole = String(UserSession.role || "").toUpperCase().replace(/[\s-]+/g, "_");
-  const canManageWork = sessionRole === "ADMIN" || sessionRole === "SUPER_ADMIN";
+  // Company Settings > Modules & Access: cards need VIEW, add / edit / holiday buttons need EDIT
+  useAccessVersion(); // re-render when the access levels change while this page is open
+  const canEditPeople = canEdit("EMPLOYEES");
+  const canAnnounceHoliday = canEdit("HOLIDAYS");
+  const canManageWork = (sessionRole === "ADMIN" || sessionRole === "SUPER_ADMIN") && canEditPeople;
+  const VIEW_FEATURE: Record<"users" | "dashboard" | "weekoff", AccessFeature> = {
+    users: "EMPLOYEES", dashboard: "DAILY_ATTENDANCE", weekoff: "WEEKOFF_APPROVALS",
+  };
 
   const [adminView, setAdminView] = useState<"menu" | "users" | "dashboard" | "weekoff">("menu");
+  const [moduleQuery, setModuleQuery] = useState("");
+
+  // Opened from the Reports Hub ("Go to") with { view: "weekoff" }: open that panel, then forget the param
+  const paramView: string | undefined = route?.params?.view;
+  useEffect(() => {
+    if (paramView !== "weekoff" && paramView !== "dashboard" && paramView !== "users") return;
+    if (!canView(VIEW_FEATURE[paramView])) return;
+    setAdminView(paramView);
+    navigation?.setParams?.({ view: undefined, tab: undefined, month: undefined, date: undefined });
+  }, [paramView, navigation]);
+
+  // Where each module card goes (unchanged destinations)
+  const openModule = (key: ModuleKey) => {
+    switch (key) {
+      case "users": return setAdminView("users");
+      case "dashboard": return setAdminView("dashboard");
+      case "weekoff": return setAdminView("weekoff");
+      case "onboarding": return navigation.navigate("AdminOnboardingSubmissions");
+      case "policy": return navigation.navigate("PolicyAcceptanceReport");
+      case "backups": return navigation.navigate("DataRetention");
+      case "leavePolicy": return navigation.navigate("LeavePolicy");
+      case "reports": return navigation.navigate("AdminReports", { initialTab: "reports" });
+      case "daily": return navigation.navigate("AttendanceAuditTabs");
+      case "monthly": return navigation.navigate("MonthlyAttendance");
+      case "userReports": return navigation.navigate("UserDirectory");
+      case "companySettings": return navigation.navigate("CompanySettings");
+    }
+  };
 
   const [usersList, setUsersList] = useState<UserItem[]>([]);
   const [selectedUserEmpId, setSelectedUserEmpId] = useState<string>("");
@@ -169,6 +345,11 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
   const [formEmail, setFormEmail] = useState("");
   const [formMobile, setFormMobile] = useState("");
   const [formRole, setFormRole] = useState<RoleType>("EMPLOYEE");
+  // the role the edited user already has: kept selectable when it is not one of the three choices
+  const [formOriginalRole, setFormOriginalRole] = useState("");
+  const roleChoices = (["EMPLOYEE", "MANAGER", "ADMIN"] as string[]).concat(
+    isEditingUser && formOriginalRole && !["EMPLOYEE", "MANAGER", "ADMIN"].includes(formOriginalRole.toUpperCase()) ? [formOriginalRole] : [],
+  );
   const [formActive, setFormActive] = useState(true);
   const [savingUser, setSavingUser] = useState(false);
 
@@ -200,13 +381,42 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
   ];
 
   const statusOptions = [
-    { label: "All Status Types", value: "ALL" },
+    { label: "All", value: "ALL" },
     { label: "Present", value: "PRESENT" },
     { label: "Leave", value: "LEAVE" },
     { label: "Permission", value: "PERMISSION" },
-    { label: "On Duty (OD)", value: "OD" },
-    { label: "Absent / Unpaid", value: "ABSENT" },
+    { label: "On duty", value: "OD" },
+    { label: "Absent", value: "ABSENT" },
   ];
+
+  // Real department names (from today's attendance list); the fixed list above is only a fallback
+  const [realDepts, setRealDepts] = useState<string[]>([]);
+  const [metricsUpdatedAt, setMetricsUpdatedAt] = useState<Date | null>(null);
+  const deptOptions = realDepts.length
+    ? [{ label: "All", value: "All Departments" }, ...realDepts.map((d) => ({ label: d, value: d }))]
+    : departmentOptions.map((o) => (o.value === "All Departments" ? { ...o, label: "All" } : o));
+
+  useEffect(() => {
+    if (adminView !== "dashboard" || realDepts.length) return;
+    (async () => {
+      try {
+        const day = formatDateToIso(new Date());
+        const res = await fetch(`${ATTENDANCE_API_URL}/audit-summary?fromDate=${day}&toDate=${day}&empId=ALL&department=ALL`, {
+          headers: DEFAULT_HEADERS,
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        const names = new Set<string>();
+        [...(json.attendanceList || []), ...(json.leaveList || [])].forEach((r: any) => {
+          const d = String(r?.department || "").trim();
+          if (d) names.add(d);
+        });
+        if (names.size) setRealDepts([...names].sort((a, b) => a.localeCompare(b)));
+      } catch {
+        /* keep the fallback list */
+      }
+    })();
+  }, [adminView]);
 
   const formatDateToIso = (d: any) => {
     if (!d) return new Date().toISOString().split("T")[0];
@@ -220,7 +430,15 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
     return new Date().toISOString().split("T")[0];
   };
 
+  // week-off view: the tabs sit in the header, the list below
+  const [weekOffFilter, setWeekOffFilter] = useState<WeekOffFilter>("PENDING");
+  const [weekOffReload, setWeekOffReload] = useState(0);
+  const [weekOffCount, setWeekOffCount] = useState<number | null>(null);
+  const [weekOffLoading, setWeekOffLoading] = useState(false);
+
+  const metricsSeq = React.useRef(0);
   const fetchWorkforceMetrics = async () => {
+    const my = ++metricsSeq.current; // a newer filter's request wins over a slower older one
     try {
       setLoadingMetrics(true);
       const formattedDate = formatDateToIso(dashboardStartDate);
@@ -235,6 +453,7 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
       });
       if (res.ok) {
         const data = await res.json();
+        if (my !== metricsSeq.current) return;
         setWorkforce({
           total: data.total || 0,
           present: data.present || 0,
@@ -246,11 +465,12 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
           permissionCount: data.permissionCount || 0,
           permissionPercentage: data.permissionPercentage || 0,
         });
+        setMetricsUpdatedAt(new Date());
       }
     } catch (e) {
       console.warn("Could not fetch workforce dashboard metrics:", e);
     } finally {
-      setLoadingMetrics(false);
+      if (my === metricsSeq.current) setLoadingMetrics(false);
     }
   };
 
@@ -296,6 +516,7 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
     setFormEmail("");
     setFormMobile("");
     setFormRole("EMPLOYEE");
+    setFormOriginalRole("");
     setFormActive(true);
     setShowUserModal(true);
   };
@@ -307,16 +528,23 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
     setFormEmail(user.email);
     setFormMobile(user.mobileNumber || "");
     setFormRole(user.role || "EMPLOYEE");
+    setFormOriginalRole(String(user.role || ""));
     setFormActive(user.active ?? true);
     setShowUserModal(true);
   };
 
   const handleSaveUser = async () => {
-    if (!formFullName.trim() || !formEmail.trim() || (!isEditingUser && !formEmpId.trim())) {
-      const msg = "Please enter Employee ID, Full Name, and Official Email.";
-      Platform.OS === "web" ? window.alert(msg) : Alert.alert("Required Fields", msg);
+    // every mandatory field is checked before anything is sent (src/utils/requiredFields.ts)
+    const problems = checkUserForm({
+      empId: formEmpId, fullName: formFullName, email: formEmail, mobile: formMobile, role: formRole, creating: !isEditingUser,
+      keepRole: isEditingUser ? formOriginalRole : undefined,
+    });
+    if (problems.length) {
+      const msg = problemsText(problems);
+      Platform.OS === "web" ? window.alert(msg) : Alert.alert("Required fields", msg);
       return;
     }
+    const mobile = cleanMobile(formMobile);   // stored as 10 digits, no spaces
 
     setSavingUser(true);
     try {
@@ -326,8 +554,8 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
 
       const method = isEditingUser ? "PUT" : "POST";
       const payload = isEditingUser
-        ? { fullName: formFullName.trim(), email: formEmail.trim(), mobileNumber: formMobile.trim(), role: formRole, active: formActive }
-        : { empId: formEmpId.trim().toUpperCase(), fullName: formFullName.trim(), email: formEmail.trim(), mobileNumber: formMobile.trim(), role: formRole };
+        ? { fullName: formFullName.trim(), email: formEmail.trim(), mobileNumber: mobile, role: formRole, active: formActive }
+        : { empId: formEmpId.trim().toUpperCase(), fullName: formFullName.trim(), email: formEmail.trim(), mobileNumber: mobile, role: formRole };
 
       const res = await fetch(url, {
         method,
@@ -374,6 +602,7 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
         subTab={userSubTab}
         onSubTab={setUserSubTab}
         canManageWork={canManageWork}
+        canEdit={canEditPeople}
         adminEmpId={String(UserSession.empId || "")}
         onBack={() => setAdminView("menu")}
         onAdd={handleOpenAddModal}
@@ -388,6 +617,7 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
           email: formEmail,
           mobile: formMobile,
           role: formRole,
+          roleChoices,
           active: formActive,
           setEmpId: setFormEmpId,
           setFullName: setFormFullName,
@@ -402,583 +632,295 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
     );
   }
 
-  return (
-    <View className="flex-1 bg-[#F4F6F9]">
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        // phones: extra bottom room so the floating tab bar (with the fingerprint button) never covers the last buttons
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: isDesktop ? 120 : 200 }}
-        className="flex-1"
-      >
-        {/* 1. HERO HEADER */}
-        {isWebDesktop ? <WebPageHeader title={adminView === "menu" ? "Team Hub" : adminView === "dashboard" ? "Overall dashboard" : adminView === "weekoff" ? "Week-off approvals" : "Users"} subtitle="Human capital command center" onBack={() => { if (adminView !== "menu") { setAdminView("menu"); } else { navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate("Home"); } }}><Btn label="Announce holiday" variant="secondary" onPress={() => navigation?.navigate("AdminHolidays")} icon={<CalendarOff size={15} color={ui.color.ink} />} /><Badge label="Admin role" tone="success" /></WebPageHeader> : null}
-        {!isWebDesktop && (
-        <LinearGradient
-          colors={["#4F46E5", "#6366F1", "#818CF8"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={isWebDesktop ? { paddingTop: 20, paddingBottom: 24, paddingHorizontal: 40 } : { paddingTop: 44, paddingBottom: 36, paddingHorizontal: 24 }}
-          className="relative overflow-hidden shadow-xl shadow-indigo-950/25 rounded-b-[36px] mb-6"
-        >
-          <View className="absolute -top-12 -right-12 w-56 h-56 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-          <View className="absolute bottom-0 left-10 w-44 h-44 rounded-full bg-indigo-900/20 blur-2xl pointer-events-none" />
+  // ---------- look (TL finish, company theme) ----------
+  const viewTitle = adminView === "menu" ? "Team Hub" : adminView === "dashboard" ? "Overall dashboard" : adminView === "weekoff" ? "Week-off approvals" : "Users";
+  const goBack = () => {
+    if (adminView !== "menu") setAdminView("menu");
+    else navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate("Home");
+  };
+  const glass = { borderWidth: 1, borderColor: "rgba(255,255,255,0.2)", backgroundColor: "rgba(255,255,255,0.10)" };
+  const glassBtn = (s: any) => [
+    { height: 44, borderRadius: 14, paddingHorizontal: 14, flexDirection: "row" as const, alignItems: "center" as const, justifyContent: "center" as const, gap: 7 },
+    glass,
+    s?.hovered ? { backgroundColor: "rgba(255,255,255,0.18)" } : null,
+  ];
 
-          <View className="max-w-6xl web:lg:max-w-page mx-auto w-full">
-            <View className="flex-row items-center justify-between mb-6">
-              <TouchableOpacity
-                onPress={() => {
-                  if (adminView !== "menu") {
-                    setAdminView("menu");
-                  } else {
-                    navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate("Home");
-                  }
-                }}
-                style={{ width: 44, height: 44 }}
-                className="bg-white/15 border border-white/25 rounded-2xl items-center justify-center active:opacity-80 shadow-xs"
-              >
-                <ChevronLeft size={20} color="#FFFFFF" />
-              </TouchableOpacity>
+  const backBtn = (
+    <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={adminView === "menu" ? "Back" : "Back to Team Hub"}
+      style={(s: any) => [...glassBtn(s), { width: isWebDesktop ? 48 : 44, height: isWebDesktop ? 48 : 44, paddingHorizontal: 0 }]}>
+      <ChevronLeft size={20} color="#FFFFFF" />
+    </Pressable>
+  );
+  const holidayBtn = canAnnounceHoliday ? (
+    <Pressable onPress={() => navigation?.navigate("AdminHolidays")} accessibilityRole="button" accessibilityLabel="Announce holiday"
+      style={(s: any) => [...glassBtn(s), !isWebDesktop ? { height: 36, borderRadius: 999, paddingHorizontal: 12, gap: 6 } : null]}>
+      <CalendarOff size={isWebDesktop ? 16 : 13} color="#FFFFFF" />
+      <Text style={{ fontSize: isWebDesktop ? 13.5 : 11.5, fontWeight: "700", color: "#FFFFFF" }}>{isWebDesktop ? "Announce holiday" : "Holiday"}</Text>
+    </Pressable>
+  ) : null;
+  const rolePill = (
+    <View style={{ height: isWebDesktop ? 44 : 36, borderRadius: 999, paddingHorizontal: isWebDesktop ? 14 : 12, flexDirection: "row", alignItems: "center", gap: 6,
+      borderWidth: 1, borderColor: "rgba(110,231,183,0.35)", backgroundColor: "rgba(16,185,129,0.18)" }}>
+      <ShieldCheck size={isWebDesktop ? 15 : 13} color="#6EE7B7" />
+      <Text style={{ fontSize: isWebDesktop ? 12.5 : 11.5, fontWeight: "700", color: "#D1FAE5" }}>Admin role</Text>
+    </View>
+  );
+  const heroTitle = (
+    <View style={{ flex: isWebDesktop ? 1 : undefined, minWidth: 0 }}>
+      <Text style={{ fontSize: isWebDesktop ? 28 : 24, lineHeight: isWebDesktop ? 34 : 30, fontWeight: "800", letterSpacing: -0.5, color: "#FFFFFF" }} numberOfLines={1}>{viewTitle}</Text>
+      {adminView === "menu" ? (
+        <Text style={{ fontSize: 13, fontWeight: "500", color: "rgba(255,255,255,0.74)", marginTop: 2 }} numberOfLines={1}>Human capital command center</Text>
+      ) : (
+        <Pressable onPress={() => setAdminView("menu")} accessibilityRole="link" style={{ flexDirection: "row", alignItems: "center", gap: 2, marginTop: 2, alignSelf: "flex-start" }}>
+          <Text style={{ fontSize: 13, fontWeight: "600", color: "rgba(255,255,255,0.78)" }}>Team Hub</Text>
+          <ChevronRight size={13} color="rgba(255,255,255,0.6)" />
+          <Text style={{ fontSize: 13, fontWeight: "500", color: "rgba(255,255,255,0.6)" }} numberOfLines={1}>{viewTitle}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
 
-              <View className="flex-row items-center gap-2">
-  <TouchableOpacity
-    onPress={() => navigation?.navigate("AdminHolidays")}
-    activeOpacity={0.85}
-    className="bg-white/15 border border-white/25 px-3.5 py-1.5 rounded-full flex-row items-center gap-1.5 active:opacity-80"
-  >
-    <CalendarOff size={13} color="#FFFFFF" />
-    <Text className="text-[10px] font-black text-white uppercase tracking-wider">Announce Holiday</Text>
-  </TouchableOpacity>
-
-  <View className="bg-emerald-500/20 border border-emerald-400/30 px-3.5 py-1.5 rounded-full flex-row items-center gap-1.5">
-    <ShieldCheck size={13} color="#34D399" />
-    <Text className="text-[10px] font-black text-emerald-200 uppercase tracking-wider">ADMIN ROLE</Text>
-  </View>
-</View>
-            </View>
-
-            <View className="mt-1">
-              <Text className="text-2xl md:text-3xl font-black text-white tracking-tight">
-                {adminView === "menu" ? "Team Hub" : `Admin • ${adminView.toUpperCase()}`}
-              </Text>
-              <Text className="text-xs font-bold text-purple-200 mt-1 uppercase tracking-wider">
-                Human Capital Command Center
-              </Text>
-            </View>
+  // gradient header: full-bleed on the phone, a rounded card on the website.
+  // Its bottom padding leaves room for the card that floats over it (menu search, dashboard figures, week-off list).
+  const dashboardDay = dashboardStartDate instanceof Date ? dashboardStartDate : new Date(dashboardStartDate);
+  const heroPadBottom = isWebDesktop
+    ? ({ menu: 92, dashboard: 108, weekoff: 92 } as Record<string, number>)[adminView] ?? 26
+    : ({ menu: 80, dashboard: 92, weekoff: 80 } as Record<string, number>)[adminView] ?? 24;
+  const heroBox = (
+    <LinearGradient
+      colors={f.heroGradient}
+      locations={[0, 0.55, 1]}
+      start={{ x: 0.15, y: 0 }}
+      end={{ x: 0.85, y: 1 }}
+      style={
+        isWebDesktop
+          ? { borderRadius: 28, paddingTop: 26, paddingBottom: heroPadBottom, paddingHorizontal: 26, overflow: "hidden" }
+          : { paddingTop: 14, paddingBottom: heroPadBottom, paddingHorizontal: 18, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, overflow: "hidden" }
+      }
+    >
+      <LinearGradient pointerEvents="none" colors={[alpha(bt.accent, 0.24), alpha(bt.accent, 0)]} start={{ x: 1, y: 0 }} end={{ x: 0.5, y: 0.8 }}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
+      {isWebDesktop ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 16 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 16, flex: 1, minWidth: 300 }}>
+            {backBtn}
+            {heroTitle}
           </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            {holidayBtn}
+            {rolePill}
+          </View>
+        </View>
+      ) : (
+        <>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            {backBtn}
+            <View style={{ flex: 1 }} />
+            {holidayBtn}
+            {rolePill}
+          </View>
+          <View style={{ marginTop: 16 }}>{heroTitle}</View>
+        </>
+      )}
+      {adminView === "dashboard" ? (
+        <DashboardHeroControls
+          date={dashboardDay}
+          onDateChange={(d) => { setDashboardStartDate(d); setDashboardEndDate(d); }}
+          loading={loadingMetrics}
+          updatedAt={metricsUpdatedAt}
+          onRefresh={fetchWorkforceMetrics}
+          wide={isWebDesktop}
+        />
+      ) : null}
+      {adminView === "weekoff" ? (
+        <WeekOffHeroTabs
+          filter={weekOffFilter}
+          onFilterChange={(v) => { setWeekOffFilter(v); setWeekOffCount(null); }}
+          count={weekOffCount}
+          loading={weekOffLoading}
+          onRefresh={() => setWeekOffReload((n) => n + 1)}
+          wide={isWebDesktop}
+        />
+      ) : null}
+    </LinearGradient>
+  );
+
+  // ---------- module menu ----------
+  const q = moduleQuery.trim().toLowerCase();
+  const sections = MODULE_SECTIONS.map((sec) => ({
+    ...sec,
+    items: sec.items.filter((m) => canView(m.feature)
+      && (!q || m.title.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q))),
+  })).filter((sec) => sec.items.length > 0);
+  const nothingAllowed = !MODULE_SECTIONS.some((sec) => sec.items.some((m) => canView(m.feature)));
+  const moduleCount = MODULE_SECTIONS.reduce((n, sec) => n + sec.items.filter((m) => canView(m.feature)).length, 0);
+
+  // floats over the bottom of the header: heading + module search
+  const menuFloat = (
+    <View style={[{ marginTop: isWebDesktop ? -66 : -58, marginHorizontal: isWebDesktop ? 18 : 16, padding: isWebDesktop ? 18 : 14, borderRadius: RADIUS.card, backgroundColor: bt.card,
+      flexDirection: isDesktop ? "row" : "column", alignItems: isDesktop ? "center" : "stretch", gap: isDesktop ? 16 : 12 }, f.float]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 14, flex: isDesktop ? 1 : undefined }}>
+        <LinearGradient colors={[bt.primary, bt.primaryDark]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          style={[{ width: 48, height: 48, borderRadius: RADIUS.tile, alignItems: "center", justifyContent: "center" }, f.primaryGlow]}>
+          <Settings size={21} color="#FFFFFF" />
         </LinearGradient>
-        )}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: isDesktop ? 18 : 16.5, fontWeight: "800", color: bt.dark, letterSpacing: -0.2 }}>
+            Administration{moduleCount ? <Text style={{ fontSize: 13, fontWeight: "700", color: bt.primary }}>  · {moduleCount} modules</Text> : null}
+          </Text>
+          <Text style={{ fontSize: 12.5, fontWeight: "500", color: bt.muted, marginTop: 2 }} numberOfLines={2}>
+            Choose a module to manage people, attendance and company data.
+          </Text>
+        </View>
+      </View>
+      <View style={{ width: isDesktop ? 320 : "100%", height: 46, borderRadius: 14, borderWidth: 1, borderColor: bt.border, backgroundColor: bt.canvas, flexDirection: "row", alignItems: "center", paddingHorizontal: 14 }}>
+        <Search size={16} color={bt.low} />
+        <TextInput
+          value={moduleQuery}
+          onChangeText={setModuleQuery}
+          placeholder="Search modules"
+          placeholderTextColor={bt.low}
+          style={[{ flex: 1, marginLeft: 9, fontSize: 14, color: bt.dark, fontFamily: fontFamilyFor(bt.font, "600") }, Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null]}
+        />
+        {moduleQuery ? (
+          <TouchableOpacity onPress={() => setModuleQuery("")} accessibilityLabel="Clear search">
+            <X size={15} color={bt.muted} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    </View>
+  );
 
-        {adminView !== "menu" && !isWebDesktop && (
-          <View className="max-w-6xl web:lg:max-w-page mt-1 mx-auto w-full px-5 md:px-10 mb-4">
-            <TouchableOpacity
-              onPress={() => setAdminView("menu")}
-              className="flex-row items-center gap-2 bg-brand-cardTint px-4 py-2.5 rounded-2xl self-start border border-brand-primary/20 shadow-xs"
-            >
-              <ChevronLeft size={16} color="#5B4FD1" />
-              <Text className="text-xs font-black text-brand-primary uppercase">Back to Admin Hub Menu</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+  const emptyNote = (title: string, text: string) => (
+    <View style={[{ paddingVertical: 36, paddingHorizontal: 20, alignItems: "center", borderRadius: RADIUS.card, backgroundColor: bt.card }, f.card]}>
+      <View style={{ width: 52, height: 52, borderRadius: 17, backgroundColor: bt.cardTint, alignItems: "center", justifyContent: "center", marginBottom: 12 }}>
+        <Search size={21} color={bt.primary} />
+      </View>
+      <Text style={{ fontSize: 15, fontWeight: "800", color: bt.dark }}>{title}</Text>
+      <Text style={{ fontSize: 12.5, fontWeight: "500", color: bt.muted, marginTop: 4, textAlign: "center" }}>{text}</Text>
+    </View>
+  );
 
-        {/* 2. MAIN CONTAINER BODY */}
-        <View className="max-w-6xl web:lg:max-w-page mx-auto w-full px-5 md:px-10 web:lg:mt-6">
+  const content = (
+    <>
+      {heroBox}
+      {adminView === "menu" ? menuFloat : null}
 
+      <View style={{ marginTop: adminView === "menu" ? 26 : adminView === "dashboard" || adminView === "weekoff" ? 0 : 20, paddingHorizontal: isWebDesktop ? 0 : 16 }}>
           {/* MENU VIEW */}
           {adminView === "menu" && (
-            <View className="gap-4">
-              <Text style={{ fontSize: isDesktop ? 18 : 16 }} className="font-black text-brand-dark mb-1 mt-5">
-                Select an Administration Module
-              </Text>
+            <View style={{ gap: 28 }}>
+              {nothingAllowed
+                ? emptyNote("No admin modules for your role", "Ask your admin to give your role access in Company Settings › Modules & Access.")
+                : sections.length === 0
+                  ? emptyNote(`No module matches “${moduleQuery.trim()}”`, "Try another word, e.g. attendance, report or user.")
+                  : null}
 
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
-                {/* Onboarding */}
-                <TouchableOpacity
-                  onPress={() => navigation.navigate("AdminOnboardingSubmissions")}
-                  activeOpacity={0.85}
-                  className="overflow-hidden rounded-[24px] border border-indigo-200/80"
-                  style={{ width: moduleCardWidth, minHeight: 140 }}
-                >
-                  <LinearGradient colors={["#F8F7FF", "#EEEDFE", "#E2E0FD"]} style={{ minHeight: 140, padding: 20 }}>
-                    <View className="flex-row items-center justify-between">
-                      <View className="flex-row items-center gap-3.5 flex-1 pr-3">
-                        <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: "#EEEDFE", borderWidth: 1, borderColor: "#D4D2FC" }} className="items-center justify-center">
-                          <UserPlus size={22} color="#5B4FD1" />
-                        </View>
-                        <Text style={{ fontSize: isDesktop ? 18 : 16 }} className="font-black text-brand-dark tracking-tight">Onboarding</Text>
-                      </View>
-                      <View style={{ width: 54, height: 34, borderRadius: 17, backgroundColor: "#4F46E5", alignItems: "center", justifyContent: "center" }}>
-                        <ArrowRight size={20} color="#FFFFFF" strokeWidth={3} />
-                      </View>
+              {sections.map((sec) => (
+                <View key={sec.key}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 }}>
+                    <Text style={{ fontSize: 11.5, fontWeight: "800", color: bt.muted, textTransform: "uppercase", letterSpacing: 0.8 }}>{sec.title}</Text>
+                    <View style={{ minWidth: 22, paddingHorizontal: 7, height: 20, borderRadius: 10, backgroundColor: bt.cardTint, alignItems: "center", justifyContent: "center" }}>
+                      <Text style={{ fontSize: 10.5, fontWeight: "800", color: bt.primary }}>{sec.items.length}</Text>
                     </View>
-                    <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="font-semibold text-brand-muted mt-3">Generate secure links & review submissions</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-
-                {/* Policy acceptance (new joiners) */}
-                <TouchableOpacity
-                  onPress={() => navigation.navigate("PolicyAcceptanceReport")}
-                  activeOpacity={0.85}
-                  className="overflow-hidden rounded-[24px] border border-indigo-200/80"
-                  style={{ width: moduleCardWidth, minHeight: 140 }}
-                >
-                  <LinearGradient colors={["#F8F7FF", "#EEEDFE", "#E2E0FD"]} style={{ minHeight: 140, padding: 20 }}>
-                    <View className="flex-row items-center justify-between">
-                      <View className="flex-row items-center gap-3.5 flex-1 pr-3">
-                        <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: "#EEEDFE", borderWidth: 1, borderColor: "#D4D2FC" }} className="items-center justify-center">
-                          <ShieldCheck size={22} color="#5B4FD1" />
-                        </View>
-                        <Text style={{ fontSize: isDesktop ? 18 : 16 }} className="font-black text-brand-dark tracking-tight">Policy Acceptance</Text>
-                      </View>
-                      <View style={{ width: 54, height: 34, borderRadius: 17, backgroundColor: "#4F46E5", alignItems: "center", justifyContent: "center" }}>
-                        <ArrowRight size={20} color="#FFFFFF" strokeWidth={3} />
-                      </View>
-                    </View>
-                    <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="font-semibold text-brand-muted mt-3">New joiners: welcome mail & signed policies</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-
-                {/* Old data: backup to S3 + delete (location traces, raw punch events) */}
-                <TouchableOpacity
-                  onPress={() => navigation.navigate("DataRetention")}
-                  activeOpacity={0.85}
-                  className="overflow-hidden rounded-[24px] border border-rose-200/80"
-                  style={{ width: moduleCardWidth, minHeight: 140 }}
-                >
-                  <LinearGradient colors={["#FFF7F7", "#FFE4E6", "#FECDD3"]} style={{ minHeight: 140, padding: 20 }}>
-                    <View className="flex-row items-center justify-between">
-                      <View className="flex-row items-center gap-3.5 flex-1 pr-3">
-                        <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: "#FFE4E6", borderWidth: 1, borderColor: "#FECDD3" }} className="items-center justify-center">
-                          <Database size={22} color="#E11D48" />
-                        </View>
-                        <Text style={{ fontSize: isDesktop ? 18 : 16 }} className="font-black text-brand-dark tracking-tight">Old Data & Backups</Text>
-                      </View>
-                      <View style={{ width: 54, height: 34, borderRadius: 17, backgroundColor: "#E11D48", alignItems: "center", justifyContent: "center" }}>
-                        <ArrowRight size={20} color="#FFFFFF" strokeWidth={3} />
-                      </View>
-                    </View>
-                    <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="font-semibold text-brand-muted mt-3">Location & punch data: backup to S3, then delete</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-
-                {/* Users */}
-                <TouchableOpacity
-                  onPress={() => setAdminView("users")}
-                  activeOpacity={0.85}
-                  className="overflow-hidden rounded-[24px] border border-emerald-200/80"
-                  style={{ width: moduleCardWidth, minHeight: 140 }}
-                >
-                  <LinearGradient colors={["#ECFDF5", "#D1FAE5", "#A7F3D0"]} style={{ minHeight: 140, padding: 20 }}>
-                    <View className="flex-row items-center justify-between">
-                      <View className="flex-row items-center gap-3.5 flex-1 pr-3">
-                        <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: "#D1FAE5", borderWidth: 1, borderColor: "#A7F3D0" }} className="items-center justify-center">
-                          <Users size={22} color="#059669" />
-                        </View>
-                        <Text style={{ fontSize: isDesktop ? 18 : 16 }} className="font-black text-[#064E3B] tracking-tight">Add / Edit User</Text>
-                      </View>
-                      <View style={{ width: 54, height: 34, borderRadius: 17, backgroundColor: "#059669", alignItems: "center", justifyContent: "center" }}>
-                        <ArrowRight size={20} color="#FFFFFF" strokeWidth={3} />
-                      </View>
-                    </View>
-                    <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="font-semibold text-[#047857] mt-3">Manage directory, salaries & roles</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-
-                {/* Reports */}
-                <TouchableOpacity
-                  onPress={() => navigation.navigate("AdminReports", { initialTab: "reports" })}
-                  activeOpacity={0.85}
-                  className="overflow-hidden rounded-[24px] border border-amber-200/80"
-                  style={{ width: moduleCardWidth, minHeight: 140 }}
-                >
-                  <LinearGradient colors={["#FFFBEB", "#FEF3C7", "#FDE68A"]} style={{ minHeight: 140, padding: 20 }}>
-                    <View className="flex-row items-center justify-between">
-                      <View className="flex-row items-center gap-3.5 flex-1 pr-3">
-                        <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: "#FEF3C7", borderWidth: 1, borderColor: "#FCD34D" }} className="items-center justify-center">
-                          <Landmark size={22} color="#D97706" />
-                        </View>
-                        <Text style={{ fontSize: isDesktop ? 18 : 16 }} className="font-black text-[#78350F] tracking-tight">Download Reports</Text>
-                      </View>
-                      <View style={{ width: 54, height: 34, borderRadius: 17, backgroundColor: "#D97706", alignItems: "center", justifyContent: "center" }}>
-                        <ArrowRight size={20} color="#FFFFFF" strokeWidth={3} />
-                      </View>
-                    </View>
-                    <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="font-semibold text-[#92400E] mt-3">Export employee master records & audit sheets</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-
-                {/* Dashboard */}
-                <TouchableOpacity
-                  onPress={() => setAdminView("dashboard")}
-                  activeOpacity={0.85}
-                  className="overflow-hidden rounded-[24px] border border-blue-200/80"
-                  style={{ width: moduleCardWidth, minHeight: 140 }}
-                >
-                  <LinearGradient colors={["#EFF6FF", "#DBEAFE", "#BFDBFE"]} style={{ minHeight: 140, padding: 20 }}>
-                    <View className="flex-row items-center justify-between">
-                      <View className="flex-row items-center gap-3.5 flex-1 pr-3">
-                        <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: "#DBEAFE", borderWidth: 1, borderColor: "#BFDBFE" }} className="items-center justify-center">
-                          <BarChart3 size={22} color="#2563EB" />
-                        </View>
-                        <Text style={{ fontSize: isDesktop ? 18 : 16 }} className="font-black text-[#1E3A8A] tracking-tight">Overall Dashboard</Text>
-                      </View>
-                      <View style={{ width: 54, height: 34, borderRadius: 17, backgroundColor: "#2563EB", alignItems: "center", justifyContent: "center" }}>
-                        <ArrowRight size={20} color="#FFFFFF" strokeWidth={3} />
-                      </View>
-                    </View>
-                    <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="font-semibold text-[#1E40AF] mt-3">Real-time attendance metrics & pulse</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-
-                {/* Attendance Audit */}
-                <TouchableOpacity
-                  onPress={() => navigation.navigate("AttendanceAuditTabs")}
-                  activeOpacity={0.85}
-                  className="overflow-hidden rounded-[24px] border border-teal-200/80"
-                  style={{ width: moduleCardWidth, minHeight: 140 }}
-                >
-                  <LinearGradient colors={["#F0FDFA", "#CCFBF1", "#99F6E4"]} style={{ minHeight: 140, padding: 20 }}>
-                    <View className="flex-row items-center justify-between">
-                      <View className="flex-row items-center gap-3.5 flex-1 pr-3">
-                        <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: "#CCFBF1", borderWidth: 1, borderColor: "#99F6E4" }} className="items-center justify-center">
-                          <ClipboardList size={22} color="#0D9488" />
-                        </View>
-                        <Text style={{ fontSize: isDesktop ? 18 : 16 }} className="font-black text-[#134E4A] tracking-tight">Overall Attendance</Text>
-                      </View>
-                      <View style={{ width: 54, height: 34, borderRadius: 17, backgroundColor: "#0D9488", alignItems: "center", justifyContent: "center" }}>
-                        <ArrowRight size={20} color="#FFFFFF" strokeWidth={3} />
-                      </View>
-                    </View>
-                    <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="font-semibold text-[#115E59] mt-3">Check-in logs, leaves, and permissions</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-
-                {/* Monthly Attendance */}
-                <TouchableOpacity
-                  onPress={() => navigation.navigate("MonthlyAttendance")}
-                  activeOpacity={0.85}
-                  className="overflow-hidden rounded-[24px] border border-cyan-200/80"
-                  style={{ width: moduleCardWidth, minHeight: 140 }}
-                >
-                  <LinearGradient colors={["#ECFEFF", "#CFFAFE", "#A5F3FC"]} style={{ minHeight: 140, padding: 20 }}>
-                    <View className="flex-row items-center justify-between">
-                      <View className="flex-row items-center gap-3.5 flex-1 pr-3">
-                        <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: "#CFFAFE", borderWidth: 1, borderColor: "#A5F3FC" }} className="items-center justify-center">
-                          <CalendarDays size={22} color="#0891B2" />
-                        </View>
-                        <Text style={{ fontSize: isDesktop ? 18 : 16 }} className="font-black text-[#164E63] tracking-tight">Monthly Attendance</Text>
-                      </View>
-                      <View style={{ width: 54, height: 34, borderRadius: 17, backgroundColor: "#0891B2", alignItems: "center", justifyContent: "center" }}>
-                        <ArrowRight size={20} color="#FFFFFF" strokeWidth={3} />
-                      </View>
-                    </View>
-                    <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="font-semibold text-[#155E75] mt-3">Every employee, day by day, with monthly totals</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-
-                {/* User Directory */}
-                <TouchableOpacity
-                  onPress={() => navigation.navigate("UserDirectory")}
-                  activeOpacity={0.85}
-                  className="overflow-hidden rounded-[24px] border border-purple-200/80"
-                  style={{ width: moduleCardWidth, minHeight: 140 }}
-                >
-                  <LinearGradient colors={["#FAF5FF", "#F3E8FF", "#E9D5FF"]} style={{ minHeight: 140, padding: 20 }}>
-                    <View className="flex-row items-center justify-between">
-                      <View className="flex-row items-center gap-3.5 flex-1 pr-3">
-                        <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: "#F3E8FF", borderWidth: 1, borderColor: "#E9D5FF" }} className="items-center justify-center">
-                          <FileSpreadsheet size={22} color="#7E22CE" />
-                        </View>
-                        <Text style={{ fontSize: isDesktop ? 18 : 16 }} className="font-black text-[#581C87] tracking-tight">User Reports</Text>
-                      </View>
-                      <View style={{ width: 54, height: 34, borderRadius: 17, backgroundColor: "#7E22CE", alignItems: "center", justifyContent: "center" }}>
-                        <ArrowRight size={20} color="#FFFFFF" strokeWidth={3} />
-                      </View>
-                    </View>
-                    <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="font-semibold text-[#6B21A8] mt-3">Access shift rosters & statutory configs</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-
-                {/* Week-off approvals */}
-                <TouchableOpacity
-                  onPress={() => setAdminView("weekoff")}
-                  activeOpacity={0.85}
-                  className="overflow-hidden rounded-[24px] border border-amber-200/80"
-                  style={{ width: moduleCardWidth, minHeight: 140 }}
-                >
-                  <LinearGradient colors={["#FFFBEB", "#FEF3C7", "#FDE68A"]} style={{ minHeight: 140, padding: 20 }}>
-                    <View className="flex-row items-center justify-between">
-                      <View className="flex-row items-center gap-3.5 flex-1 pr-3">
-                        <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: "#FEF3C7", borderWidth: 1, borderColor: "#FDE68A" }} className="items-center justify-center">
-                          <CalendarOff size={22} color="#D97706" />
-                        </View>
-                        <Text style={{ fontSize: isDesktop ? 18 : 16 }} className="font-black text-[#78350F] tracking-tight">Week-off Approvals</Text>
-                      </View>
-                      <View style={{ width: 54, height: 34, borderRadius: 17, backgroundColor: "#D97706", alignItems: "center", justifyContent: "center" }}>
-                        <ArrowRight size={20} color="#FFFFFF" strokeWidth={3} />
-                      </View>
-                    </View>
-                    <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="font-semibold text-[#92400E] mt-3">Approve or reject flexible week-off requests</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-              </View>
+                    <View style={{ flex: 1, height: 1, backgroundColor: f.hairline }} />
+                  </View>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
+                    {sec.items.map((m) => (
+                      <ModuleCard
+                        key={m.key}
+                        width={moduleCardWidth}
+                        title={m.title}
+                        desc={m.desc}
+                        color={m.color}
+                        icon={m.icon}
+                        onPress={() => openModule(m.key)}
+                      />
+                    ))}
+                  </View>
+                </View>
+              ))}
             </View>
           )}
 
+
           {/* WEEK-OFF APPROVALS VIEW */}
           {adminView === "weekoff" && (
-            <WeekOffApprovalsPanel adminEmpId={String(UserSession.empId || "")} isDesktop={isDesktop} />
+            <View style={{ marginHorizontal: isWebDesktop ? 18 : 0 }}>
+              <WeekOffApprovalsPanel
+                adminEmpId={String(UserSession.empId || "")}
+                isDesktop={isDesktop}
+                filter={weekOffFilter}
+                reloadKey={weekOffReload}
+                onCount={setWeekOffCount}
+                onLoading={setWeekOffLoading}
+                floatTop={isWebDesktop ? -64 : -58}
+              />
+            </View>
           )}
 
           {/* DASHBOARD VIEW */}
           {adminView === "dashboard" && (
-            <View className="w-full gap-4">
-
-              {/* FILTER BAR WITH NATIVE DROPDOWNS */}
-              <View className="bg-white border border-brand-border rounded-3xl p-4 md:p-5 shadow-xs gap-4">
-                <View className="flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-slate-100 gap-2">
-                  <View className="flex-1 pr-1">
-                    <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">
-                      Dashboard Filter Controls
-                    </Text>
-                    <Text className="text-[10px] font-semibold text-brand-muted mt-0.5 leading-tight">
-                      Select parameters to filter workforce analytics in real-time
-                    </Text>
-                  </View>
-
-                  <View className="self-start sm:self-auto bg-brand-cardTint px-2.5 py-1 rounded-full border border-brand-primary/20 shrink-0">
-                    <Text className="text-[9px] font-black text-brand-primary uppercase">Parametric Engine</Text>
-                  </View>
-                </View>
-
-                {/* Row 1: Whole month, then Date Pickers */}
-                <MonthFilter
-                  from={dashboardStartDate}
-                  to={dashboardEndDate}
-                  onChange={(f, t) => { setDashboardStartDate(f); setDashboardEndDate(t); }}
-                />
-                <View className="flex-col md:flex-row gap-3">
-                  <CrossPlatformDatePicker
-                    label="From Date"
-                    value={dashboardStartDate}
-                    onChange={setDashboardStartDate}
-                  />
-                  <CrossPlatformDatePicker
-                    label="To Date"
-                    value={dashboardEndDate}
-                    onChange={setDashboardEndDate}
-                  />
-                </View>
-
-                {/* Row 2: Native Dropdowns (Zero <option> tags) */}
-                <View className="flex-col md:flex-row gap-3 pt-1">
-                  <NativeDropdown
-                    label="Department Filter"
-                    selectedValue={selectedDashboardDept}
-                    options={departmentOptions}
-                    onSelect={setSelectedDashboardDept}
-                    isDesktop={isDesktop}
-                  />
-
-                  <NativeDropdown
-                    label="Leave / Status Type Filter"
-                    selectedValue={selectedStatusFilter}
-                    options={statusOptions}
-                    onSelect={setSelectedStatusFilter}
-                    isDesktop={isDesktop}
-                  />
-                </View>
-              </View>
-
-              {/* Real-Time Workforce Attendance */}
-              <View className="bg-white border border-brand-border rounded-3xl p-5 md:p-6 shadow-xs gap-4">
-                <View className="flex-row items-center justify-between">
-                  <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="font-black text-brand-dark uppercase tracking-wider">
-                    Real-Time Workforce Attendance ({selectedDashboardDept} • {selectedStatusFilter})
-                  </Text>
-                  {loadingMetrics ? <ActivityIndicator size="small" color="#5B4FD1" /> : null}
-                </View>
-
-                <View className="flex-col sm:flex-row items-center justify-between gap-5">
-                  <View className="w-32 h-32 rounded-full border-[10px] border-brand-primary border-t-amber-500 border-r-rose-500 items-center justify-center bg-brand-canvas shadow-inner shrink-0">
-                    <Text style={{ fontSize: isDesktop ? 26 : 22 }} className="font-black text-brand-dark">
-                      {workforce.total}
-                    </Text>
-                    <Text style={{ fontSize: isDesktop ? 11 : 9 }} className="font-bold text-brand-muted uppercase">
-                      Total Staff
-                    </Text>
-                  </View>
-
-                  <View className="flex-1 w-full gap-2.5">
-                    <View className="flex-row items-center justify-between p-3 rounded-xl bg-brand-canvas border border-brand-border">
-                      <View className="flex-row items-center gap-2">
-                        <View className="w-3.5 h-3.5 rounded-md bg-brand-primary" />
-                        <Text style={{ fontSize: isDesktop ? 14 : 12 }} className="font-bold text-brand-dark">Present</Text>
-                      </View>
-                      <Text style={{ fontSize: isDesktop ? 14 : 12 }} className="font-black text-brand-primary">
-                        {workforce.present} ({workforce.presentPercentage}%)
-                      </Text>
-                    </View>
-
-                    <View className="flex-row items-center justify-between p-3 rounded-xl bg-brand-canvas border border-brand-border">
-                      <View className="flex-row items-center gap-2">
-                        <View className="w-3.5 h-3.5 rounded-md bg-amber-500" />
-                        <Text style={{ fontSize: isDesktop ? 14 : 12 }} className="font-bold text-brand-dark">On Duty (OD)</Text>
-                      </View>
-                      <Text style={{ fontSize: isDesktop ? 14 : 12 }} className="font-black text-amber-600">
-                        {workforce.od} ({workforce.odPercentage}%)
-                      </Text>
-                    </View>
-
-                    <View className="flex-row items-center justify-between p-3 rounded-xl bg-brand-canvas border border-brand-border">
-                      <View className="flex-row items-center gap-2">
-                        <View className="w-3.5 h-3.5 rounded-md bg-[#E4453C]" />
-                        <Text style={{ fontSize: isDesktop ? 14 : 12 }} className="font-bold text-brand-dark">Absent / Unpaid</Text>
-                      </View>
-                      <Text style={{ fontSize: isDesktop ? 14 : 12 }} className="font-black text-[#E4453C]">
-                        {workforce.absent} ({workforce.absentPercentage}%)
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-              </View>
-
-              {/* LIVE FLEET TRACKING ACTION CARD */}
-              <View className="bg-white border border-brand-border rounded-3xl p-5 shadow-xs gap-4">
-                <View className="flex-row items-center justify-between">
-                  <View className="flex-1 pr-2">
-                    <View className="flex-row items-center gap-2">
-                      <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="font-black text-brand-dark uppercase tracking-wider">
-                        Live Fleet & Remote Tracker
-                      </Text>
-                      <View className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                    </View>
-                    <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-semibold text-brand-muted mt-0.5">
-                      Live GPS breadcrumbs for on-shift Sales & WFH staff
-                    </Text>
-                  </View>
-
-                  <View className="bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
-                    <Text style={{ fontSize: isDesktop ? 11 : 9 }} className="font-black text-emerald-700 uppercase">
-                      Live GPS Active
-                    </Text>
-                  </View>
-                </View>
-
-                <View className="flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-brand-canvas border border-brand-border">
-                  <View className="flex-row items-center gap-3">
-                    <View className="w-12 h-12 rounded-2xl bg-brand-primary items-center justify-center shadow-xs">
-                      <Navigation size={22} color="#FFFFFF" />
-                    </View>
-                    <View>
-                      <Text style={{ fontSize: isDesktop ? 18 : 16 }} className="font-black text-brand-dark">
-                        Field & Remote Workforce
-                      </Text>
-                      <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-semibold text-brand-muted">
-                        Real-time location stream & travel paths
-                      </Text>
-                    </View>
-                  </View>
-
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    onPress={() => navigation.navigate("LiveTracking")}
-                    className="w-full sm:w-auto bg-brand-primary px-5 py-3 rounded-2xl flex-row items-center justify-center gap-2 shadow-xs"
-                  >
-                    <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="text-white font-black">
-                      Open Live Tracking Fleet
-                    </Text>
-                    <ChevronRight size={16} color="#FFFFFF" strokeWidth={2.5} />
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              {/* CARD 2: Active Permissions */}
-              <View className="bg-white border border-brand-border rounded-3xl p-5 shadow-xs gap-3">
-                <View className="flex-row items-center justify-between">
-                  <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="font-black text-brand-dark uppercase tracking-wider">
-                    Active Permissions
-                  </Text>
-                  <View className="bg-[#FEF2D9] border border-amber-300 px-3 py-0.5 rounded-full">
-                    <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-black text-amber-800">
-                      {workforce.permissionCount} Staff
-                    </Text>
-                  </View>
-                </View>
-
-                <View className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 mb-4">
-                  <View className="flex-row items-center justify-between">
-                    <View className="flex-1 pr-3">
-                      <Text style={{ fontSize: isDesktop ? 26 : 22 }} className="font-black text-brand-dark">
-                        {workforce.permissionPercentage}%
-                      </Text>
-                      <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="font-semibold text-brand-muted mt-0.5 leading-snug">
-                        Of total workforce currently on permission
-                      </Text>
-                    </View>
-
-                    <TouchableOpacity
-                      onPress={() => navigation.navigate("AttendanceAuditTabs")}
-                      activeOpacity={0.85}
-                      className="bg-brand-primary px-4 py-3 rounded-2xl flex-row items-center justify-center shrink-0 shadow-xs"
-                    >
-                      <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="text-white font-bold mr-1.5">
-                        View Staff List
-                      </Text>
-                      <ChevronRight size={isDesktop ? 16 : 14} color="#FFFFFF" strokeWidth={2.5} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-
-              </View>
-
-            </View>
+            <OverallDashboard
+              metrics={workforce}
+              loading={loadingMetrics}
+              department={selectedDashboardDept}
+              departments={deptOptions}
+              onDepartmentChange={setSelectedDashboardDept}
+              status={selectedStatusFilter}
+              statuses={statusOptions}
+              onStatusChange={setSelectedStatusFilter}
+              navigation={navigation}
+              isDesktop={isDesktop}
+              floatTop={isWebDesktop ? -80 : -70}
+              floatInset={isWebDesktop ? 18 : 0}
+            />
           )}
-
           {/* USERS VIEW */}
           {adminView === "users" && (
             <View style={{ flexDirection: isDesktop ? "row" : "column", gap: 24, alignItems: "flex-start", width: "100%" }}>
               {/* Directory Left Column */}
               <View style={{ width: isDesktop ? 380 : "100%", gap: 14 }}>
                 <View className="flex-row items-center gap-2">
-                  <View className="flex-1 bg-white border border-brand-border rounded-2xl px-3.5 py-3 shadow-xs flex-row items-center">
-                    <Search size={isDesktop ? 18 : 16} color="#7A76A6" />
+                  <View className="flex-1 bg-brand-card border border-brand-border rounded-2xl px-3.5 py-3 flex-row items-center" style={f.card}>
+                    <Search size={isDesktop ? 18 : 16} color={bt.muted} />
                     <TextInput
                       value={searchQuery}
                       onChangeText={setSearchQuery}
                       placeholder="Search by Employee ID, Name or Role..."
-                      placeholderTextColor="#A6A2CE"
-                      style={{ fontSize: isDesktop ? 14 : 12 }}
+                      placeholderTextColor={bt.low}
+                      style={{ fontSize: isDesktop ? 14 : 12, ...inputFont }}
                       className="flex-1 ml-2 font-semibold text-brand-dark"
                     />
                     {searchQuery ? (
                       <TouchableOpacity onPress={() => setSearchQuery("")}>
-                        <X size={isDesktop ? 16 : 14} color="#7A76A6" />
+                        <X size={isDesktop ? 16 : 14} color={bt.muted} />
                       </TouchableOpacity>
                     ) : null}
                   </View>
 
-                  <TouchableOpacity
+                  {canEditPeople && <TouchableOpacity
                     onPress={handleOpenAddModal}
                     className="bg-brand-primary px-4 py-3 rounded-2xl flex-row items-center justify-center active:opacity-90 shadow-xs shrink-0"
                   >
                     <UserPlus size={isDesktop ? 16 : 14} color="#FFFFFF" />
                     <Text style={{ fontSize: isDesktop ? 14 : 12 }} className="text-white font-black ml-1.5">Add</Text>
-                  </TouchableOpacity>
+                  </TouchableOpacity>}
                 </View>
 
-                <View className="bg-white border border-brand-border rounded-3xl p-4 shadow-xs w-full">
+                <View className="bg-brand-card rounded-3xl p-4 w-full" style={[{ borderRadius: RADIUS.card }, f.card]}>
                   <View className="flex-row items-center justify-between pb-2.5 mb-2 border-b border-slate-100 px-1">
                     <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="font-black text-brand-dark uppercase tracking-wider">
                       Staff Directory ({filteredUsers.length})
                     </Text>
-                    <TouchableOpacity onPress={handleOpenAddModal}>
+                    {canEditPeople && <TouchableOpacity onPress={handleOpenAddModal}>
                       <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="font-black text-brand-primary">+ New</Text>
-                    </TouchableOpacity>
+                    </TouchableOpacity>}
                   </View>
 
                   {loadingUsers ? (
                     <View className="py-6 justify-center items-center flex-row">
-                      <ActivityIndicator size="small" color="#5B4FD1" />
+                      <ActivityIndicator size="small" color={bt.primary} />
                       <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="text-brand-muted ml-2 font-bold">Loading users...</Text>
                     </View>
                   ) : filteredUsers.length === 0 ? (
@@ -1009,7 +951,7 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
                                 <Text style={{ fontSize: 12 }} className="text-brand-muted mt-0.5" numberOfLines={1}>{u.empId} • {u.role}</Text>
                               </View>
                             </View>
-                            <ChevronRight size={16} color={isSelected ? "#5B4FD1" : "#A6A2CE"} />
+                            <ChevronRight size={16} color={isSelected ? bt.primary : bt.low} />
                           </TouchableOpacity>
                         );
                       })}
@@ -1062,7 +1004,7 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
                 </View>
 
                 {userSubTab === "personal" && selectedUserObj ? (
-                  <View className="bg-white border border-brand-border rounded-3xl p-6 md:p-7 gap-5 shadow-xs">
+                  <View className="bg-brand-card rounded-3xl p-6 md:p-7 gap-5" style={[{ borderRadius: RADIUS.card }, f.card]}>
                     <View className="flex-row justify-between items-center pb-3 border-b border-slate-100">
                       <View>
                         <Text style={{ fontSize: isDesktop ? 15 : 12 }} className="font-black text-brand-dark uppercase tracking-wider">
@@ -1073,39 +1015,39 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
                         </Text>
                       </View>
 
-                      <TouchableOpacity
+                      {canEditPeople && <TouchableOpacity
                         onPress={() => handleOpenEditModal(selectedUserObj)}
                         className="w-10 h-10 rounded-xl bg-brand-cardTint border border-brand-primary/20 items-center justify-center active:opacity-80"
                       >
-                        <Edit3 size={isDesktop ? 18 : 16} color="#5B4FD1" />
-                      </TouchableOpacity>
+                        <Edit3 size={isDesktop ? 18 : 16} color={bt.primary} />
+                      </TouchableOpacity>}
                     </View>
 
                     <View style={{ flexDirection: isDesktop ? "row" : "column", gap: 16 }}>
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted uppercase mb-1.5">Full Name</Text>
-                        <TextInput value={selectedUserObj.fullName} editable={false} style={{ fontSize: isDesktop ? 14 : 12 }} className="bg-brand-canvas border border-brand-border rounded-xl p-3.5 font-bold text-brand-dark" />
+                        <TextInput value={selectedUserObj.fullName} editable={false} style={{ fontSize: isDesktop ? 14 : 12, ...inputFont }} className="bg-brand-canvas border border-brand-border rounded-xl p-3.5 font-bold text-brand-dark" />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted uppercase mb-1.5">Employee ID</Text>
-                        <TextInput value={selectedUserObj.empId} editable={false} style={{ fontSize: isDesktop ? 14 : 12 }} className="bg-brand-canvas border border-brand-border rounded-xl p-3.5 font-bold text-brand-dark" />
+                        <TextInput value={selectedUserObj.empId} editable={false} style={{ fontSize: isDesktop ? 14 : 12, ...inputFont }} className="bg-brand-canvas border border-brand-border rounded-xl p-3.5 font-bold text-brand-dark" />
                       </View>
                     </View>
 
                     <View style={{ flexDirection: isDesktop ? "row" : "column", gap: 16 }}>
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted uppercase mb-1.5">Official Email</Text>
-                        <TextInput value={selectedUserObj.email} editable={false} style={{ fontSize: isDesktop ? 14 : 12 }} className="bg-brand-canvas border border-brand-border rounded-xl p-3.5 font-bold text-brand-dark" />
+                        <TextInput value={selectedUserObj.email} editable={false} style={{ fontSize: isDesktop ? 14 : 12, ...inputFont }} className="bg-brand-canvas border border-brand-border rounded-xl p-3.5 font-bold text-brand-dark" />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted uppercase mb-1.5">Mobile Number</Text>
-                        <TextInput value={selectedUserObj.mobileNumber || "Not Provided"} editable={false} style={{ fontSize: isDesktop ? 14 : 12 }} className="bg-brand-canvas border border-brand-border rounded-xl p-3.5 font-bold text-brand-dark" />
+                        <TextInput value={selectedUserObj.mobileNumber || "Not Provided"} editable={false} style={{ fontSize: isDesktop ? 14 : 12, ...inputFont }} className="bg-brand-canvas border border-brand-border rounded-xl p-3.5 font-bold text-brand-dark" />
                       </View>
                     </View>
 
-                    <TouchableOpacity onPress={() => handleOpenEditModal(selectedUserObj)} style={{ width: isDesktop ? 260 : "100%" }} className="bg-brand-primary py-3.5 rounded-xl items-center shadow-xs active:opacity-90">
+                    {canEditPeople && <TouchableOpacity onPress={() => handleOpenEditModal(selectedUserObj)} style={{ width: isDesktop ? 260 : "100%" }} className="bg-brand-primary py-3.5 rounded-xl items-center shadow-xs active:opacity-90">
                       <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="text-white font-black uppercase tracking-wider">Edit & Save Personal Details</Text>
-                    </TouchableOpacity>
+                    </TouchableOpacity>}
                     <TouchableOpacity onPress={() => navigation.navigate("UserDirectory", { openEmpId: selectedUserObj?.empId || selectedUserEmpId, edit: true })} style={{ width: isDesktop ? 260 : "100%" }} className="border border-brand-primary/30 py-3.5 rounded-xl items-center active:opacity-90">
                       <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="text-brand-primary font-black uppercase tracking-wider">Salary, bank & full details</Text>
                     </TouchableOpacity>
@@ -1123,37 +1065,60 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
             </View>
           )}
 
-        </View>
-      </ScrollView>
+      </View>
+    </>
+  );
+
+  return (
+    // nativeID: the website's shared stylesheet leaves this page in the company font (see webDesktopStyles.web.ts)
+    <View nativeID="paycore-themed" style={{ flex: 1, backgroundColor: bt.canvas }}>
+      {isWebDesktop ? (
+        <ScreenContainer>{content}</ScreenContainer>
+      ) : (
+        <SafeAreaView style={{ flex: 1, backgroundColor: bt.primaryDark }} edges={["top"]}>
+          <ScrollView
+            style={{ flex: 1 }}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            // the floating tab bar (with the fingerprint button) never covers the last buttons
+            contentContainerStyle={{ flexGrow: 1, backgroundColor: bt.canvas, paddingBottom: tabSpace.contentPadding }}
+          >
+            {content}
+          </ScrollView>
+        </SafeAreaView>
+      )}
+
 
       {/* 5. ADD / EDIT EMPLOYEE MODAL */}
       <Modal visible={showUserModal} transparent animationType="fade">
-        <TouchableOpacity
-          activeOpacity={1}
-          onPress={() => setShowUserModal(false)}
-          className="flex-1 bg-black/40 justify-center items-center p-4"
-        >
-          <View className="w-full max-w-md bg-white border border-brand-border rounded-3xl p-5 md:p-6 shadow-xl gap-4">
+        <View nativeID="paycore-themed" className="flex-1 justify-center items-center p-4" style={{ backgroundColor: alpha(bt.heroDeep, 0.5) }}>
+          {/* backdrop behind the card (a sibling, not a parent): a tap inside the form never closes it */}
+          <Pressable
+            accessibilityLabel="Close dialog"
+            onPress={() => setShowUserModal(false)}
+            style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}
+          />
+          <View className="w-full max-w-md bg-brand-card rounded-3xl p-5 md:p-6 gap-4" style={[{ borderRadius: RADIUS.card }, f.float]}>
             <View className="flex-row items-center justify-between pb-3 border-b border-slate-100">
               <Text style={{ fontSize: isDesktop ? 18 : 16 }} className="font-black text-brand-dark">
                 {isEditingUser ? "Edit Employee Details" : "Add New Employee"}
               </Text>
               <TouchableOpacity onPress={() => setShowUserModal(false)}>
-                <X size={18} color="#7A76A6" />
+                <X size={18} color={bt.muted} />
               </TouchableOpacity>
             </View>
 
-            <ScrollView className="max-h-96 gap-3.5" showsVerticalScrollIndicator={false}>
+            <ScrollView className="max-h-96" contentContainerStyle={{ gap: 14 }} showsVerticalScrollIndicator={false}>
               <View>
-                <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted uppercase mb-1">Employee ID</Text>
+                <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted uppercase mb-1">Employee ID *</Text>
                 <TextInput
                   value={formEmpId}
                   onChangeText={setFormEmpId}
                   editable={!isEditingUser}
                   placeholder="e.g. EMP-1050"
-                  placeholderTextColor="#A6A2CE"
+                  placeholderTextColor={bt.low}
                   autoCapitalize="characters"
-                  style={{ fontSize: isDesktop ? 14 : 12 }}
+                  style={{ fontSize: isDesktop ? 14 : 12, ...inputFont }}
                   className={`border rounded-xl p-3 font-bold ${isEditingUser
                       ? "bg-slate-100 border-slate-200 text-slate-500"
                       : "bg-brand-canvas border-brand-border text-brand-dark"
@@ -1162,53 +1127,53 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
               </View>
 
               <View>
-                <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted uppercase mb-1">Full Name</Text>
+                <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted uppercase mb-1">Full Name *</Text>
                 <TextInput
                   value={formFullName}
                   onChangeText={setFormFullName}
                   placeholder="e.g. Alex Sterling"
-                  placeholderTextColor="#A6A2CE"
-                  style={{ fontSize: isDesktop ? 14 : 12 }}
+                  placeholderTextColor={bt.low}
+                  style={{ fontSize: isDesktop ? 14 : 12, ...inputFont }}
                   className="bg-brand-canvas border border-brand-border rounded-xl p-3 font-bold text-brand-dark"
                 />
               </View>
 
               <View>
-                <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted uppercase mb-1">Official Email</Text>
+                <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted uppercase mb-1">Official Email *</Text>
                 <TextInput
                   value={formEmail}
                   onChangeText={setFormEmail}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   placeholder="alex@paycore.io"
-                  placeholderTextColor="#A6A2CE"
-                  style={{ fontSize: isDesktop ? 14 : 12 }}
+                  placeholderTextColor={bt.low}
+                  style={{ fontSize: isDesktop ? 14 : 12, ...inputFont }}
                   className="bg-brand-canvas border border-brand-border rounded-xl p-3 font-bold text-brand-dark"
                 />
               </View>
 
               <View>
-                <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted uppercase mb-1">Mobile Number</Text>
+                <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted uppercase mb-1">Mobile Number *</Text>
                 <TextInput
                   value={formMobile}
                   onChangeText={setFormMobile}
                   keyboardType="phone-pad"
                   placeholder="+91 9876543210"
-                  placeholderTextColor="#A6A2CE"
-                  style={{ fontSize: isDesktop ? 14 : 12 }}
+                  placeholderTextColor={bt.low}
+                  style={{ fontSize: isDesktop ? 14 : 12, ...inputFont }}
                   className="bg-brand-canvas border border-brand-border rounded-xl p-3 font-bold text-brand-dark"
                 />
               </View>
 
               <View>
-                <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted uppercase mb-1">System Role</Text>
+                <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted uppercase mb-1">System Role *</Text>
                 <View className="flex-row gap-2">
-                  {(["EMPLOYEE", "MANAGER", "ADMIN"] as RoleType[]).map((r) => {
+                  {roleChoices.map((r) => {
                     const isSelected = formRole === r;
                     return (
                       <TouchableOpacity
                         key={r}
-                        onPress={() => setFormRole(r)}
+                        onPress={() => setFormRole(r as RoleType)}
                         className={`flex-1 py-2.5 rounded-xl border items-center ${isSelected
                             ? "bg-brand-primary border-brand-primary"
                             : "bg-brand-canvas border-brand-border"
@@ -1232,7 +1197,7 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
                   <Switch
                     value={formActive}
                     onValueChange={setFormActive}
-                    trackColor={{ false: "#CBD5E1", true: "#5B4FD1" }}
+                    trackColor={{ false: "#CBD5E1", true: bt.primary }}
                   />
                 </View>
               )}
@@ -1257,7 +1222,7 @@ export default function AdminHubScreen({ navigation }: AdminHubScreenProps) {
               </TouchableOpacity>
             </View>
           </View>
-        </TouchableOpacity>
+        </View>
       </Modal>
 
     </View>

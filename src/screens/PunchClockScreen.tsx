@@ -3,7 +3,6 @@ import { AppState, AppStateStatus } from "react-native";
 import { sourceLabel } from "../components/SourceBadge";
 import {
   View,
-  Text,
   RefreshControl,
   TouchableOpacity,
   Alert,
@@ -21,14 +20,13 @@ import * as Location from "expo-location";
 import {
   ChevronLeft,
   Camera as CameraIcon,
+  ChevronRight,
   MapPin,
-  ShieldCheck,
   CheckCircle2,
   AlertTriangle,
   RefreshCw,
-  Clock,
-  Sparkles,
   Check,
+  LogOut,
   Coffee,
   Utensils,
   Play,
@@ -37,17 +35,24 @@ import {
   Home,
   Briefcase,
   Undo2,
+  Lock,
+  History,
 } from "lucide-react-native";
-import ScreenContainer from "../components/ScreenContainer";
 import { UserSession } from "../services/UserSession";
 import { startShiftTracking, stopShiftTracking, reportTrackingStatus } from "../services/shiftTrackingManager";
 import { getTrackingReadiness, readinessMissing } from "../services/trackingReadiness";
 import TrackingSetupModal from "../components/TrackingSetupModal";
 import { BASE_HOST } from "../constants/config";
 import { useIsFocused } from "@react-navigation/native";
-import { useResponsive } from "../hooks/useResponsive";
-import { Badge, IconBtn, WebPageHeader, ui } from "../components/web/webUi";
+import { useResponsive, PAGE_MAX_WIDTH } from "../hooks/useResponsive";
 
+import { SafeAreaView } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
+import { Text } from "../components/ui/AppText";
+import { IconTile, PillButton, TimeText } from "../components/ui/Finish";
+import { finish, RADIUS } from "../theme/finish";
+import { useTabBarSpace } from "../hooks/useTabBarSpace";
+import { alpha, useBrand } from "../theme/brandTheme";
 // Optional: shrinks the selfie so low-memory phones do not crash on a full-size photo.
 // Install with: npx expo install expo-image-manipulator (needs a new build)
 let ImageManipulator: any = null;
@@ -410,12 +415,14 @@ const LiveTimer = React.memo(function LiveTimer({
   running,
   offsetMs,
   className,
+  style,
 }: {
   baseSeconds: number;
   anchorMs: number;
   running: boolean;
   offsetMs: number;
   className?: string;
+  style?: any;
 }) {
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -425,7 +432,7 @@ const LiveTimer = React.memo(function LiveTimer({
   }, [running]);
 
   const elapsed = running ? Math.max(0, Math.floor((Date.now() + offsetMs - anchorMs) / 1000)) : 0;
-  return <Text className={className}>{fmtHMS(baseSeconds + elapsed)}</Text>;
+  return <Text className={className} style={style}>{fmtHMS(baseSeconds + elapsed)}</Text>;
 });
 
 // ---------------------------------------------------------------------------
@@ -1160,7 +1167,10 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
       let photoUri: string;
       try {
         const photo = await withTimeout<{ uri: string } | undefined>(
-          cameraRef.current.takePictureAsync({ quality: 0.6, skipProcessing: true }),
+          // No skipProcessing: on Android it saves the raw front-camera frame, which many phones store flipped
+          // (mirror image) or sideways. With processing the camera fixes the orientation, so the stored photo shows
+          // the person as others see them (text on an ID card reads normally). mirror stays off (default).
+          cameraRef.current.takePictureAsync({ quality: 0.6 }),
           CAMERA_CAPTURE_TIMEOUT_MS,
           "Camera capture"
         );
@@ -1573,754 +1583,1022 @@ export default function PunchClockScreen({ navigation }: PunchClockScreenProps) 
     ? Math.max(0, Math.ceil(RESTART_WINDOW_MINUTES - (minutesSinceCheckout as number)))
     : 0;
 
+
+  // ---------------------------------------------------------------- look (TL finish, company theme)
+  const t = useBrand();
+  const f = finish(t);
+  const { contentPadding } = useTabBarSpace();
+
+  const goBack = () => (navigation.canGoBack?.() ? navigation.goBack() : navigation.navigate("Home"));
+  const headerSubtitle = isGeofenceExempt
+    ? `Field ${workMode} · GPS & selfie (location unrestricted)`
+    : activeMode === "WFH"
+    ? "Remote presence · GPS & selfie"
+    : "Geofenced GPS & live camera";
+
+  // status colours stay fixed (same in every company theme)
+  const GOOD = { bg: "#E4F6EC", fg: "#1B7A4A", mid: "#1F9D55" };
+  const WAIT = { bg: "#FEF2D9", fg: "#9A6200", mid: "#D48A00" };
+  const BAD = { bg: "#FDE9E8", fg: "#C2352C", mid: "#D93025" };
+  const TINT = { bg: t.cardTint, fg: t.primaryDark, mid: t.primary };
+
+  const card = [{ backgroundColor: t.card, borderRadius: RADIUS.card }, f.card];
+  const eyebrow = { fontSize: 11, fontWeight: "700" as const, letterSpacing: 1.1, textTransform: "uppercase" as const, color: t.low };
+  const targetText = `Target ${Math.floor(schedule.requiredMinutes / 60)}h${schedule.requiredMinutes % 60 ? ` ${schedule.requiredMinutes % 60}m` : ""}${schedule.isFlexi ? " · Flexi" : ""}`;
+
+  // card header: icon tile + title + small line + optional right side
+  const sectionHead = (icon: React.ReactNode, tileBg: string, title: string, sub?: string | null, right?: React.ReactNode) => (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, width: "100%" }}>
+      <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: tileBg, alignItems: "center", justifyContent: "center" }}>{icon}</View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: 15.5, fontWeight: "800", letterSpacing: -0.2, color: t.dark }} numberOfLines={1}>{title}</Text>
+        {sub ? <Text style={{ fontSize: 12, fontWeight: "600", color: t.low, marginTop: 2 }} numberOfLines={2}>{sub}</Text> : null}
+      </View>
+      {right}
+    </View>
+  );
+  const softChip = (label: string, fg: string, bg: string) => (
+    <View style={{ height: 28, paddingHorizontal: 11, borderRadius: 999, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
+      <Text style={{ fontSize: 11.5, fontWeight: "800", color: fg }} numberOfLines={1}>{label}</Text>
+    </View>
+  );
+  // white-on-gradient chip for the header
+  const glassChip = (label: string, dot?: string | null, Icon?: any) => (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 7, height: 32, paddingHorizontal: 12, borderRadius: 11, borderWidth: 1, borderColor: "rgba(255,255,255,0.2)", backgroundColor: "rgba(255,255,255,0.10)" }}>
+      {dot ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: dot }} /> : null}
+      {Icon ? <Icon size={13} color="#FFFFFF" /> : null}
+      <Text style={{ fontSize: 12, fontWeight: "700", color: "#FFFFFF" }} numberOfLines={1}>{label}</Text>
+    </View>
+  );
+  const shortTime = (v: string | null) => (v ? v.replace(/:\d\d(?=\s|$)/, "") : "--");
+  const statusChip =
+    attendanceState === "NOT_CHECKED_IN"
+      ? glassChip(stateStatus === "loading" ? "Loading..." : "Not checked in", "#FFD166")
+      : attendanceState === "WORKING"
+      ? glassChip(`Working since ${shortTime(checkInTime)}`, "#5BE49B")
+      : attendanceState === "ON_BREAK"
+      ? glassChip(`On ${activeBreakType || "break"}`, "#FFB547")
+      : glassChip(`Shift completed · ${shortTime(checkOutTime)}`, "#5BE49B");
+
+  const chip = (label: string, tone: { bg: string; fg: string }) => (
+    <View className="flex-row items-center" style={{ alignSelf: "flex-start", gap: 6, backgroundColor: tone.bg, borderRadius: 999, paddingLeft: 8, paddingRight: 9, paddingVertical: 4, marginTop: 8 }}>
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: tone.fg }} />
+      <Text style={{ fontSize: 11, fontWeight: "700", color: tone.fg }}>{label}</Text>
+    </View>
+  );
+
+  const notice = (Icon: any, tone: { bg: string; fg: string }, content: React.ReactNode, onPress?: () => void) => {
+    const body = (
+      <View className="flex-row items-start" style={{ gap: 10, backgroundColor: tone.bg, borderRadius: 18, paddingVertical: 13, paddingHorizontal: 14 }}>
+        <Icon size={17} color={tone.fg} style={{ marginTop: 1 }} />
+        <View style={{ flex: 1 }}>{content}</View>
+      </View>
+    );
+    return onPress ? <TouchableOpacity onPress={onPress} activeOpacity={0.85}>{body}</TouchableOpacity> : body;
+  };
+
+  // ---------------- checked in / checked out boxes (phone card and website strip)
+  const timeBox = (kind: "in" | "out", size = 19) => {
+    const isIn = kind === "in";
+    const time = isIn ? checkInTime : checkOutTime;
+    const source = isIn ? checkInSource : checkOutSource;
+    return (
+      <View style={{ flex: 1, minWidth: 0, backgroundColor: t.canvas, borderRadius: RADIUS.inner, borderWidth: 1, borderColor: f.hairline, padding: 12 }}>
+        <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.8, textTransform: "uppercase", color: t.low }} numberOfLines={1}>
+          {isIn ? "Checked in" : "Checked out"}
+        </Text>
+        <View style={{ marginTop: 4 }}><TimeText value={time || "--:--"} size={size} dim={!time} /></View>
+        {time && source ? (
+          <Text style={{ fontSize: 11, fontWeight: "600", color: t.low, marginTop: 3 }} numberOfLines={1}>via {sourceLabel(source)}</Text>
+        ) : null}
+        {isIn
+          ? chip(checkInTime ? (attendanceState === "ON_BREAK" ? "Paused" : "Active shift") : "Awaiting photo", checkInTime ? (attendanceState === "ON_BREAK" ? WAIT : GOOD) : TINT)
+          : chip(checkOutTime ? "Completed" : "In progress", checkOutTime ? GOOD : WAIT)}
+      </View>
+    );
+  };
+
+  // ---------------- today's timings (floats over the header on phones)
+  const timingCard = (
+    <View style={[{ padding: 6, borderRadius: 32, backgroundColor: "rgba(255,255,255,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.75)" }, f.float]}>
+      <View style={{ backgroundColor: t.card, borderRadius: 26, borderWidth: 1, borderColor: f.hairline, paddingTop: 18, paddingHorizontal: 18, paddingBottom: 16 }}>
+        <View className="flex-row items-center justify-between" style={{ gap: 8 }}>
+          <Text style={[eyebrow, { flexShrink: 1 }]} numberOfLines={1}>{currentDateIST || "Today's timings"}</Text>
+          <View style={{ backgroundColor: t.cardTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
+            <Text style={{ fontSize: 11, fontWeight: "700", color: t.primaryDark }}>{targetText}</Text>
+          </View>
+        </View>
+
+        {attendanceState !== "NOT_CHECKED_IN" ? (
+          <View style={{ alignItems: "center", marginTop: 14, marginBottom: 2 }}>
+            <View className="flex-row items-center" style={{ gap: 6 }}>
+              <View
+                style={{
+                  width: 7, height: 7, borderRadius: 4,
+                  backgroundColor: attendanceState === "ON_BREAK" ? WAIT.mid : attendanceState === "WORKING" ? GOOD.mid : t.low,
+                }}
+              />
+              <Text style={eyebrow}>
+                {attendanceState === "ON_BREAK" ? "Shift paused (on break)" : attendanceState === "CHECKED_OUT" ? "Worked today" : "Active working hours"}
+              </Text>
+            </View>
+            <LiveTimer
+              baseSeconds={workedBase}
+              anchorMs={workedAnchorMs}
+              running={attendanceState === "WORKING"}
+              offsetMs={serverOffsetMs.current}
+              style={{ fontSize: 40, lineHeight: 48, fontWeight: "800", letterSpacing: -0.5, color: t.dark, fontVariant: ["tabular-nums"], marginTop: 4 }}
+            />
+            <Text style={{ fontSize: 12, fontWeight: "600", color: t.low, marginTop: 2 }}>Grace 5 min · Break bank 80 min</Text>
+          </View>
+        ) : null}
+
+        <View className="flex-row" style={{ gap: 10, marginTop: 14 }}>
+          {timeBox("in")}
+          {timeBox("out")}
+        </View>
+      </View>
+    </View>
+  );
+
+  // ---------------- Office / WFH (fixed badge for field roles)
+  const locked = attendanceState !== "NOT_CHECKED_IN";
+  // field roles: just the work mode name, in the same selected pill as Office / WFH
+  const workModeLabel = (() => {
+    const m = String(workMode || "").toUpperCase();
+    if (m === "IN_OFFICE" || m === "OFFICE") return "Office";
+    if (m === "WFH") return "Work from home";
+    return m
+      .split("_")
+      .filter(Boolean)
+      .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
+      .join(" ") || "Field";
+  })();
+  const modeSwitch = isFieldRole ? (
+    glassChip(workModeLabel, null, Briefcase)
+  ) : (
+    <View
+      accessibilityRole="tablist"
+      style={{ flexDirection: "row", padding: 4, gap: 4, borderRadius: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.2)", backgroundColor: "rgba(255,255,255,0.10)", alignSelf: isWebDesktop ? "flex-start" : "stretch" }}
+    >
+      {[
+        { key: "OFFICE" as const, label: "Office", Icon: Building2, show: true },
+        { key: "WFH" as const, label: "Work from home", Icon: Home, show: schedule.wfhAllowedToday !== false },
+      ]
+        .filter((m) => m.show)
+        .map((m) => {
+          const on = activeMode === m.key;
+          return (
+            <TouchableOpacity
+              key={m.key}
+              onPress={() => setActiveMode(m.key)}
+              disabled={locked}
+              activeOpacity={0.85}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on, disabled: locked }}
+              accessibilityHint={locked ? "Mode is locked after check-in" : undefined}
+              style={{
+                flex: isWebDesktop ? undefined : 1, height: 38, paddingHorizontal: isWebDesktop ? 16 : 10, borderRadius: 11,
+                flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7,
+                backgroundColor: on ? "#FFFFFF" : "transparent", opacity: locked && !on ? 0.6 : 1,
+              }}
+            >
+              <m.Icon size={15} color={on ? t.primary : "#FFFFFF"} />
+              <Text style={{ fontSize: 13, fontWeight: "800", color: on ? t.primary : "#FFFFFF" }} numberOfLines={1}>{m.label}</Text>
+              {locked && !on && isWebDesktop ? <Lock size={12} color="#FFFFFF" /> : null}
+            </TouchableOpacity>
+          );
+        })}
+    </View>
+  );
+
+  // ---------------- weekly off / approved on-duty
+  const notices = (
+    <>
+      {schedule.isWeeklyOff && attendanceState === "NOT_CHECKED_IN"
+        ? notice(AlertTriangle, WAIT, <Text style={{ fontSize: 12.5, lineHeight: 18, fontWeight: "600", color: WAIT.fg }}>Today is your weekly off. Check-in may be rejected by the server.</Text>)
+        : null}
+      {isOdActiveNow() && !isGeofenceExempt
+        ? notice(
+            Briefcase,
+            TINT,
+            <Text style={{ fontSize: 12.5, lineHeight: 18, fontWeight: "600", color: TINT.fg }}>
+              {schedule.odFullDay
+                ? "Approved On-Duty today: you can punch from any location."
+                : `Approved On-Duty ${schedule.odWindows.map((w) => `${w.from}-${w.to}`).join(", ")}: no location check during these hours.`}
+            </Text>
+          )
+        : null}
+    </>
+  );
+
+  // ---------------- location
+  const remote = activeMode === "WFH" || isGeofenceExempt;
+  const geoTone = remote ? TINT : isWithinGeofence ? GOOD : BAD;
+  const showMeter = !remote && userDistance !== null && allowedRadiusMeters > 0;
+  const meterPct = showMeter ? Math.min(100, Math.max(3, ((userDistance as number) / allowedRadiusMeters) * 100)) : 0;
+  const geofenceCard = (
+    <View style={[card, { padding: 18 }]}>
+      <View className="flex-row items-center" style={{ gap: 12 }}>
+        <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: geoTone.bg, alignItems: "center", justifyContent: "center" }}>
+          {activeMode === "WFH" ? (
+            <Home size={22} color={t.primary} />
+          ) : isGeofenceExempt ? (
+            <Briefcase size={22} color={t.primary} />
+          ) : (
+            <MapPin size={22} color={isWithinGeofence ? GOOD.mid : BAD.fg} />
+          )}
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: 15.5, fontWeight: "800", letterSpacing: -0.2, color: t.dark }} numberOfLines={1}>
+            {activeMode === "WFH" ? "Work-from-home status" : isGeofenceExempt ? `${workModeLabel} status` : `${activeBranchName} · ${allowedRadiusMeters}m zone`}
+          </Text>
+          <Text style={{ fontSize: 12, fontWeight: "600", color: t.low, marginTop: 2 }}>
+            {activeMode === "WFH"
+              ? "Geofence exempt · Remote GPS breadcrumb logged"
+              : isGeofenceExempt
+              ? `Geofence exempt · Location logged for record${userDistance !== null ? ` (${userDistance}m from nearest branch)` : ""}`
+              : isVerifying && !hasInitialFix
+              ? "Verifying GPS fix..."
+              : `Current distance: ${userDistance !== null ? userDistance : "--"}m${userAccuracy != null ? ` (GPS ±${Math.round(userAccuracy)}m)` : ""}`}
+          </Text>
+        </View>
+        <TouchableOpacity
+          onPress={() => refreshLocation({ interactive: true })}
+          accessibilityLabel="Refresh location"
+          style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: t.canvas, borderWidth: 1, borderColor: f.hairline, alignItems: "center", justifyContent: "center" }}
+        >
+          {isVerifying ? <ActivityIndicator size="small" color={t.primary} /> : <RefreshCw size={16} color={t.primary} />}
+        </TouchableOpacity>
+      </View>
+
+      {showMeter ? (
+        <View style={{ height: 8, borderRadius: 999, backgroundColor: t.canvas, borderWidth: 1, borderColor: f.hairline, marginTop: 16, overflow: "hidden" }}>
+          <View style={{ width: `${meterPct}%`, height: "100%", borderRadius: 999, backgroundColor: isWithinGeofence ? GOOD.mid : BAD.fg }} />
+        </View>
+      ) : null}
+
+      <View className="flex-row items-center" style={{ gap: 8, marginTop: 14, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 14, backgroundColor: geoTone.bg }}>
+        {remote || isWithinGeofence ? <CheckCircle2 size={15} color={remote ? t.primary : GOOD.fg} /> : <AlertTriangle size={15} color={BAD.fg} />}
+        <Text style={{ flex: 1, fontSize: 12.5, fontWeight: "700", color: remote ? t.primary : isWithinGeofence ? GOOD.fg : BAD.fg }}>
+          {activeMode === "WFH"
+            ? "WFH active: a remote selfie registers your presence."
+            : isGeofenceExempt
+            ? "Field role: Punch allowed from any location."
+            : isWithinGeofence
+            ? `Inside ${activeBranchName} (${userDistance}m away)`
+            : `Outside the zone. Move inside ${allowedRadiusMeters}m to punch.`}
+        </Text>
+      </View>
+    </View>
+  );
+
+  // ---------------- camera
+  const LENS = 256;
+  const ring = (children: React.ReactNode, tone: "green" | "idle" | "bad" = "green") => (
+    <LinearGradient
+      colors={tone === "green" ? ["#5BE49B", GOOD.mid] : tone === "bad" ? ["#F4A19B", BAD.fg] : [t.primaryLight, t.primary]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={[
+        { width: LENS, height: LENS, borderRadius: LENS / 2, padding: 6 },
+        { boxShadow: `0 18px 36px -18px ${alpha(tone === "green" ? GOOD.fg : tone === "bad" ? BAD.fg : t.primary, 0.7)}` } as any,
+      ]}
+    >
+      <View style={{ flex: 1, borderRadius: LENS / 2, overflow: "hidden", borderWidth: 4, borderColor: "#FFFFFF", backgroundColor: "#1A2036" }}>{children}</View>
+    </LinearGradient>
+  );
+
+  const placeholder = (children: React.ReactNode, tone: "idle" | "bad" = "idle") => (
+    <View
+      style={{
+        width: LENS, height: LENS, borderRadius: LENS / 2, borderWidth: 2, borderStyle: "dashed",
+        borderColor: tone === "bad" ? "#F4A19B" : t.primaryLight, backgroundColor: tone === "bad" ? BAD.bg : t.canvas,
+        alignItems: "center", justifyContent: "center", padding: 22,
+      }}
+    >
+      {children}
+    </View>
+  );
+
+  const smallPill = (label: string, onPress: () => void) => (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={{ marginTop: 12, backgroundColor: t.primary, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 }}>
+      <Text style={{ fontSize: 12.5, fontWeight: "800", color: "#FFFFFF" }}>{label}</Text>
+    </TouchableOpacity>
+  );
+
+  const cameraTitle =
+    attendanceState === "NOT_CHECKED_IN" ? "Selfie to check in" : attendanceState === "WORKING" ? "Selfie to check out" : "Biometric verification";
+
+  const cameraCard = (
+    <View style={[card, { padding: 18, paddingBottom: 22, alignItems: "center" }]}>
+      <View style={{ width: "100%", paddingBottom: 16, marginBottom: 20, borderBottomWidth: 1, borderBottomColor: f.hairline }}>
+        {sectionHead(
+          <CameraIcon size={19} color={t.primary} />,
+          t.cardTint,
+          cameraTitle,
+          attendanceState === "CHECKED_OUT" ? "Today's punches are saved" : "Photo + location are saved with the punch",
+          isWebDesktop ? softChip("Front camera", t.primary, t.cardTint) : null
+        )}
+      </View>
+
+      {stateStatus === "loading" ? (
+        placeholder(
+          <>
+            <ActivityIndicator color={t.primary} />
+            <Text style={{ fontSize: 12.5, fontWeight: "700", color: t.muted, marginTop: 10, textAlign: "center" }}>Loading today's attendance...</Text>
+          </>
+        )
+      ) : stateStatus === "error" ? (
+        placeholder(
+          <>
+            <AlertTriangle size={26} color={BAD.fg} />
+            <Text style={{ fontSize: 13, fontWeight: "800", color: t.dark, marginTop: 8, textAlign: "center" }}>Could not load attendance</Text>
+            {smallPill("Retry", () => {
+              setStateStatus("loading");
+              fetchTodayAttendanceState();
+            })}
+          </>,
+          "bad"
+        )
+      ) : permission == null ? (
+        <View style={{ width: LENS, height: LENS, alignItems: "center", justifyContent: "center" }}>
+          <ActivityIndicator color={t.primary} />
+        </View>
+      ) : !permission.granted ? (
+        placeholder(
+          <>
+            <CameraIcon size={28} color={t.primary} />
+            <Text style={{ fontSize: 13, fontWeight: "800", color: t.dark, marginTop: 8, textAlign: "center" }}>Camera access required</Text>
+            {smallPill(permission.canAskAgain === false ? "Open Settings" : "Grant Access", () =>
+              permission.canAskAgain === false
+                ? Platform.OS === "web"
+                  ? notify("Camera Blocked", "Allow the camera for this site: tap the AA icon in Safari's address bar, then Website Settings, then Camera: Allow.")
+                  : Linking.openSettings()
+                : requestPermission()
+            )}
+          </>
+        )
+      ) : attendanceState === "CHECKED_OUT" ? (
+        <View style={{ alignItems: "center", width: "100%" }}>
+          <LinearGradient colors={[GOOD.mid, "#5BE49B"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 160, height: 160, borderRadius: 80, padding: 6 }}>
+            <View style={{ flex: 1, borderRadius: 80, borderWidth: 4, borderColor: "#FFFFFF", backgroundColor: GOOD.bg, alignItems: "center", justifyContent: "center" }}>
+              <CheckCircle2 size={56} color={GOOD.mid} />
+            </View>
+          </LinearGradient>
+          <Text style={{ fontSize: 18, fontWeight: "800", color: t.dark, marginTop: 14 }}>Shift completed</Text>
+          <Text style={{ fontSize: 12.5, fontWeight: "600", color: t.low, marginTop: 3 }}>See you tomorrow!</Text>
+
+          {canRestartShift ? (
+            <View style={{ alignItems: "center", width: "100%", marginTop: 16 }}>
+              <TouchableOpacity
+                onPress={handleRestartShift}
+                disabled={isSyncing}
+                activeOpacity={0.85}
+                className="flex-row items-center justify-center"
+                style={{ width: "100%", height: 50, gap: 8, borderRadius: 999, backgroundColor: WAIT.bg, opacity: isSyncing ? 0.6 : 1 }}
+              >
+                {isRestarting ? <ActivityIndicator color={WAIT.fg} size="small" /> : <Undo2 size={16} color={WAIT.fg} />}
+                <Text style={{ fontSize: 13.5, fontWeight: "800", color: WAIT.fg }}>Checked out by mistake? Restart shift</Text>
+              </TouchableOpacity>
+              <Text style={{ fontSize: 11.5, fontWeight: "600", color: t.low, marginTop: 7 }}>
+                Available for {restartMinutesLeft} more min{restartMinutesLeft === 1 ? "" : "s"}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      ) : !capturedPhotoUri ? (
+        <View style={{ alignItems: "center", width: "100%" }}>
+          <View style={{ width: LENS, height: LENS + 30, alignItems: "center" }}>
+            {ring(
+              <CameraErrorBoundary onReset={resetCamera}>
+                {isFocused && appActive && !cameraError && (
+                  <CameraView
+                    key={cameraKey}
+                    ref={cameraRef}
+                    facing="front"
+                    style={StyleSheet.absoluteFill}
+                    enableTorch={false}
+                    animateShutter={false}
+                    onCameraReady={() => setCameraReady(true)}
+                    onMountError={(error: any) => {
+                      console.warn("Camera mount error:", error);
+                      setCameraError("Camera failed to start. Please retry.");
+                    }}
+                  />
+                )}
+
+                {/* face guide (does not block taps) */}
+                {cameraReady && !cameraError ? (
+                  <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center" }}>
+                    <View style={{ marginTop: 18, backgroundColor: "rgba(0,0,0,0.35)", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+                      <Text style={{ fontSize: 11, fontWeight: "700", color: "#FFFFFF" }}>Face inside the oval</Text>
+                    </View>
+                    <View style={{ marginTop: 10, width: 120, height: 150, borderRadius: 70, borderWidth: 2, borderStyle: "dashed", borderColor: "rgba(255,255,255,0.6)" }} />
+                  </View>
+                ) : null}
+
+                {cameraError && (
+                  <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.8)", paddingHorizontal: 24 }}>
+                    <AlertTriangle size={26} color="#FFFFFF" />
+                    <Text style={{ fontSize: 12.5, fontWeight: "700", color: "#FFFFFF", marginTop: 8, textAlign: "center" }}>{cameraError}</Text>
+                    <TouchableOpacity onPress={retryCamera} style={{ marginTop: 12, backgroundColor: "rgba(255,255,255,0.2)", borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 }}>
+                      <Text style={{ fontSize: 12.5, fontWeight: "800", color: "#FFFFFF" }}>Retry camera</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+
+                {/* camera never said "ready" (even after one restart): it stays live, the shutter may still work */}
+                {cameraSlow && !cameraReady && !cameraError && (
+                  <View style={{ position: "absolute", top: 0, left: 0, right: 0, alignItems: "center", paddingTop: 40, paddingHorizontal: 30 }}>
+                    <View style={{ backgroundColor: "rgba(0,0,0,0.7)", borderRadius: 18, paddingHorizontal: 12, paddingVertical: 10, alignItems: "center" }}>
+                      <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#FFFFFF", textAlign: "center" }}>Camera is slow to start on this phone.</Text>
+                      <TouchableOpacity onPress={() => handleTakeSelfie(true)} disabled={isSyncing} style={{ marginTop: 8, backgroundColor: GOOD.mid, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 7 }}>
+                        <Text style={{ fontSize: 11.5, fontWeight: "800", color: "#FFFFFF" }}>Take photo anyway</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={retryCamera} style={{ marginTop: 6, paddingHorizontal: 12, paddingVertical: 4 }}>
+                        <Text style={{ fontSize: 11, fontWeight: "700", color: "rgba(255,255,255,0.8)", textDecorationLine: "underline" }}>Retry camera</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+
+                {!cameraReady && !cameraError && !cameraSlow && (
+                  <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.4)" }}>
+                    <ActivityIndicator color="#FFFFFF" size="small" />
+                  </View>
+                )}
+              </CameraErrorBoundary>
+            )}
+
+            {/* shutter: white ring + accent button, half outside the lens */}
+            <TouchableOpacity
+              testID="punch-shutter"
+              accessibilityLabel="Take selfie"
+              onPress={() => handleTakeSelfie(cameraSlow)}
+              disabled={isSyncing || (!cameraReady && !cameraSlow) || !!cameraError}
+              activeOpacity={0.85}
+              style={[
+                { position: "absolute", bottom: 0, width: 68, height: 68, borderRadius: 34, padding: 5, backgroundColor: "#FFFFFF", opacity: cameraReady || cameraSlow ? 1 : 0.5 },
+                { boxShadow: `0 12px 24px -10px ${alpha(t.heroDeep, 0.45)}` } as any,
+              ]}
+            >
+              <LinearGradient
+                colors={f.accentGradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={[{ flex: 1, borderRadius: 29, alignItems: "center", justifyContent: "center" }, f.accentGlow]}
+              >
+                {isSyncing ? <ActivityIndicator color={t.onAccent} size="small" /> : <CameraIcon size={24} color={t.onAccent} />}
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={{ fontSize: 12.5, fontWeight: "600", color: t.muted, marginTop: 12, textAlign: "center" }}>
+            {attendanceState === "NOT_CHECKED_IN"
+              ? "Tap the shutter: you're checked in with your photo and location"
+              : attendanceState === "WORKING"
+              ? "Take the selfie, then tap Final check-out"
+              : "End your break before checking out"}
+          </Text>
+
+          {/* fallbacks when the in-app camera is slow or broken */}
+          {(cameraSlow || !!cameraError) && (
+            <View style={{ width: "100%", marginTop: 16 }}>
+              {PHONE_CAMERA_AVAILABLE && (
+                <PillButton label="Use phone camera" Icon={CameraIcon} variant="deep" height={52} disabled={isSyncing} onPress={handlePhoneCamera} />
+              )}
+              <TouchableOpacity
+                onPress={handleNoPhoto}
+                disabled={isSyncing}
+                activeOpacity={0.85}
+                style={{ marginTop: 10, height: 48, borderRadius: 999, borderWidth: 1.5, borderColor: "rgba(212,138,0,0.45)", alignItems: "center", justifyContent: "center" }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: "700", color: WAIT.fg }}>Camera not working? Continue without photo</Text>
+              </TouchableOpacity>
+              <Text style={{ fontSize: 11.5, fontWeight: "600", color: t.low, marginTop: 7, textAlign: "center" }}>
+                Your location is still checked. Tip: close other apps using the camera (WhatsApp, video calls).
+              </Text>
+            </View>
+          )}
+        </View>
+      ) : (
+        <View style={{ alignItems: "center" }}>
+          <View>
+            {ring(
+              capturedPhotoUri === NO_PHOTO ? (
+                <View style={{ flex: 1, backgroundColor: WAIT.bg, alignItems: "center", justifyContent: "center", paddingHorizontal: 30 }}>
+                  <CameraIcon size={30} color="#B45309" />
+                  <Text style={{ fontSize: 13, fontWeight: "800", color: "#92400E", marginTop: 8, textAlign: "center" }}>Continuing without photo</Text>
+                  <Text style={{ fontSize: 11.5, fontWeight: "600", color: "#B45309", marginTop: 3, textAlign: "center" }}>Camera not working · location verified</Text>
+                </View>
+              ) : (
+                <Image source={{ uri: capturedPhotoUri }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+              )
+            )}
+            <View style={{ position: "absolute", right: 14, bottom: 14, width: 42, height: 42, borderRadius: 21, backgroundColor: GOOD.mid, borderWidth: 4, borderColor: "#FFFFFF", alignItems: "center", justifyContent: "center" }}>
+              <Check size={18} color="#FFFFFF" strokeWidth={3.5} />
+            </View>
+          </View>
+
+          <TouchableOpacity
+            onPress={() => setCapturedPhotoUri(null)}
+            disabled={isSyncing}
+            activeOpacity={0.85}
+            className="flex-row items-center"
+            style={{ marginTop: 18, gap: 6, backgroundColor: t.cardTint, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 }}
+          >
+            <RefreshCw size={14} color={t.primary} />
+            <Text style={{ fontSize: 12.5, fontWeight: "700", color: t.primary }}>Retake photo</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
+  );
+
+  // ---------------- earlier day left without check-out
+  const openCheckoutNotice = openCheckoutDate
+    ? notice(
+        AlertTriangle,
+        WAIT,
+        <Text style={{ fontSize: 12.5, lineHeight: 18, fontWeight: "600", color: WAIT.fg }}>
+          <Text style={{ fontWeight: "800" }}>You did not check out on {openCheckoutDate}. </Text>
+          Tap here and raise a missed check-out request so that day is counted.
+        </Text>,
+        () => navigation.navigate("Attendance")
+      )
+    : null;
+
+  // ---------------- breaks
+  const breakCard =
+    attendanceState !== "NOT_CHECKED_IN" && attendanceState !== "CHECKED_OUT" ? (
+      <View style={[card, { padding: 18 }]}>
+        {fixedBreaks ? (
+          <View>
+            {sectionHead(<Coffee size={19} color={t.primary} />, t.cardTint, "Fixed break times", "Each break once a day")}
+            <View style={{ marginTop: 14 }}>
+              {(breakRules?.slots || []).map((s, i) => (
+                <View key={s.slot} className="flex-row items-center justify-between" style={{ paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: f.hairline }}>
+                  <Text style={{ fontSize: 13, fontWeight: "700", color: t.dark }}>{s.title}</Text>
+                  <Text style={{ fontSize: 12.5, fontWeight: "700", color: s.state === "OPEN" ? GOOD.fg : s.state === "ACTIVE" ? WAIT.fg : t.muted }}>
+                    {s.state === "TAKEN" ? "Taken ✓" : s.window}
+                  </Text>
+                </View>
+              ))}
+            </View>
+            <Text style={{ fontSize: 11.5, fontWeight: "600", color: t.low, marginTop: 8 }}>Not ended in time = closed automatically, {penaltyText(breakRules)}.</Text>
+          </View>
+        ) : (
+          <View>
+            {sectionHead(
+              <Coffee size={19} color={t.primary} />,
+              t.cardTint,
+              "Break allowance",
+              "80 minutes a day, any time",
+              usedBreakMinutes > 80
+                ? softChip(`Over by ${usedBreakMinutes - 80}m`, BAD.fg, BAD.bg)
+                : softChip(`${remainingBreakMinutes}m left`, t.primary, t.cardTint)
+            )}
+            <View style={{ height: 10, borderRadius: 999, backgroundColor: t.canvas, borderWidth: 1, borderColor: f.hairline, marginTop: 16, overflow: "hidden" }}>
+              <View
+                style={{
+                  width: `${Math.min(100, (usedBreakMinutes / TOTAL_BREAK_LIMIT_MINS) * 100)}%`,
+                  height: "100%",
+                  borderRadius: 999,
+                  backgroundColor: usedBreakMinutes > 80 ? BAD.fg : t.primary,
+                }}
+              />
+            </View>
+            <View className="flex-row justify-between" style={{ marginTop: 7 }}>
+              <Text style={{ fontSize: 11.5, fontWeight: "600", color: t.low }}>
+                {usedBreakMinutes}m used · {breakHistory.length} break{breakHistory.length === 1 ? "" : "s"}
+              </Text>
+              <Text style={{ fontSize: 11.5, fontWeight: "600", color: t.low }}>80m a day</Text>
+            </View>
+          </View>
+        )}
+
+        {attendanceState === "WORKING" && (
+          <TouchableOpacity
+            onPress={openBreakModal}
+            disabled={isSyncing}
+            activeOpacity={0.85}
+            className="flex-row items-center justify-center"
+            style={{ marginTop: 16, height: 50, gap: 8, borderRadius: 999, backgroundColor: t.cardTint, borderWidth: 1, borderColor: alpha(t.primary, 0.18), opacity: isSyncing ? 0.6 : 1 }}
+          >
+            <Pause size={17} color={t.primary} />
+            <Text style={{ fontSize: 14, fontWeight: "800", color: t.primary }}>Take a break</Text>
+          </TouchableOpacity>
+        )}
+
+        {attendanceState === "ON_BREAK" && (
+          <View style={{ marginTop: 14 }}>
+            {/* live break timer, shown only while a break is running */}
+            <LinearGradient colors={["#FFF8EA", "#FFFFFF"]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={{ borderRadius: 20, paddingVertical: 16, paddingHorizontal: 12, alignItems: "center", borderWidth: 1, borderColor: "rgba(212,138,0,0.25)" }}>
+              <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 1.1, textTransform: "uppercase", color: WAIT.fg, textAlign: "center" }}>
+                {activeBreakType || "Break"} · started {activeBreakStartTime || "--:--"}
+              </Text>
+              <LiveTimer
+                baseSeconds={0}
+                anchorMs={breakAnchorMs ?? getSyncedNowMs()}
+                running={attendanceState === "ON_BREAK"}
+                offsetMs={serverOffsetMs.current}
+                style={{ fontSize: 36, lineHeight: 44, fontWeight: "800", color: WAIT.fg, fontVariant: ["tabular-nums"], marginTop: 4 }}
+              />
+              <Text style={{ fontSize: 12, fontWeight: "600", color: t.muted }}>Working time is paused</Text>
+              {fixedBreaks && breakRules?.activeEndBy ? (
+                <Text style={{ fontSize: 12, fontWeight: "800", color: BAD.fg, marginTop: 6, textAlign: "center" }}>
+                  End before {breakRules.activeEndBy} · else closed automatically, {penaltyText(breakRules)}
+                </Text>
+              ) : null}
+            </LinearGradient>
+
+            <TouchableOpacity
+              onPress={handleEndBreak}
+              disabled={isSyncing}
+              activeOpacity={0.88}
+              style={[{ marginTop: 14, borderRadius: 999, opacity: isSyncing ? 0.7 : 1 }, { boxShadow: `0 14px 26px -12px ${alpha(GOOD.fg, 0.7)}` } as any]}
+            >
+              <LinearGradient
+                colors={["#27B566", GOOD.fg]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={{ height: 56, borderRadius: 999, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingLeft: 22, paddingRight: 8 }}
+              >
+                <View className="flex-row items-center" style={{ gap: 10, flexShrink: 1 }}>
+                  {isSyncing ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Play size={18} color="#FFFFFF" />}
+                  <Text style={{ fontSize: 15, fontWeight: "800", color: "#FFFFFF", flexShrink: 1 }} numberOfLines={1}>
+                    {isSyncing ? "Ending break..." : "End break & resume work"}
+                  </Text>
+                </View>
+                <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center" }}>
+                  <ChevronRight size={18} color="#FFFFFF" />
+                </View>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+        )}
+      </View>
+    ) : null;
+
+  // ---------------- final check-out
+  const checkoutButton =
+    attendanceState === "WORKING" ? (
+      <View>
+        <PillButton
+          label="Final check-out"
+          sub={activeMode === "WFH" ? "Work from home" : "Office"}
+          Icon={LogOut}
+          variant="accent"
+          disabled={!capturedPhotoUri}
+          busy={isSyncing}
+          onPress={handleCheckOut}
+        />
+        {!capturedPhotoUri ? (
+          <Text style={{ fontSize: 11.5, fontWeight: "600", color: t.low, marginTop: 7, textAlign: "center" }}>Take the check-out selfie first</Text>
+        ) : null}
+      </View>
+    ) : null;
+
+  // ---------------- today's breaks
+  const breakList =
+    breakHistory.length > 0 ? (
+      <View style={[card, { padding: 18 }]}>
+        {sectionHead(
+          <History size={19} color={t.primary} />,
+          t.cardTint,
+          "Today's breaks",
+          `${breakHistory.length} break${breakHistory.length === 1 ? "" : "s"} taken`,
+          softChip(`Total ${usedBreakMinutes} min`, t.dark, t.canvas)
+        )}
+        <View style={{ marginTop: 10 }}>
+          {breakHistory.map((item, index) => {
+            const lunch = item.type === "LUNCH";
+            return (
+              <View
+                key={`${item.id || "brk"}-${index}`}
+                className="flex-row items-center"
+                style={{ gap: 12, paddingVertical: 12, borderTopWidth: index ? 1 : 0, borderTopColor: f.hairline }}
+              >
+                <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: lunch ? WAIT.bg : t.canvas, alignItems: "center", justifyContent: "center" }}>
+                  {lunch ? <Utensils size={17} color="#B7790B" /> : <Coffee size={17} color={t.primary} />}
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ fontSize: 14, fontWeight: "700", color: t.dark }} numberOfLines={1}>{item.title}</Text>
+                  <Text style={{ fontSize: 12, fontWeight: "600", color: t.low, marginTop: 1 }}>{item.startTime} – {item.endTime}</Text>
+                </View>
+                {softChip(formatBreakDuration(item.durationSeconds, item.durationMinutes), t.dark, t.canvas)}
+              </View>
+            );
+          })}
+        </View>
+      </View>
+    ) : null;
+
+  // ---------------- break chooser (bottom sheet on phones, centred card on the website)
+  const breakOption = (key: string, title: string, hint: string, Icon: any, lunch: boolean, onPress: () => void, state: "open" | "off" | "normal") => (
+    <TouchableOpacity
+      key={key}
+      onPress={onPress}
+      disabled={state === "off"}
+      activeOpacity={0.85}
+      className="flex-row items-center"
+      style={{
+        gap: 12, padding: 14, borderRadius: 18, marginTop: 10, opacity: state === "off" ? 0.5 : 1,
+        borderWidth: state === "open" ? 1.5 : 1, borderColor: state === "open" ? "rgba(31,157,85,0.35)" : f.hairline,
+        backgroundColor: state === "open" ? "#F6FCF8" : t.card,
+      }}
+    >
+      {lunch ? (
+        <View style={{ width: 44, height: 44, borderRadius: 15, backgroundColor: WAIT.bg, alignItems: "center", justifyContent: "center" }}>
+          <Icon size={20} color="#B7790B" />
+        </View>
+      ) : (
+        <IconTile Icon={Icon} size={44} />
+      )}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: 14.5, fontWeight: "700", color: t.dark }}>{title}</Text>
+        <Text style={{ fontSize: 12, fontWeight: "600", color: state === "open" ? GOOD.fg : t.low, marginTop: 1 }}>{hint}</Text>
+      </View>
+      {state !== "off" ? (
+        <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: t.canvas, alignItems: "center", justifyContent: "center" }}>
+          <ChevronRight size={15} color={t.muted} />
+        </View>
+      ) : null}
+    </TouchableOpacity>
+  );
+
+  const breakSheet = (
+    <Modal visible={isBreakModalVisible} transparent animationType={isWebDesktop ? "fade" : "slide"} onRequestClose={() => setIsBreakModalVisible(false)}>
+      <View style={{ flex: 1, backgroundColor: "rgba(14,18,44,0.55)", justifyContent: isWebDesktop ? "center" : "flex-end", alignItems: "center", paddingHorizontal: isWebDesktop ? 16 : 0 }}>
+        <TouchableOpacity activeOpacity={1} onPress={() => setIsBreakModalVisible(false)} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} accessibilityLabel="Close" />
+        <View
+          style={{
+            width: "100%", maxWidth: isWebDesktop ? 440 : undefined, maxHeight: "88%",
+            backgroundColor: t.card, borderRadius: isWebDesktop ? 28 : undefined, borderTopLeftRadius: 30, borderTopRightRadius: 30,
+            paddingTop: isWebDesktop ? 22 : 12, paddingHorizontal: 20, paddingBottom: isWebDesktop ? 22 : 30,
+          }}
+        >
+          {!isWebDesktop ? <View style={{ width: 42, height: 5, borderRadius: 999, backgroundColor: t.border, alignSelf: "center", marginBottom: 14 }} /> : null}
+          <Text style={{ fontSize: 18, fontWeight: "800", color: t.dark }}>Take a break</Text>
+          <Text style={{ fontSize: 12.5, fontWeight: "600", color: t.low, marginTop: 3 }}>
+            {fixedBreaks
+              ? `Fixed times · each break once a day · ${penaltyText(breakRules)} if not ended in time`
+              : "Your working time pauses until you end the break"}
+          </Text>
+
+          {!fixedBreaks ? (
+            <View className="flex-row items-center" style={{ gap: 10, marginTop: 14, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: t.cardTint }}>
+              <Coffee size={17} color={t.primaryDark} />
+              <Text style={{ flex: 1, fontSize: 12.5, fontWeight: "700", color: t.primaryDark }}>Break bank left today</Text>
+              <Text style={{ fontSize: 15, fontWeight: "800", color: t.primaryDark }}>{remainingBreakMinutes} min</Text>
+            </View>
+          ) : null}
+
+          <ScrollView showsVerticalScrollIndicator={false} style={{ flexGrow: 0 }}>
+            {fixedBreaks
+              ? (breakRules?.slots || []).map((s) =>
+                  breakOption(
+                    s.slot,
+                    `${s.title} · ${s.window}`,
+                    slotHint(s, breakRules?.penaltyInr ?? 50, !!breakRules?.autoPenalty),
+                    s.slot === "LUNCH" ? Utensils : Coffee,
+                    s.slot === "LUNCH",
+                    () => handleStartBreak(s.title),
+                    s.state === "OPEN" ? "open" : "off"
+                  )
+                )
+              : [
+                  breakOption("m", "Morning tea break", "Flexible minutes from the 80m pool", Coffee, false, () => handleStartBreak("Morning Tea Break"), "normal"),
+                  breakOption("l", "Lunch break", "Flexible minutes from the 80m pool", Utensils, true, () => handleStartBreak("Lunch Break"), "normal"),
+                  breakOption("e", "Evening tea break", "Flexible minutes from the 80m pool", Coffee, false, () => handleStartBreak("Evening Tea Break"), "normal"),
+                ]}
+          </ScrollView>
+
+          <TouchableOpacity
+            onPress={() => setIsBreakModalVisible(false)}
+            activeOpacity={0.85}
+            style={{ marginTop: 14, height: 52, borderRadius: 999, backgroundColor: t.canvas, alignItems: "center", justifyContent: "center" }}
+          >
+            <Text style={{ fontSize: 14.5, fontWeight: "800", color: t.muted }}>Cancel</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </Modal>
+  );
+
+  // ---------------- page body (phone and website share it)
+  const body = (
+    <View style={{ gap: 14 }}>
+      {timingCard}
+      {notices}
+      {geofenceCard}
+      {cameraCard}
+      {openCheckoutNotice}
+      {breakCard}
+      {checkoutButton}
+      {breakList}
+    </View>
+  );
+
+  const refresh = (
+    <RefreshControl refreshing={isPullRefreshing} onRefresh={handleManualRefresh} colors={[t.primary]} tintColor={isWebDesktop ? t.primary : "#FFFFFF"} />
+  );
+
+  // ---------------- laptop / PC website: theme header card, wide timings strip, two columns (same cards as the phone)
+  if (isWebDesktop) {
+    const glassBtn = { width: 44, height: 44, borderRadius: 15, backgroundColor: "rgba(255,255,255,0.10)", borderWidth: 1, borderColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" } as const;
+    const divider = <View style={{ width: 1, alignSelf: "stretch", backgroundColor: f.hairline, marginHorizontal: 20 }} />;
+    const webHeader = (
+      <LinearGradient
+        colors={f.heroGradient}
+        locations={[0, 0.55, 1]}
+        start={{ x: 0.15, y: 0 }}
+        end={{ x: 0.85, y: 1 }}
+        style={{ marginTop: 20, marginHorizontal: 28, borderRadius: 28, paddingTop: 24, paddingHorizontal: 26, paddingBottom: 112, overflow: "hidden" }}
+      >
+        <LinearGradient
+          pointerEvents="none"
+          colors={[alpha(t.accent, 0.24), alpha(t.accent, 0)]}
+          start={{ x: 1, y: 0 }}
+          end={{ x: 0.45, y: 0.65 }}
+          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+        />
+        <View className="flex-row items-center" style={{ gap: 14 }}>
+          <TouchableOpacity onPress={goBack} accessibilityLabel="Back" activeOpacity={0.85} style={glassBtn}>
+            <ChevronLeft size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: 25, lineHeight: 31, fontWeight: "800", letterSpacing: -0.5, color: "#FFFFFF" }} numberOfLines={1}>Punch Clock</Text>
+            <Text style={{ fontSize: 13, fontWeight: "500", color: "rgba(255,255,255,0.74)", marginTop: 2 }} numberOfLines={1}>{headerSubtitle}</Text>
+          </View>
+          {modeSwitch}
+          <TouchableOpacity onPress={handleManualRefresh} disabled={isPullRefreshing} accessibilityLabel="Refresh" activeOpacity={0.85} style={glassBtn}>
+            {isPullRefreshing ? <ActivityIndicator size="small" color="#FFFFFF" /> : <RefreshCw size={18} color="#FFFFFF" />}
+          </TouchableOpacity>
+        </View>
+        <View className="flex-row items-center" style={{ gap: 8, marginTop: 16, marginLeft: 58, flexWrap: "wrap" }}>
+          {statusChip}
+          {glassChip("Time synced", "#5BE49B")}
+        </View>
+      </LinearGradient>
+    );
+
+    // today's timings as one wide strip over the header (the live timer only once checked in, as on the phone)
+    const timingStrip = (
+      <View
+        style={[
+          { marginTop: -88, marginHorizontal: 44, padding: 6, borderRadius: 32, backgroundColor: "rgba(255,255,255,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.75)" },
+          f.float,
+        ]}
+      >
+        <View className="flex-row items-center" style={{ backgroundColor: t.card, borderRadius: 26, borderWidth: 1, borderColor: f.hairline, paddingVertical: 20, paddingHorizontal: 22 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={eyebrow}>Today's timings</Text>
+            {currentDateIST ? (
+              <Text style={{ fontSize: 15, fontWeight: "800", color: t.dark, marginTop: 4 }} numberOfLines={2}>{currentDateIST}</Text>
+            ) : null}
+            <View style={{ alignSelf: "flex-start", marginTop: 10, backgroundColor: t.cardTint, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 }}>
+              <Text style={{ fontSize: 11.5, fontWeight: "700", color: t.primaryDark }}>{targetText}</Text>
+            </View>
+          </View>
+          {attendanceState !== "NOT_CHECKED_IN" ? (
+            <>
+              {divider}
+              <View style={{ flex: 1.25, minWidth: 0 }}>
+                <View className="flex-row items-center" style={{ gap: 7 }}>
+                  <View
+                    style={{
+                      width: 7, height: 7, borderRadius: 4,
+                      backgroundColor: attendanceState === "ON_BREAK" ? WAIT.mid : attendanceState === "WORKING" ? GOOD.mid : t.low,
+                    }}
+                  />
+                  <Text style={eyebrow} numberOfLines={1}>
+                    {attendanceState === "ON_BREAK" ? "Shift paused (on break)" : attendanceState === "CHECKED_OUT" ? "Worked today" : "Active working hours"}
+                  </Text>
+                </View>
+                <LiveTimer
+                  baseSeconds={workedBase}
+                  anchorMs={workedAnchorMs}
+                  running={attendanceState === "WORKING"}
+                  offsetMs={serverOffsetMs.current}
+                  style={{ fontSize: 42, lineHeight: 48, fontWeight: "800", letterSpacing: -1, color: t.dark, fontVariant: ["tabular-nums"], marginTop: 3 }}
+                />
+                <Text style={{ fontSize: 12, fontWeight: "600", color: t.low, marginTop: 1 }}>Grace 5 min · Break bank 80 min</Text>
+              </View>
+            </>
+          ) : null}
+          {divider}
+          <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignSelf: "stretch" }}>{timeBox("in", 20)}</View>
+          {divider}
+          <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignSelf: "stretch" }}>{timeBox("out", 20)}</View>
+        </View>
+      </View>
+    );
+
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: t.canvas }} edges={["top"]}>
+        {/* nativeID: the website's shared stylesheet leaves this page in the company font (webDesktopStyles.web.ts) */}
+        <View nativeID="paycore-themed" style={{ flex: 1 }}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            nestedScrollEnabled
+            style={{ flex: 1 }}
+            contentContainerStyle={{ flexGrow: 1, paddingBottom: 40, backgroundColor: t.canvas }}
+            refreshControl={refresh}
+          >
+            <View style={{ width: "100%", maxWidth: PAGE_MAX_WIDTH, alignSelf: "center" }}>
+              {webHeader}
+              {timingStrip}
+              <View className="flex-row items-start" style={{ gap: 22, paddingHorizontal: 44, marginTop: 24 }}>
+                {/* left: the selfie camera, then Final check-out */}
+                <View style={{ flex: 1, minWidth: 0, gap: 16 }}>
+                  {cameraCard}
+                  {checkoutButton ? <View style={{ width: "100%", maxWidth: 460, alignSelf: "center" }}>{checkoutButton}</View> : null}
+                </View>
+                {/* right: work mode, notices, location, breaks */}
+                <View style={{ width: 400, gap: 16 }}>
+                  {notices}
+                  {openCheckoutNotice}
+                  {geofenceCard}
+                  {breakCard}
+                  {breakList}
+                </View>
+              </View>
+            </View>
+          </ScrollView>
+        </View>
+        {breakSheet}
+        {/* sales staff: phone settings that keep the shift route tracking running */}
+        <TrackingSetupModal visible={setupVisible} onClose={() => setSetupVisible(false)} />
+      </SafeAreaView>
+    );
+  }
+
+  // ---------------- phone: full-width hero header, the timings card floats over it
   return (
-    <ScreenContainer scrollable={false} webMaxWidth={1120} webHeader={<WebPageHeader title="Biometric Punch Clock" subtitle={isGeofenceExempt ? `Field ${workMode} • GPS & Selfie Verification (Location Unrestricted)` : activeMode === "WFH" ? "Remote Presence • GPS & Selfie Verification" : "Geofenced GPS & Live Camera Attendance"} onBack={() => (navigation.canGoBack?.() ? navigation.goBack() : navigation.navigate("Home"))}><Badge label="NTP live synced" tone="success" /><IconBtn label="Refresh" onPress={handleManualRefresh}>{isPullRefreshing ? <ActivityIndicator size="small" color={ui.color.primary} /> : <RefreshCw size={16} color={ui.color.ink} />}</IconBtn></WebPageHeader>}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.primaryDark }} edges={["top"]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         nestedScrollEnabled
         overScrollMode="always"
         alwaysBounceVertical
-        contentContainerStyle={{ paddingBottom: 24 }} // the container already keeps 100 free at the bottom for the tab bar
-        refreshControl={
-          <RefreshControl refreshing={isPullRefreshing} onRefresh={handleManualRefresh} colors={["#059669"]} tintColor="#059669" />
-        }
+        style={{ flex: 1 }}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: contentPadding, backgroundColor: t.canvas }}
+        refreshControl={refresh}
       >
-        {/* TOP PURPLE BANNER */}
-        {!isWebDesktop && (
-        <View className="bg-brand-primary rounded-3xl pt-3 pb-4 px-4 mb-4 shadow-xs relative overflow-hidden">
-          <View className="flex-row items-center justify-between mb-3">
+        <LinearGradient
+          colors={f.heroGradient}
+          locations={[0, 0.55, 1]}
+          start={{ x: 0.15, y: 0 }}
+          end={{ x: 0.85, y: 1 }}
+          style={{ paddingTop: 16, paddingBottom: 100, paddingHorizontal: 20, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: "hidden" }}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[alpha(t.accent, 0.24), alpha(t.accent, 0)]}
+            start={{ x: 1, y: 0 }}
+            end={{ x: 0.45, y: 0.65 }}
+            style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+          />
+          <View className="flex-row items-center" style={{ gap: 10 }}>
             <TouchableOpacity
-              onPress={() => (navigation.canGoBack?.() ? navigation.goBack() : navigation.navigate("Home"))}
-              className="w-9 h-9 rounded-xl bg-white/20 items-center justify-center active:opacity-80"
+              onPress={goBack}
+              accessibilityLabel="Back"
+              activeOpacity={0.85}
+              style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.10)", borderWidth: 1, borderColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" }}
             >
               <ChevronLeft size={20} color="#FFFFFF" />
             </TouchableOpacity>
-
-            <View className="flex-row items-center gap-2">
-              <TouchableOpacity
-                onPress={handleManualRefresh}
-                disabled={isPullRefreshing}
-                className="w-9 h-9 rounded-xl bg-white/20 items-center justify-center active:opacity-80"
-              >
-                {isPullRefreshing ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <RefreshCw size={16} color="#FFFFFF" />
-                )}
-              </TouchableOpacity>
-
-              <View className="bg-white/20 px-3 py-1 rounded-full border border-white/25 flex-row items-center">
-                <ShieldCheck size={12} color="#FFFFFF" />
-                <Text className="text-[10px] font-black text-white ml-1 uppercase tracking-wider">NTP Live Synced</Text>
-              </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontSize: 21, lineHeight: 27, fontWeight: "800", letterSpacing: -0.4, color: "#FFFFFF" }} numberOfLines={1}>Punch Clock</Text>
+              <Text style={{ fontSize: 12.5, fontWeight: "500", color: "rgba(255,255,255,0.72)", marginTop: 1 }} numberOfLines={1}>{headerSubtitle}</Text>
             </View>
-          </View>
-
-          <View className="items-center">
-            <Text className="text-xl md:text-2xl font-black text-white tracking-tight">Biometric Punch Clock</Text>
-            <Text className="text-xs font-semibold text-white/80 mt-0.5 text-center">
-              {isGeofenceExempt
-                ? `Field ${workMode} • GPS & Selfie Verification (Location Unrestricted)`
-                : activeMode === "WFH"
-                ? "Remote Presence • GPS & Selfie Verification"
-                : "Geofenced GPS & Live Camera Attendance"}
-            </Text>
-          </View>
-        </View>
-        )}
-
-        {/* WORK MODE SWITCH — fixed by admin config for geofence-exempt roles */}
-        <View className="bg-white border border-brand-border rounded-3xl p-2 mb-4 shadow-xs">
-          {isFieldRole ? (
-            <View className="flex-row items-center justify-center py-2.5 px-3 bg-brand-canvas rounded-2xl border border-brand-border">
-              <Briefcase size={14} color="#5B4FD1" />
-              <Text className="text-xs font-black text-brand-primary ml-2">Field / {workMode} Mode — Location Not Restricted</Text>
-            </View>
-          ) : (
-            <View className="web:lg:self-start web:lg:w-[420px] flex-row bg-brand-canvas p-1 rounded-2xl border border-brand-border">
-              <TouchableOpacity
-                onPress={() => setActiveMode("OFFICE")}
-                disabled={attendanceState !== "NOT_CHECKED_IN"}
-                className={`flex-1 py-2.5 rounded-xl flex-row items-center justify-center ${
-                  activeMode === "OFFICE" ? "bg-white shadow-sm" : ""
-                } ${attendanceState !== "NOT_CHECKED_IN" ? "opacity-75" : ""}`}
-              >
-                <Building2 size={14} color={activeMode === "OFFICE" ? "#5B4FD1" : "#7A76A6"} />
-                <Text className={`text-xs font-black ml-1.5 ${activeMode === "OFFICE" ? "text-brand-primary" : "text-brand-muted"}`}>
-                  Office Check-In
-                </Text>
-              </TouchableOpacity>
-
-              {schedule.wfhAllowedToday !== false && (
-              <TouchableOpacity
-                onPress={() => setActiveMode("WFH")}
-                disabled={attendanceState !== "NOT_CHECKED_IN"}
-                className={`flex-1 py-2.5 rounded-xl flex-row items-center justify-center ${
-                  activeMode === "WFH" ? "bg-brand-primary shadow-sm" : ""
-                } ${attendanceState !== "NOT_CHECKED_IN" ? "opacity-75" : ""}`}
-              >
-                <Home size={14} color={activeMode === "WFH" ? "#FFFFFF" : "#7A76A6"} />
-                <Text className={`text-xs font-black ml-1.5 ${activeMode === "WFH" ? "text-white" : "text-brand-muted"}`}>
-                  Work From Home
-                </Text>
-              </TouchableOpacity>
-              )}
-            </View>
-          )}
-        </View>
-
-        {/* WEEK-OFF / APPROVED OD NOTICES */}
-        {schedule.isWeeklyOff && attendanceState === "NOT_CHECKED_IN" && (
-          <View className="bg-[#FFF6E5] border border-[#F0B429]/40 rounded-2xl p-3 mb-3 flex-row items-center">
-            <AlertTriangle size={15} color="#B7791F" />
-            <Text className="text-xs font-bold text-[#B7791F] ml-2 flex-1">
-              Today is your weekly off. Check-in may be rejected by the server.
-            </Text>
-          </View>
-        )}
-        {isOdActiveNow() && !isGeofenceExempt && (
-          <View className="bg-indigo-50 border border-indigo-200/70 rounded-2xl p-3 mb-3 flex-row items-center">
-            <Briefcase size={15} color="#5B4FD1" />
-            <Text className="text-xs font-bold text-brand-primary ml-2 flex-1">
-              {schedule.odFullDay
-                ? "Approved On-Duty today: you can punch from any location."
-                : `Approved On-Duty ${schedule.odWindows.map((w) => `${w.from}-${w.to}`).join(", ")}: no location check during these hours.`}
-            </Text>
-          </View>
-        )}
-
-        {/* GEOFENCE STATUS */}
-        <View className="bg-white border border-brand-border rounded-3xl p-4 mb-4 shadow-xs">
-          <View className="flex-row items-center justify-between mb-3">
-            <View className="flex-row items-center">
-              <View
-                className={`w-9 h-9 rounded-xl items-center justify-center mr-2.5 ${
-                  activeMode === "WFH" || isGeofenceExempt
-                    ? "bg-indigo-50 border border-indigo-200"
-                    : isWithinGeofence
-                    ? "bg-[#E7FAEE] border border-[#1FAE5C]/20"
-                    : "bg-[#FDE9E8] border border-[#E4453C]/20"
-                }`}
-              >
-                {activeMode === "WFH" ? (
-                  <Home size={18} color="#5B4FD1" />
-                ) : isGeofenceExempt ? (
-                  <Briefcase size={18} color="#5B4FD1" />
-                ) : (
-                  <MapPin size={18} color={isWithinGeofence ? "#1FAE5C" : "#E4453C"} />
-                )}
-              </View>
-              <View>
-                <Text className="text-xs font-black text-brand-dark">
-                  {activeMode === "WFH"
-                    ? "Work-From-Home Status"
-                    : isGeofenceExempt
-                    ? `Field / ${workMode} Status`
-                    : `${activeBranchName} (${allowedRadiusMeters}m)`}
-                </Text>
-                <Text className="text-[10px] font-semibold text-brand-muted">
-                  {activeMode === "WFH"
-                    ? "Geofence Exempt • Remote GPS breadcrumb logged"
-                    : isGeofenceExempt
-                    ? `Geofence Exempt • Location logged for record${
-                        userDistance !== null ? ` (${userDistance}m from nearest branch)` : ""
-                      }`
-                    : isVerifying && !hasInitialFix
-                    ? "Verifying GPS fix..."
-                    : `Current distance: ${userDistance !== null ? userDistance : "--"}m${
-                        userAccuracy != null ? ` (GPS ±${Math.round(userAccuracy)}m)` : ""
-                      }`}
-                </Text>
-              </View>
-            </View>
-
             <TouchableOpacity
-              onPress={() => refreshLocation({ interactive: true })}
-              className="w-8 h-8 rounded-xl bg-brand-canvas border border-brand-border items-center justify-center active:bg-brand-cardTint"
+              onPress={handleManualRefresh}
+              disabled={isPullRefreshing}
+              accessibilityLabel="Refresh"
+              activeOpacity={0.85}
+              style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.10)", borderWidth: 1, borderColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" }}
             >
-              {isVerifying ? <ActivityIndicator size="small" color="#5B4FD1" /> : <RefreshCw size={14} color="#5B4FD1" />}
+              {isPullRefreshing ? <ActivityIndicator size="small" color="#FFFFFF" /> : <RefreshCw size={18} color="#FFFFFF" />}
             </TouchableOpacity>
           </View>
-
-          <View
-            className={`p-2.5 rounded-2xl flex-row items-center ${
-              activeMode === "WFH" || isGeofenceExempt
-                ? "bg-indigo-50 border border-indigo-200/60"
-                : isWithinGeofence
-                ? "bg-[#E7FAEE] border border-[#1FAE5C]/30"
-                : "bg-[#FDE9E8] border border-[#E4453C]/30"
-            }`}
-          >
-            {activeMode === "WFH" ? (
-              <>
-                <CheckCircle2 size={15} color="#5B4FD1" />
-                <Text className="text-xs font-bold text-brand-primary ml-2">WFH Active: Remote selfie will register presence.</Text>
-              </>
-            ) : isGeofenceExempt ? (
-              <>
-                <CheckCircle2 size={15} color="#5B4FD1" />
-                <Text className="text-xs font-bold text-brand-primary ml-2">Field Role: Punch allowed from any location.</Text>
-              </>
-            ) : isWithinGeofence ? (
-              <>
-                <CheckCircle2 size={15} color="#1FAE5C" />
-                <Text className="text-xs font-bold text-[#1FAE5C] ml-2">
-                  Inside {activeBranchName} ({userDistance}m away)
-                </Text>
-              </>
-            ) : (
-              <>
-                <AlertTriangle size={15} color="#E4453C" />
-                <Text className="text-xs font-bold text-[#E4453C] ml-2">
-                  Outside Perimeter. Please enter {allowedRadiusMeters}m zone to punch.
-                </Text>
-              </>
-            )}
+          <View className="flex-row items-center" style={{ gap: 8, marginTop: 14, flexWrap: "wrap" }}>
+            {statusChip}
+            {glassChip("Time synced", "#5BE49B")}
           </View>
-        </View>
+          <View style={{ marginTop: 12 }}>{modeSwitch}</View>
+          {locked && !isFieldRole ? (
+            <Text style={{ fontSize: 11.5, fontWeight: "600", color: "rgba(255,255,255,0.7)", marginTop: 7, textAlign: "center" }}>Mode is locked after check-in</Text>
+          ) : null}
+        </LinearGradient>
 
-        {/* CAMERA PREVIEW */}
-        <View className="bg-white border border-brand-border rounded-3xl p-5 mb-4 shadow-xs items-center">
-          <View className="w-full flex-row items-center justify-between mb-4">
-            <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">
-              {attendanceState === "NOT_CHECKED_IN"
-                ? "Capture Photo to Check-In"
-                : attendanceState === "WORKING"
-                ? "Capture Selfie for Check-Out"
-                : "Biometric Verification"}
-            </Text>
-            <Text className="text-[10px] font-semibold uppercase text-brand-primary">Front Biometric Lens</Text>
-          </View>
-
-          {stateStatus === "loading" ? (
-            <View className="w-64 h-64 rounded-full border-2 border-dashed border-brand-border bg-brand-canvas items-center justify-center p-4">
-              <ActivityIndicator color="#5B4FD1" />
-              <Text className="text-xs font-bold text-brand-muted mt-3 text-center">Loading today's attendance...</Text>
-            </View>
-          ) : stateStatus === "error" ? (
-            <View className="w-64 h-64 rounded-full border-2 border-dashed border-rose-300 bg-rose-50 items-center justify-center p-4">
-              <AlertTriangle size={26} color="#E4453C" />
-              <Text className="text-xs font-black text-brand-dark mt-2 text-center">Could not load attendance</Text>
-              <TouchableOpacity
-                onPress={() => {
-                  setStateStatus("loading");
-                  fetchTodayAttendanceState();
-                }}
-                className="bg-brand-primary px-4 py-2 rounded-full mt-2.5 active:opacity-90"
-              >
-                <Text className="text-white text-[10px] font-black uppercase">Retry</Text>
-              </TouchableOpacity>
-            </View>
-          ) : permission == null ? (
-            <View className="w-64 h-64 items-center justify-center">
-              <ActivityIndicator color="#5B4FD1" />
-            </View>
-          ) : !permission.granted ? (
-            <View className="w-64 h-64 rounded-full border-2 border-dashed border-brand-primary bg-brand-canvas items-center justify-center p-4">
-              <CameraIcon size={26} color="#5B4FD1" />
-              <Text className="text-xs font-black text-brand-dark mt-2 text-center">Camera Access Required</Text>
-              <TouchableOpacity
-                onPress={() =>
-                  permission.canAskAgain === false
-                    ? Platform.OS === "web"
-                      ? notify("Camera Blocked", "Allow the camera for this site: tap the AA icon in Safari's address bar, then Website Settings, then Camera: Allow.")
-                      : Linking.openSettings()
-                    : requestPermission()
-                }
-                className="bg-brand-primary px-3 py-1.5 rounded-full mt-2.5 active:opacity-90 shadow-xs"
-              >
-                <Text className="text-white text-[10px] font-black uppercase">
-                  {permission.canAskAgain === false ? "Open Settings" : "Grant Access"}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ) : attendanceState === "CHECKED_OUT" ? (
-            <View className="items-center">
-              <View className="w-64 h-64 rounded-full bg-[#E7FAEE] border-4 border-[#1FAE5C] items-center justify-center p-4">
-                <CheckCircle2 size={48} color="#1FAE5C" />
-                <Text className="text-base font-black text-brand-dark mt-2">Shift Completed</Text>
-                <Text className="text-xs text-brand-muted font-semibold">See you tomorrow!</Text>
-              </View>
-
-              {canRestartShift && (
-                <View className="items-center mt-4 px-2">
-                  <TouchableOpacity
-                    onPress={handleRestartShift}
-                    disabled={isSyncing}
-                    style={{ opacity: isSyncing ? 0.6 : 1 }}
-                    className="bg-amber-500 px-4 py-2.5 rounded-2xl flex-row items-center active:opacity-90 shadow-xs"
-                  >
-                    {isRestarting ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Undo2 size={14} color="#FFFFFF" />}
-                    <Text className="text-white text-xs font-black ml-2 uppercase tracking-wider">
-                      Checked Out By Mistake? Restart Shift
-                    </Text>
-                  </TouchableOpacity>
-                  <Text className="text-[10px] text-slate-400 font-semibold mt-1.5">
-                    Available for {restartMinutesLeft} more min{restartMinutesLeft === 1 ? "" : "s"}
-                  </Text>
-                </View>
-              )}
-            </View>
-          ) : !capturedPhotoUri ? (
-            <View className="relative items-center justify-center my-2">
-              <View className="w-72 h-72 rounded-full border-4 border-[#1FAE5C] bg-black overflow-hidden relative items-center justify-center shadow-md">
-                <CameraErrorBoundary onReset={resetCamera}>
-                  {isFocused && appActive && !cameraError && (
-                    <CameraView
-                      key={cameraKey}
-                      ref={cameraRef}
-                      facing="front"
-                      style={StyleSheet.absoluteFill}
-                      enableTorch={false}
-                      animateShutter={false}
-                      onCameraReady={() => setCameraReady(true)}
-                      onMountError={(error: any) => {
-                        console.warn("Camera mount error:", error);
-                        setCameraError("Camera failed to start. Please retry.");
-                      }}
-                    />
-                  )}
-
-                  {cameraError && (
-                    <View className="absolute inset-0 items-center justify-center bg-black/80 px-6">
-                      <AlertTriangle size={26} color="#FFFFFF" />
-                      <Text className="text-white text-xs font-bold mt-2 text-center">{cameraError}</Text>
-                      <TouchableOpacity onPress={retryCamera} className="mt-3 bg-white/20 px-4 py-2 rounded-full">
-                        <Text className="text-white text-xs font-black">Retry Camera</Text>
-                      </TouchableOpacity>
-                    </View>
-                  )}
-
-                  {/* camera never said "ready" (even after one restart): it stays live, the shutter may still work */}
-                  {cameraSlow && !cameraReady && !cameraError && (
-                    <View className="absolute top-0 left-0 right-0 items-center pt-10 px-8">
-                      <View className="bg-black/70 rounded-2xl px-3 py-2 items-center">
-                        <Text className="text-white text-[11px] font-bold text-center">Camera is slow to start on this phone.</Text>
-                        <TouchableOpacity onPress={() => handleTakeSelfie(true)} disabled={isSyncing}
-                          className="mt-2 bg-[#1FAE5C] px-4 py-1.5 rounded-full">
-                          <Text className="text-white text-[11px] font-black">Take photo anyway</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity onPress={retryCamera} className="mt-1.5 px-3 py-1">
-                          <Text className="text-white/80 text-[10.5px] font-bold underline">Retry camera</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  )}
-
-                  {!cameraReady && !cameraError && !cameraSlow && (
-                    <View className="absolute inset-0 items-center justify-center bg-black/40">
-                      <ActivityIndicator color="#FFFFFF" size="small" />
-                    </View>
-                  )}
-                </CameraErrorBoundary>
-
-                <TouchableOpacity
-                  testID="punch-shutter"
-                  accessibilityLabel="Take selfie"
-                  onPress={() => handleTakeSelfie(cameraSlow)}
-                  disabled={isSyncing || (!cameraReady && !cameraSlow) || !!cameraError}
-                  className="absolute bottom-4 w-12 h-12 rounded-full bg-white/90 border-2 border-[#1FAE5C] items-center justify-center active:scale-95 shadow-md z-10"
-                  style={{ opacity: cameraReady || cameraSlow ? 1 : 0.5 }}
-                >
-                  {isSyncing ? <ActivityIndicator color="#1FAE5C" size="small" /> : <CameraIcon size={18} color="#1FAE5C" />}
-                </TouchableOpacity>
-              </View>
-
-              <View className="absolute bottom-2 right-3 w-9 h-9 rounded-full bg-[#1FAE5C] border-2 border-white items-center justify-center shadow-sm">
-                <Sparkles size={14} color="#FFFFFF" />
-              </View>
-
-              {/* fallbacks when the in-app camera is slow or broken */}
-              {(cameraSlow || !!cameraError) && (
-                <View className="items-center mt-4 w-72">
-                  {PHONE_CAMERA_AVAILABLE && (
-                    <TouchableOpacity onPress={handlePhoneCamera} disabled={isSyncing}
-                      className="w-full bg-brand-primary rounded-2xl py-3 flex-row items-center justify-center active:opacity-90">
-                      <CameraIcon size={15} color="#FFFFFF" />
-                      <Text className="text-white text-xs font-black ml-2 uppercase tracking-wider">Use phone camera</Text>
-                    </TouchableOpacity>
-                  )}
-                  <TouchableOpacity onPress={handleNoPhoto} disabled={isSyncing}
-                    className="w-full mt-2 bg-white border border-amber-300 rounded-2xl py-2.5 items-center active:bg-amber-50">
-                    <Text className="text-amber-700 text-[11px] font-black">
-                      Camera not working? Continue without photo
-                    </Text>
-                  </TouchableOpacity>
-                  <Text className="text-[10px] text-brand-muted font-semibold mt-1.5 text-center">
-                    Your location is still checked. Tip: close other apps using the camera (WhatsApp, video calls).
-                  </Text>
-                </View>
-              )}
-            </View>
-          ) : (
-            <View className="items-center justify-center my-2">
-              <View className="relative">
-                <View className="w-72 h-72 rounded-full border-4 border-[#1FAE5C] overflow-hidden shadow-md">
-                  {capturedPhotoUri === NO_PHOTO ? (
-                    <View className="w-full h-full bg-amber-50 items-center justify-center px-8">
-                      <CameraIcon size={30} color="#B45309" />
-                      <Text className="text-xs font-black text-amber-800 mt-2 text-center">Continuing without photo</Text>
-                      <Text className="text-[10.5px] font-semibold text-amber-700 mt-1 text-center">
-                        Camera not working • location verified
-                      </Text>
-                    </View>
-                  ) : (
-                    <Image source={{ uri: capturedPhotoUri }} className="w-full h-full" resizeMode="cover" />
-                  )}
-                </View>
-                <View className="absolute bottom-2 right-3 w-10 h-10 rounded-full bg-[#1FAE5C] border-4 border-white items-center justify-center shadow-md">
-                  <Check size={18} color="#FFFFFF" strokeWidth={3.5} />
-                </View>
-              </View>
-
-              <TouchableOpacity
-                onPress={() => setCapturedPhotoUri(null)}
-                disabled={isSyncing}
-                className="mt-4 px-4 py-1.5 bg-brand-canvas border border-brand-border rounded-xl flex-row items-center active:bg-brand-cardTint"
-              >
-                <RefreshCw size={12} color="#5B4FD1" />
-                <Text className="text-[11px] font-bold text-brand-primary ml-1.5">Retake Photo</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
-
-        {/* earlier day left without check-out: same missed check-out request as always */}
-        {openCheckoutDate ? (
-          <TouchableOpacity
-            onPress={() => navigation.navigate("Attendance")}
-            activeOpacity={0.85}
-            className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 mb-4"
-          >
-            <Text className="text-xs font-black text-amber-800">You did not check out on {openCheckoutDate}</Text>
-            <Text className="text-[11px] font-semibold text-amber-700 mt-0.5">
-              Tap here and raise a missed check-out request so that day is counted.
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-
-        {/* BREAK CONTROLS */}
-        {attendanceState !== "NOT_CHECKED_IN" && attendanceState !== "CHECKED_OUT" && (
-          <View className="bg-white border border-brand-border rounded-3xl p-4 mb-4 shadow-xs">
-            {fixedBreaks ? (
-              <View className="pb-2 mb-3 border-b border-brand-border">
-                <View className="flex-row items-center gap-1.5 mb-2">
-                  <Coffee size={15} color="#5B4FD1" />
-                  <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">Fixed Break Times</Text>
-                </View>
-                {(breakRules?.slots || []).map((s) => (
-                  <View key={s.slot} className="flex-row items-center justify-between py-0.5">
-                    <Text className="text-[11px] font-bold text-brand-dark">{s.title}</Text>
-                    <Text
-                      className={`text-[11px] font-bold ${
-                        s.state === "OPEN" ? "text-emerald-600" : s.state === "ACTIVE" ? "text-amber-600" : "text-brand-muted"
-                      }`}
-                    >
-                      {s.state === "TAKEN" ? "Taken ✓" : s.window}
-                    </Text>
-                  </View>
-                ))}
-                <Text className="text-[10px] font-semibold text-brand-muted mt-1">
-                  Not ended in time = closed automatically, {penaltyText(breakRules)}.
-                </Text>
-              </View>
-            ) : (
-              <>
-                <View className="flex-row items-center justify-between pb-2 mb-3 border-b border-brand-border">
-                  <View className="flex-row items-center gap-1.5">
-                    <Coffee size={15} color="#5B4FD1" />
-                    <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">80-Min Break Allowance</Text>
-                  </View>
-                  <Text className={`text-[11px] font-bold ${usedBreakMinutes > 80 ? "text-rose-600" : "text-brand-primary"}`}>
-                    {usedBreakMinutes > 80 ? `Over limit by +${usedBreakMinutes - 80}m` : `${remainingBreakMinutes}m / 80m Left`}
-                  </Text>
-                </View>
-
-                <View className="w-full h-2.5 bg-brand-canvas rounded-full overflow-hidden mb-3 border border-brand-border">
-                  <View
-                    className={`h-full rounded-full ${usedBreakMinutes > 80 ? "bg-rose-500" : "bg-brand-primary"}`}
-                    style={{ width: `${Math.min(100, (usedBreakMinutes / TOTAL_BREAK_LIMIT_MINS) * 100)}%` }}
-                  />
-                </View>
-              </>
-            )}
-
-            {attendanceState === "WORKING" && (
-              <TouchableOpacity
-                onPress={openBreakModal}
-                disabled={isSyncing}
-                style={{ opacity: isSyncing ? 0.6 : 1 }}
-                className="w-full py-3 bg-brand-canvas border border-brand-primary/30 rounded-2xl flex-row items-center justify-center active:bg-brand-cardTint"
-              >
-                <Pause size={14} color="#5B4FD1" />
-                <Text className="text-xs font-black text-brand-primary ml-2 uppercase tracking-wider">
-                  Take Break / Lunch (Pause Shift)
-                </Text>
-              </TouchableOpacity>
-            )}
-
-            {attendanceState === "ON_BREAK" && (
-              <View>
-                {/* Live break timer, shown only while a break is running */}
-                <View className="items-center py-3 mb-3 bg-amber-50 rounded-2xl border border-amber-200">
-                  <Text className="text-[10px] font-bold text-amber-700 uppercase tracking-widest mb-0.5">
-                    {activeBreakType || "Break"} started at {activeBreakStartTime || "--:--"}
-                  </Text>
-                  <LiveTimer
-                    baseSeconds={0}
-                    anchorMs={breakAnchorMs ?? getSyncedNowMs()}
-                    running={attendanceState === "ON_BREAK"}
-                    offsetMs={serverOffsetMs.current}
-                    className="text-2xl font-black text-amber-700 tracking-widest font-mono"
-                  />
-                  {fixedBreaks && breakRules?.activeEndBy ? (
-                    <Text className="text-[11px] font-black text-rose-600 mt-1 text-center px-3">
-                      End before {breakRules.activeEndBy} · else closed automatically, {penaltyText(breakRules)}
-                    </Text>
-                  ) : null}
-                </View>
-
-                <TouchableOpacity
-                  onPress={handleEndBreak}
-                  disabled={isSyncing}
-                  style={{ opacity: isSyncing ? 0.6 : 1 }}
-                  className="w-full py-3 bg-emerald-600 rounded-2xl flex-row items-center justify-center active:opacity-90 shadow-xs"
-                >
-                  {isSyncing ? (
-                    <View className="flex-row items-center justify-center">
-                      <ActivityIndicator color="#FFFFFF" size="small" />
-                      <Text className="text-xs font-black text-white ml-2 uppercase tracking-wider">Ending Break...</Text>
-                    </View>
-                  ) : (
-                    <>
-                      <Play size={14} color="#FFFFFF" />
-                      <Text className="text-xs font-black text-white ml-2 uppercase tracking-wider">
-                        End {activeBreakType || "Break"} & Resume Working Hours
-                      </Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* FINAL CHECK OUT */}
-        {attendanceState === "WORKING" && (
-          <View className="mb-4">
-            <TouchableOpacity
-              onPress={handleCheckOut}
-              disabled={!capturedPhotoUri || isSyncing}
-              className={`w-full py-4 rounded-2xl items-center shadow-md ${
-                capturedPhotoUri && !isSyncing ? "bg-brand-hero active:opacity-90 shadow-indigo-950/30" : "bg-slate-300 opacity-60"
-              }`}
-            >
-              {isSyncing ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
-              ) : (
-                <Text className="text-white font-black text-xs uppercase tracking-wider">
-                  {activeMode === "WFH" ? "Punch Final WFH Check-Out" : "Punch Final Office Check-Out"}
-                </Text>
-              )}
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* TIMING SUMMARY CARD */}
-        <View className="bg-brand-primary border border-[#2C2270] rounded-3xl p-5 mb-4 shadow-sm">
-          <View className="flex-row items-center justify-between pb-3 mb-3 border-b border-white/10">
-            <View className="flex-row items-center gap-1.5">
-              <Clock size={14} color="#A6A2CE" />
-              <Text className="text-[11px] font-bold text-brand-low uppercase tracking-wider">
-                {currentDateIST || "Today's Timings"}
-              </Text>
-            </View>
-            <View className="bg-white/10 px-2.5 py-0.5 rounded-full flex-row items-center">
-              <Text className="text-[10px] font-black text-emerald-300 uppercase tracking-wider">Target: {Math.floor(schedule.requiredMinutes / 60)}h{schedule.requiredMinutes % 60 ? ` ${schedule.requiredMinutes % 60}m` : ""}{schedule.isFlexi ? " • Flexi" : ""}</Text>
-            </View>
-          </View>
-
-          {attendanceState !== "NOT_CHECKED_IN" && (
-            <View className="items-center py-2.5 mb-3 bg-white/10 rounded-2xl border border-white/10">
-              <Text className="text-[10px] font-bold text-brand-low uppercase tracking-widest mb-0.5">
-                {attendanceState === "ON_BREAK" ? "Shift Paused (On Break)" : "Active Working Hours"}
-              </Text>
-              <LiveTimer
-                baseSeconds={workedBase}
-                anchorMs={workedAnchorMs}
-                running={attendanceState === "WORKING"}
-                offsetMs={serverOffsetMs.current}
-                className="text-2xl font-black text-white tracking-widest font-mono"
-              />
-              <Text className="text-[9.5px] font-medium text-white/70 mt-1">Grace: 5 mins • Break Bank: 80 mins</Text>
-            </View>
-          )}
-
-          <View className="flex-row justify-between items-center divide-x divide-white/10">
-            <View className="flex-1 items-center px-2">
-              <Text className="text-[10px] font-bold text-brand-low uppercase tracking-widest mb-1">Checked In At</Text>
-              <Text className="text-xl md:text-2xl font-black text-white tracking-tight">{checkInTime || "--:--"}</Text>
-              <View className="bg-emerald-500/20 px-2 py-0.5 rounded-full mt-1.5">
-                <Text className="text-[9.5px] font-black text-emerald-400 uppercase">
-                  {checkInTime ? (attendanceState === "ON_BREAK" ? "Paused" : "Active Shift") : "Awaiting Photo"}
-                </Text>
-              </View>
-              {checkInTime && checkInSource ? (
-                <Text className="text-[9.5px] font-bold text-white/70 mt-1">via {sourceLabel(checkInSource)}</Text>
-              ) : null}
-            </View>
-
-            <View className="flex-1 items-center px-2">
-              <Text className="text-[10px] font-bold text-brand-low uppercase tracking-widest mb-1">Checked Out At</Text>
-              <Text className="text-xl md:text-2xl font-black text-white/80 tracking-tight">{checkOutTime || "--:--"}</Text>
-              <View className={`px-2 py-0.5 rounded-full mt-1.5 ${checkOutTime ? "bg-emerald-500/20" : "bg-amber-500/20"}`}>
-                <Text className={`text-[9.5px] font-black uppercase ${checkOutTime ? "text-emerald-400" : "text-amber-300"}`}>
-                  {checkOutTime ? "Completed" : "In Progress"}
-                </Text>
-              </View>
-              {checkOutTime && checkOutSource ? (
-                <Text className="text-[9.5px] font-bold text-white/70 mt-1">via {sourceLabel(checkOutSource)}</Text>
-              ) : null}
-            </View>
-          </View>
-        </View>
-
-        {/* BREAK HISTORY LOG */}
-        {breakHistory.length > 0 && (
-          <View className="bg-white border border-brand-border rounded-3xl p-4 mb-4 shadow-xs">
-            <View className="flex-row items-center justify-between pb-2 mb-3 border-b border-brand-border">
-              <View className="flex-row items-center gap-1.5">
-                <Clock size={14} color="#5B4FD1" />
-                <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">
-                  Today's Break Sessions ({breakHistory.length})
-                </Text>
-              </View>
-              <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider">Total: {usedBreakMinutes} mins</Text>
-            </View>
-
-            <View className="space-y-2 gap-2">
-              {breakHistory.map((item, index) => (
-                <View
-                  key={`${item.id || "brk"}-${index}`}
-                  className="flex-row items-center justify-between p-3 bg-brand-canvas border border-brand-border rounded-2xl"
-                >
-                  <View className="flex-row items-center gap-2.5">
-                    <View
-                      className={`w-8 h-8 rounded-xl items-center justify-center ${
-                        item.type === "LUNCH" ? "bg-amber-100 border border-amber-200" : "bg-brand-cardTint border border-brand-primary/20"
-                      }`}
-                    >
-                      {item.type === "LUNCH" ? <Utensils size={14} color="#D97706" /> : <Coffee size={14} color="#5B4FD1" />}
-                    </View>
-                    <View>
-                      <Text className="text-xs font-bold text-brand-dark">{item.title}</Text>
-                      <Text className="text-[10px] font-semibold text-brand-muted">
-                        {item.startTime} - {item.endTime}
-                      </Text>
-                    </View>
-                  </View>
-                  <View className="bg-white px-2.5 py-1 rounded-lg border border-brand-border">
-                    <Text className="text-[11px] font-black text-brand-dark">
-                      {formatBreakDuration(item.durationSeconds, item.durationMinutes)}
-                    </Text>
-                  </View>
-                </View>
-              ))}
-            </View>
-          </View>
-        )}
-
-        {/* BREAK SELECTION MODAL */}
-        <Modal
-          visible={isBreakModalVisible}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setIsBreakModalVisible(false)}
-        >
-          <View className="flex-1 bg-black/60 items-center justify-center px-5">
-            <View className="w-full bg-white rounded-3xl p-5 shadow-xl border border-brand-border">
-              <Text className="text-base font-black text-brand-dark text-center mb-1">Select Break Category</Text>
-              <Text className="text-xs font-semibold text-brand-muted text-center mb-4">
-                {fixedBreaks
-                  ? `Fixed times · each break once a day · ${penaltyText(breakRules)} if not ended in time`
-                  : `Remaining break bank: ${remainingBreakMinutes} mins today`}
-              </Text>
-
-              {fixedBreaks ? (
-                (breakRules?.slots || []).map((s, i, all) => {
-                  const open = s.state === "OPEN";
-                  const Icon = s.slot === "LUNCH" ? Utensils : Coffee;
-                  return (
-                    <TouchableOpacity
-                      key={s.slot}
-                      onPress={() => handleStartBreak(s.title)}
-                      disabled={!open}
-                      style={{ opacity: open ? 1 : 0.5 }}
-                      className={`flex-row items-center p-3.5 border rounded-2xl ${i === all.length - 1 ? "mb-4" : "mb-2.5"} ${
-                        open ? "bg-emerald-50 border-emerald-200 active:bg-emerald-100" : "bg-brand-canvas border-brand-border"
-                      }`}
-                    >
-                      <Icon size={18} color={open ? "#059669" : "#7A76A6"} />
-                      <View className="ml-3 flex-1">
-                        <Text className="text-xs font-black text-brand-dark">
-                          {s.title} <Text className="text-[10px] font-bold text-brand-muted">({s.window})</Text>
-                        </Text>
-                        <Text className={`text-[10px] font-semibold ${open ? "text-emerald-700" : "text-brand-muted"}`}>
-                          {slotHint(s, breakRules?.penaltyInr ?? 50, !!breakRules?.autoPenalty)}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })
-              ) : (
-              <>
-              <TouchableOpacity
-                onPress={() => handleStartBreak("Morning Tea Break")}
-                className="flex-row items-center p-3.5 bg-brand-canvas border border-brand-border rounded-2xl mb-2.5 active:bg-brand-cardTint"
-              >
-                <Coffee size={18} color="#5B4FD1" />
-                <View className="ml-3 flex-1">
-                  <Text className="text-xs font-black text-brand-dark">Morning Tea Break</Text>
-                  <Text className="text-[10px] font-semibold text-brand-muted">Flexible minutes from 80m pool</Text>
-                </View>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => handleStartBreak("Lunch Break")}
-                className="flex-row items-center p-3.5 bg-brand-canvas border border-brand-border rounded-2xl mb-2.5 active:bg-brand-cardTint"
-              >
-                <Utensils size={18} color="#5B4FD1" />
-                <View className="ml-3 flex-1">
-                  <Text className="text-xs font-black text-brand-dark">Lunch Break</Text>
-                  <Text className="text-[10px] font-semibold text-brand-muted">Flexible minutes from 80m pool</Text>
-                </View>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => handleStartBreak("Evening Tea Break")}
-                className="flex-row items-center p-3.5 bg-brand-canvas border border-brand-border rounded-2xl mb-4 active:bg-brand-cardTint"
-              >
-                <Coffee size={18} color="#5B4FD1" />
-                <View className="ml-3 flex-1">
-                  <Text className="text-xs font-black text-brand-dark">Evening Tea Break</Text>
-                  <Text className="text-[10px] font-semibold text-brand-muted">Flexible minutes from 80m pool</Text>
-                </View>
-              </TouchableOpacity>
-              </>
-              )}
-
-              <TouchableOpacity
-                onPress={() => setIsBreakModalVisible(false)}
-                className="w-full py-3 bg-slate-200 rounded-xl items-center active:bg-slate-300"
-              >
-                <Text className="text-xs font-black text-brand-dark uppercase">Cancel</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </Modal>
+        <View style={{ paddingHorizontal: 16, marginTop: -76 }}>{body}</View>
       </ScrollView>
+      {breakSheet}
       {/* sales staff: phone settings that keep the shift route tracking running */}
       <TrackingSetupModal visible={setupVisible} onClose={() => setSetupVisible(false)} />
-    </ScreenContainer>
+    </SafeAreaView>
   );
 }

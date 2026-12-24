@@ -11,6 +11,7 @@ import { BASE_HOST } from "../constants/config";
 import { getClientInfo } from "./clientInfo";
 import { UserSession } from "./UserSession";
 import { applyCompanyTheme } from "../theme/brandTheme";
+import { setCompanyName } from "./companyName";
 
 const AUTH = `${BASE_HOST}/api/auth`;
 
@@ -70,14 +71,22 @@ export async function applyServerUser(empId: string, u: any): Promise<boolean> {
       name: u?.fullName || u?.name || "",
       email: u?.email || "",
       role: u?.role || "EMPLOYEE",
-      designation: u?.designation || "Femi9 Employee",
+      designation: u?.designation || "Employee",
       roles: u?.roles,
       features: u?.features,
+      access: u?.access,
+      modules: u?.modules,
     });
     // company colours may have changed since the last login
     await applyCompanyTheme(u?.theme);
+    // the company's name for the side menu / login header (sent only by a server that has it)
+    if (typeof u?.companyName === "string" && u.companyName.trim()) {
+      await setCompanyName(u.companyName);
+    }
     const raw = await AsyncStorage.getItem("@current_user_details");
     const prev = raw ? JSON.parse(raw) : {};
+    delete prev.token; // an older build saved the login token here in plain text: drop it
+
     await AsyncStorage.setItem(
       "@current_user_details",
       JSON.stringify({
@@ -88,7 +97,7 @@ export async function applyServerUser(empId: string, u: any): Promise<boolean> {
         email: u?.email || prev.email || "",
         isAdmin,
         role: u?.role || prev.role || "EMPLOYEE",
-        designation: u?.designation || prev.designation || "Femi9 Employee",
+        designation: u?.designation || prev.designation || "Employee",
       })
     );
   } catch {

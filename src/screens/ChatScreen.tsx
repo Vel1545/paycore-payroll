@@ -1,17 +1,21 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   View,
-  Text,
   TouchableOpacity,
   TextInput,
   ScrollView,
   Platform,
   Alert,
   Modal,
-  KeyboardAvoidingView,
+  Keyboard,
+  LayoutAnimation,
+  Pressable,
   AppState,
   Image,
 } from "react-native";
+import * as Clipboard from "expo-clipboard";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import * as Linking from "expo-linking";
@@ -38,6 +42,11 @@ import {
   Lock,
   AtSign,
   Search,
+  Pencil,
+  Copy,
+  Ban,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react-native";
 import * as DocumentPicker from "expo-document-picker";
 import ScreenContainer from "../components/ScreenContainer";
@@ -47,13 +56,19 @@ import { useChatUnread } from "../utils/Usechatunread";
 import { playChatSound } from "../utils/chatSound";
 import { setActiveChatRoom } from "../constants/Notifications";
 import { useResponsive } from "../hooks/useResponsive";
-import { Badge, Btn, WebPageHeader } from "../components/web/webUi";
+import { useTabBarSpace } from "../hooks/useTabBarSpace";
+import { Text } from "../components/ui/AppText";
+import { alpha, useBrand } from "../theme/brandTheme";
+import { finish, RADIUS } from "../theme/finish";
+import { fontFamilyFor } from "../theme/fonts";
+import { nativeFilePart } from "../utils/uploadPart";
 
 interface ChatScreenProps {
   navigation: {
     goBack: () => void;
     navigate: (screen: string) => void;
     canGoBack?: () => boolean;
+    setParams?: (params: Record<string, any>) => void;
   };
   userSession?: {
     empId: string;
@@ -76,7 +91,25 @@ interface Message {
     url?: string;
   };
   isSelf: boolean;
+  sentAtMs?: number;        // for "edit within 15 minutes" and the day dividers
+  editedAt?: string | null;
+  deletedAt?: string | null;
 }
+
+// Own messages can be edited / deleted for everyone this long after sending (the server checks it too)
+const EDIT_WINDOW_MS = 15 * 60 * 1000;
+const COMPOSER_MIN_H = 42;
+const COMPOSER_MAX_H = 140; // about 6 lines, then the box scrolls
+
+const dayLabel = (ms: number) => {
+  const d = new Date(ms);
+  const today = new Date();
+  const y = new Date();
+  y.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return "Today";
+  if (d.toDateString() === y.toDateString()) return "Yesterday";
+  return d.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+};
 
 interface Announcement {
   id: string | number;
@@ -172,6 +205,9 @@ const readError = async (res: Response, fallback: string) => {
 export default function ChatScreen({ navigation, userSession, route }: ChatScreenProps) {
   const { isWebDesktop } = useResponsive();
   const isFocused = useIsFocused();
+  const bt = useBrand();
+  const fin = finish(bt);
+  const tabSpace = useTabBarSpace();
 
   const isAdmin = userSession?.isAdmin ?? false;
   const currentEmpId = (userSession?.empId || "").trim();
@@ -189,8 +225,16 @@ export default function ChatScreen({ navigation, userSession, route }: ChatScree
   const [chatOpen, setChatOpen] = useState(false);
 
   const [inputText, setInputText] = useState("");
-  const [inputHeight, setInputHeight] = useState(40); // grows with the lines typed, up to 5 lines
+  const [inputHeight, setInputHeight] = useState(COMPOSER_MIN_H); // web only: grows with the lines typed (phones grow by themselves)
   const scrollViewRef = useRef<ScrollView>(null);
+  const inputRef = useRef<TextInput>(null);
+  const [editingMsg, setEditingMsg] = useState<Message | null>(null); // my message being edited in the composer
+  const [menuMsg, setMenuMsg] = useState<Message | null>(null);       // long-press / hover menu of a message
+  const [hoverMsgId, setHoverMsgId] = useState<string | null>(null);  // website: shows the small menu button
+  const [kbLift, setKbLift] = useState(0);                            // phone: room taken by the keyboard
+  const chatAreaRef = useRef<View>(null);
+  const [, setNowTick] = useState(0);                                 // re-checks the 15 minute edit window
+  const insets = useSafeAreaInsets();
 
   // Real data from the server
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -230,6 +274,7 @@ export default function ChatScreen({ navigation, userSession, route }: ChatScree
 
   // New direct message
   const [showDmModal, setShowDmModal] = useState(false);
+  const [listQuery, setListQuery] = useState(""); // search box above the chat list
   const [dmSearch, setDmSearch] = useState("");
 
   // Announcements
@@ -248,6 +293,9 @@ export default function ChatScreen({ navigation, userSession, route }: ChatScree
   // Newest request wins: an older, slower response can never replace the room that is open now
   const roomSeq = useRef(0);
   const membersSeq = useRef(0);
+  // the room open right now (read after an await, where the state value in the closure may be old)
+  const openRoomNow = useRef(activeConversation);
+  openRoomNow.current = activeConversation;
 
   const me = directory.find((p) => p.empId === currentEmpId) || null;
   const myName = me?.name || "";
@@ -289,7 +337,7 @@ export default function ChatScreen({ navigation, userSession, route }: ChatScree
           data.map((d: any) => ({
             roomId: d.roomId,
             partner: { empId: d.empId, name: d.name, department: d.department },
-            lastMessage: d.lastMessage || "",
+            lastMessage: (d.lastMessage || "").replace(/\n/g, " "),
           }))
         );
       }
@@ -357,6 +405,9 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
               }
             : undefined,
         isSelf: m.senderEmpId === currentEmpId,
+        sentAtMs: m.createdAt ? new Date(m.createdAt).getTime() : undefined,
+        editedAt: m.editedAt || null,
+        deletedAt: m.deletedAt || null,
       }));
 
       setRoomError(null);
@@ -366,10 +417,11 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
       lastMsgId.current = newest ? newest.id : null;
       refreshUnread(); // this room is now read
       // keep the same array when nothing is new, so the screen does not jump every 5 seconds
+      // (an edited or deleted message counts as new too)
+      const same = (a: Message, b: Message) =>
+        a.id === b.id && a.text === b.text && a.editedAt === b.editedAt && a.deletedAt === b.deletedAt;
       setMessages((prev) =>
-        prev.length === formatted.length && prev[prev.length - 1]?.id === formatted[formatted.length - 1]?.id
-          ? prev
-          : formatted
+        prev.length === formatted.length && prev.every((p, i) => same(p, formatted[i])) ? prev : formatted
       );
     } catch (e) {
       console.log("Chat fetch error:", e);
@@ -454,6 +506,78 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
     setActiveChatRoom(isFocused && activeTab === "channels" && chatOpen ? activeConversation : "");
     return () => setActiveChatRoom("");
   }, [activeConversation, activeTab, isFocused, chatOpen]);
+
+  const inChat = activeTab === "channels" && chatOpen;
+  const phoneChat = inChat && !isWebDesktop;
+
+  // phone: hide the bottom tab bar while a chat is open, so the composer can sit at the bottom (like WhatsApp)
+  useEffect(() => {
+    if (isWebDesktop) return;
+    navigation.setParams?.({ chatOpen: phoneChat && isFocused ? 1 : undefined });
+  }, [phoneChat, isFocused, isWebDesktop]);
+
+  // phone: lift the chat above the keyboard. The app is edge-to-edge, so the window does not shrink for the
+  // keyboard; we measure where the chat area really ends on the screen and pad it by the part the keyboard covers.
+  useEffect(() => {
+    if (Platform.OS === "web" || !inChat) {
+      setKbLift(0);
+      return;
+    }
+    const showEvt = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvt = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const animate = (duration?: number) => {
+      if (Platform.OS === "ios")
+        LayoutAnimation.configureNext({
+          duration: duration || 250,
+          update: { type: LayoutAnimation.Types.keyboard },
+        });
+    };
+    const onShow = Keyboard.addListener(showEvt, (e) => {
+      const kbTop = e.endCoordinates.screenY;
+      const node = chatAreaRef.current;
+      if (!node) return;
+      node.measureInWindow((_x, y, _w, h) => {
+        const lift = Math.max(0, Math.round(y + h - kbTop));
+        animate(e.duration);
+        setKbLift(lift);
+        setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 60);
+      });
+    });
+    const onHide = Keyboard.addListener(hideEvt, (e) => {
+      animate(e?.duration);
+      setKbLift(0);
+    });
+    return () => {
+      onShow.remove();
+      onHide.remove();
+    };
+  }, [inChat]);
+
+  // website: grow the box with the text (1 to about 6 lines). Phones grow the box by themselves.
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const el: any = inputRef.current;
+    if (!el?.style) return;
+    const old = el.style.height;
+    el.style.height = "0px";
+    const h = Math.min(COMPOSER_MAX_H, Math.max(COMPOSER_MIN_H, Math.ceil(el.scrollHeight)));
+    el.style.height = old;
+    setInputHeight(h);
+  }, [inputText, inChat]);
+
+  // the Edit / Delete choice disappears 15 minutes after sending: re-check every 30 seconds
+  useEffect(() => {
+    if (!inChat) return;
+    const t = setInterval(() => setNowTick((n) => n + 1), 30000);
+    return () => clearInterval(t);
+  }, [inChat]);
+
+  // leaving or switching the room ends an edit
+  useEffect(() => {
+    if (editingMsg) setInputText("");
+    setEditingMsg(null);
+    setMenuMsg(null);
+  }, [activeConversation, chatOpen]);
 
   // opened from a chat push notification: go straight to that room
   useEffect(() => {
@@ -577,6 +701,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
   };
 
   const handleSendMessage = async () => {
+    if (editingMsg) return saveEdit();
     if (!inputText.trim() && !pendingAttachment) return;
     if (roomError || !currentEmpId) return;
 
@@ -585,9 +710,16 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
     const room = activeConversation;
 
     setInputText("");
-    setInputHeight(40);
+    setInputHeight(COMPOSER_MIN_H);
     setPendingAttachment(null);
     setShowMentionSuggestions(false);
+
+    // not sent: put the text / file back in the box (same room, and only if nothing new was typed meanwhile)
+    const restoreDraft = () => {
+      if (openRoomNow.current !== room) return;
+      setInputText((cur) => (cur ? cur : textPayload));
+      setPendingAttachment((cur: any) => cur ?? filePayload);
+    };
 
     try {
       let res: Response;
@@ -626,13 +758,105 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
       }
 
       if (!res.ok) {
+        restoreDraft();
         notify("Not sent", await readError(res, "Could not send the message."));
         return;
       }
       fetchRoomMessages(room);
       if (chatType === "direct") loadInbox();
     } catch (error) {
+      restoreDraft();
       notify("Error", "Could not send message or upload file.");
+    }
+  };
+
+  // ----------------------------- edit / delete my message -----------------------------
+  const canChange = (m: Message) =>
+    m.isSelf && !m.deletedAt && !!m.sentAtMs && Date.now() - m.sentAtMs < EDIT_WINDOW_MS && /^\d+$/.test(m.id);
+
+  const startEdit = (m: Message) => {
+    setMenuMsg(null);
+    setPendingAttachment(null);
+    setEditingMsg(m);
+    setInputText(m.text);
+    setTimeout(() => inputRef.current?.focus(), 50);
+  };
+
+  const cancelEdit = () => {
+    setEditingMsg(null);
+    setInputText("");
+    setInputHeight(COMPOSER_MIN_H);
+  };
+
+  const saveEdit = async () => {
+    const m = editingMsg;
+    if (!m) return;
+    const text = inputText.trim();
+    if (!text && !m.attachment) {
+      notify("Empty message", "Type something, or delete the message instead.");
+      return;
+    }
+    if (text === m.text.trim()) {
+      cancelEdit();
+      return;
+    }
+    const room = activeConversation;
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/chat/${encodeURIComponent(room)}/messages/${encodeURIComponent(m.id)}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ empId: currentEmpId, message: text }),
+        }
+      );
+      if (!res.ok) {
+        notify("Not saved", await readError(res, "Could not edit the message."));
+        return;
+      }
+      cancelEdit();
+      fetchRoomMessages(room);
+    } catch {
+      notify("Error", "Could not edit the message.");
+    }
+  };
+
+  const deleteMessage = async (m: Message) => {
+    setMenuMsg(null);
+    const room = activeConversation;
+    const go = async () => {
+      try {
+        const res = await fetch(
+          `${API_BASE_URL}/chat/${encodeURIComponent(room)}/messages/${encodeURIComponent(m.id)}?empId=${empQuery}`,
+          { method: "DELETE" }
+        );
+        if (!res.ok) {
+          notify("Not deleted", await readError(res, "Could not delete the message."));
+          return;
+        }
+        if (editingMsg?.id === m.id) cancelEdit();
+        fetchRoomMessages(room);
+        if (chatType === "direct") loadInbox();
+      } catch {
+        notify("Error", "Could not delete the message.");
+      }
+    };
+    if (Platform.OS === "web") {
+      if (window.confirm("Delete this message for everyone?")) go();
+    } else {
+      Alert.alert("Delete message?", "It will be removed for everyone in this chat.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete", style: "destructive", onPress: go },
+      ]);
+    }
+  };
+
+  const copyMessage = async (m: Message) => {
+    setMenuMsg(null);
+    try {
+      await Clipboard.setStringAsync(m.text);
+    } catch {
+      /* nothing to do */
     }
   };
 
@@ -895,14 +1119,14 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
 
   // notice text with @Name highlighted
   const renderAnnouncementText = (text: string) => {
-    const base = "text-xs font-medium text-brand-muted leading-relaxed mb-2.5";
-    if (!mentionRegex || !text.includes("@")) return <Text className={base}>{text}</Text>;
+    const base = { fontSize: 13.5, fontWeight: "500" as const, color: bt.muted, lineHeight: 20, marginBottom: 12 };
+    if (!mentionRegex || !text.includes("@")) return <Text style={base}>{text}</Text>;
     const parts = text.split(mentionRegex);
     return (
-      <Text className={base}>
+      <Text style={base}>
         {parts.map((part, i) =>
           i % 2 === 1 ? (
-            <Text key={i} className="font-black text-brand-primary">{part}</Text>
+            <Text key={i} style={{ fontWeight: "900", color: bt.primary }}>{part}</Text>
           ) : (
             part
           )
@@ -966,7 +1190,7 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
         form.append("mentions", JSON.stringify(mentions));
         for (const f of annFiles) {
           if (Platform.OS === "web" && f.file) form.append("files", f.file, f.name);
-          else form.append("files", { uri: f.uri, name: f.name, type: f.mimeType } as any);
+          else form.append("files", nativeFilePart(f.uri, f.name, f.mimeType));
         }
         res = await fetch(`${API_BASE_URL}/announcements/with-files`, {
           method: "POST",
@@ -1081,13 +1305,6 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
   };
 
   // ----------------------------- small renderers -----------------------------
-  const channelIcon = (c: Channel, active: boolean) => {
-    const color = active ? "#FFFFFF" : "#7A76A6";
-    if (c.type === "GENERAL") return <Globe size={12} color={color} />;
-    if (c.type === "DEPARTMENT") return <Building2 size={12} color={color} />;
-    return <Lock size={12} color={color} />;
-  };
-
   const channelSubtitle = (c: Channel | null, count: number) => {
     if (!c) return `${count} members`;
     const kind = c.type === "GENERAL" ? "All employees" : c.type === "DEPARTMENT" ? "Department group" : "Private group";
@@ -1095,14 +1312,19 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
   };
 
   const renderMessageText = (text: string, isSelf: boolean) => {
-    const base = `text-xs font-medium leading-relaxed ${isSelf ? "text-white" : "text-brand-dark"}`;
-    if (!mentionRegex || !text.includes("@")) return <Text className={base}>{text}</Text>;
+    const base = { fontSize: 14, lineHeight: 20, fontWeight: "500" as const, color: isSelf ? "#FFFFFF" : bt.dark };
+    if (!mentionRegex || !text.includes("@"))
+      return (
+        <Text style={base} selectable={Platform.OS === "web"}>
+          {text}
+        </Text>
+      );
     const parts = text.split(mentionRegex); // odd positions are the @Name pieces
     return (
-      <Text className={base}>
+      <Text style={base} selectable={Platform.OS === "web"}>
         {parts.map((part, i) =>
           i % 2 === 1 ? (
-            <Text key={i} className={isSelf ? "font-black underline text-white" : "font-black text-brand-primary"}>
+            <Text key={i} style={isSelf ? { fontWeight: "900", textDecorationLine: "underline", color: "#FFFFFF" } : { fontWeight: "900", color: bt.primary }}>
               {part}
             </Text>
           ) : (
@@ -1115,16 +1337,109 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
 
   const initial = (name?: string) => (name || "?").trim().charAt(0).toUpperCase();
 
+  // ----------------------------- theme -----------------------------
+  const wide = isWebDesktop;
+  const card = [{ backgroundColor: bt.card, borderWidth: 1, borderColor: alpha(bt.hero, 0.06), borderRadius: RADIUS.card }, fin.card];
+  const glass = { borderWidth: 1, borderColor: "rgba(255,255,255,0.2)", backgroundColor: "rgba(255,255,255,0.10)" };
+  const glassHover = (st: any) => (st.hovered ? { backgroundColor: "rgba(255,255,255,0.18)" } : null);
+  const RED = "#E11D48";
+  const GREEN = "#16A34A";
+  const AMBER = "#B45309";
+  const inputFont = { fontFamily: fontFamilyFor(bt.font, "600"), fontWeight: "normal" as const };
+  const noOutline = Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null;
+  const overlay = alpha(bt.heroDeep, 0.5);
+
+  const glyph = (type: string | undefined, size: number, color: string) =>
+    type === "GENERAL" ? <Globe size={size} color={color} /> : type === "DEPARTMENT" ? <Building2 size={size} color={color} /> : <Lock size={size} color={color} />;
+  const groupTone = (type?: string) => (type === "GENERAL" ? bt.primary : type === "DEPARTMENT" ? "#0E9F6E" : "#7C3AED");
+
+  const unreadBadge = (n: number) =>
+    n > 0 ? (
+      <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: GREEN, alignItems: "center", justifyContent: "center" }}>
+        <Text style={{ fontSize: 11, fontWeight: "900", color: "#FFFFFF" }}>{n > 99 ? "99+" : n}</Text>
+      </View>
+    ) : null;
+
+  const searchBox = (value: string, onChange: (t: string) => void, placeholder: string, autoFocus = false) => (
+    <View style={{ height: 44, borderRadius: 14, borderWidth: 1, borderColor: bt.border, backgroundColor: bt.canvas, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 8 }}>
+      <Search size={15} color={bt.muted} />
+      <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={bt.low} autoFocus={autoFocus}
+        autoCapitalize="none" autoCorrect={false} autoComplete="off"
+        style={[{ flex: 1, height: 42, fontSize: 13.5, color: bt.dark }, inputFont, noOutline]} />
+      {!!value && (
+        <Pressable onPress={() => onChange("")} accessibilityRole="button" accessibilityLabel="Clear search"
+          style={{ width: 24, height: 24, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: bt.border }}>
+          <X size={12} color={bt.muted} />
+        </Pressable>
+      )}
+    </View>
+  );
+
+  const fieldStyle = [{ borderRadius: 14, borderWidth: 1, borderColor: bt.border, backgroundColor: bt.canvas, paddingHorizontal: 14, fontSize: 14, color: bt.dark }, inputFont, noOutline];
+  const smallLabel = { fontSize: 11, fontWeight: "800" as const, color: bt.muted, textTransform: "uppercase" as const, letterSpacing: 0.7 };
+
+  const chip = (label: string, on: boolean, onPress: () => void, key?: string) => (
+    <Pressable key={key || label} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
+      style={(st: any) => ({ height: 34, paddingHorizontal: 13, borderRadius: 11, justifyContent: "center", borderWidth: 1,
+        borderColor: on ? bt.primary : bt.border, backgroundColor: on ? bt.primary : st.hovered ? bt.canvas : bt.card })}>
+      <Text style={{ fontSize: 12.5, fontWeight: "800", color: on ? "#FFFFFF" : bt.dark }} numberOfLines={1}>{label}</Text>
+    </Pressable>
+  );
+
+  const primaryBtn = (label: string, onPress: () => void, opts: { icon?: React.ReactNode; disabled?: boolean; busy?: boolean; flex?: number; color?: string } = {}) => (
+    <Pressable onPress={onPress} disabled={opts.disabled || opts.busy} accessibilityRole="button" accessibilityLabel={label}
+      style={(st: any) => [{ flex: opts.flex, height: 48, borderRadius: 14, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
+        backgroundColor: opts.disabled ? alpha(opts.color || bt.primary, 0.35) : st.hovered ? bt.primaryDark : opts.color || bt.primary, opacity: opts.busy ? 0.7 : 1 },
+        !opts.disabled ? fin.primaryGlow : null]}>
+      {opts.icon}
+      <Text style={{ fontSize: 13.5, fontWeight: "900", color: "#FFFFFF" }} numberOfLines={1}>{label}</Text>
+    </Pressable>
+  );
+  const ghostBtn = (label: string, onPress: () => void, flex?: number) => (
+    <Pressable onPress={onPress} accessibilityRole="button"
+      style={(st: any) => ({ flex, height: 48, borderRadius: 14, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: bt.border, backgroundColor: st.hovered ? bt.canvas : bt.card })}>
+      <Text style={{ fontSize: 13.5, fontWeight: "900", color: bt.dark }}>{label}</Text>
+    </Pressable>
+  );
+  const closeBtn = (onPress: () => void, icon: "x" | "back" = "x") => (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={icon === "x" ? "Close" : "Back"}
+      style={(st: any) => ({ width: 34, height: 34, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: st.hovered ? bt.border : bt.canvas })}>
+      {icon === "x" ? <X size={17} color={bt.muted} /> : <ChevronLeft size={18} color={bt.muted} />}
+    </Pressable>
+  );
+  const sheetHead = (Icon: any, color: string, title: string, sub: string, right: React.ReactNode) => (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 14 }}>
+      <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: alpha(color, 0.1), alignItems: "center", justifyContent: "center" }}>
+        <Icon size={20} color={color} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: 17, fontWeight: "900", color: bt.dark }} numberOfLines={1}>{title}</Text>
+        <Text style={{ fontSize: 12, fontWeight: "600", color: bt.muted }} numberOfLines={1}>{sub}</Text>
+      </View>
+      {right}
+    </View>
+  );
+  const checkBox = (on: boolean) => (
+    <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, alignItems: "center", justifyContent: "center", borderColor: on ? bt.primary : bt.low, backgroundColor: on ? bt.primary : bt.card }}>
+      {on && <Check size={13} color="#FFFFFF" />}
+    </View>
+  );
+  const personAvatar = (name: string | undefined, size = 40, self = false) => (
+    <View style={{ width: size, height: size, borderRadius: size * 0.34, backgroundColor: self ? bt.primary : alpha(bt.primary, 0.1), alignItems: "center", justifyContent: "center" }}>
+      <Text style={{ fontSize: size * 0.4, fontWeight: "900", color: self ? "#FFFFFF" : bt.primary }}>{initial(name)}</Text>
+    </View>
+  );
+
   // ----------------------------- no login -----------------------------
   if (!currentEmpId) {
     return (
-      <ScreenContainer scrollable={false} fullWidth={true}>
-        <View className="flex-1 items-center justify-center p-8">
-          <MessageSquare size={36} color="#A6A2CE" />
-          <Text className="text-sm font-black text-brand-dark mt-3 text-center">Please sign in again</Text>
-          <Text className="text-xs text-brand-muted text-center mt-1">Your employee ID is missing, so chat cannot open.</Text>
+      <View nativeID="paycore-themed" style={{ flex: 1, backgroundColor: bt.canvas, alignItems: "center", justifyContent: "center", padding: 32 }}>
+        <View style={{ width: 64, height: 64, borderRadius: 22, backgroundColor: alpha(bt.primary, 0.08), alignItems: "center", justifyContent: "center" }}>
+          <MessageSquare size={28} color={bt.low} />
         </View>
-      </ScreenContainer>
+        <Text style={{ fontSize: 16, fontWeight: "900", color: bt.dark, marginTop: 14, textAlign: "center" }}>Please sign in again</Text>
+        <Text style={{ fontSize: 13, fontWeight: "600", color: bt.muted, marginTop: 4, textAlign: "center" }}>Your employee ID is missing, so chat cannot open.</Text>
+      </View>
     );
   }
 
@@ -1149,1087 +1464,1079 @@ timestamp: m.createdAt ? new Date(m.createdAt).toLocaleString("en-US", {
       (p.department || "").toLowerCase().includes(dmSearchLower)
   );
 
-  return (
-    <ScreenContainer scrollable={false} fullWidth={true} webHeader={<WebPageHeader title="Workplace Chat" subtitle="Workspace real-time comms" onBack={() => { if (activeTab === "channels" && chatOpen) { closeChat(); return; } navigation.canGoBack?.() ? navigation.goBack() : navigation.navigate("Home"); }}>{isAdmin && activeTab === "announcements" ? <Btn label="Post notice" onPress={() => setShowNewAnnouncementModal(true)} icon={<PlusCircle size={15} color="#FFFFFF" />} /> : null}<Badge label={String(myName || currentEmpId)} /></WebPageHeader>}>
-      <View
-        style={{
-          paddingBottom: Platform.OS === "web" ? 40 : 30,
-        }}
-        className="flex-1 min-h-0 w-full flex-col justify-between"
-      >
-        {/* ========================================================================= */}
-        {/* 1. TOP PURPLE BANNER HEADER                                               */}
-        {/* ========================================================================= */}
-        {!isWebDesktop && (
-        <View className="bg-brand-primary rounded-3xl p-4 mb-3 shadow-xs flex-row items-center justify-between shrink-0">
-          <View className="flex-row items-center gap-2.5">
-            <TouchableOpacity
-              onPress={() => {
-                if (activeTab === "channels" && chatOpen) { closeChat(); return; }
-                navigation.canGoBack?.() ? navigation.goBack() : navigation.navigate("Home");
-              }}
-              className="w-9 h-9 bg-white/20 rounded-2xl items-center justify-center active:opacity-80"
-            >
-              <ChevronLeft size={20} color="#FFFFFF" />
-            </TouchableOpacity>
-            <View>
-              <Text className="text-base md:text-lg font-black text-white tracking-tight">Workplace Chat</Text>
-              <Text className="text-[10px] font-bold text-white/80">PAYCORE • Workspace Real-Time Comms</Text>
-            </View>
-          </View>
+  const listLower = listQuery.trim().toLowerCase();
+  const channelsShown = channels.filter((c) => !listLower || c.name.toLowerCase().includes(listLower));
+  const dmShown = dmPartners.filter(
+    ({ person }) =>
+      !listLower ||
+      person.name.toLowerCase().includes(listLower) ||
+      person.empId.toLowerCase().includes(listLower) ||
+      (person.department || "").toLowerCase().includes(listLower)
+  );
+  const totalUnread = Object.values(unreadRooms || {}).reduce((a: number, n: any) => a + (Number(n) || 0), 0);
 
-          <View className="flex-row items-center gap-2">
-            {isAdmin && activeTab === "announcements" && (
-              <TouchableOpacity
-                onPress={() => setShowNewAnnouncementModal(true)}
-                className="bg-white px-3 py-1.5 rounded-full flex-row items-center shadow-xs active:opacity-90"
-              >
-                <PlusCircle size={13} color="#5B4FD1" />
-                <Text className="text-brand-primary text-xs font-black ml-1">Post Notice</Text>
-              </TouchableOpacity>
-            )}
-            <View className="bg-white/15 border border-white/25 px-2.5 py-1 rounded-full">
-              <Text className="text-[10px] font-black text-white uppercase">{myName || currentEmpId}</Text>
-            </View>
-          </View>
-        </View>
-        )}
+  const leavePage = () => {
+    if (activeTab === "channels" && chatOpen && !wide) { closeChat(); return; }
+    navigation.canGoBack?.() ? navigation.goBack() : navigation.navigate("Home");
+  };
 
-        {/* ========================================================================= */}
-        {/* 2. MODE SWITCH: CHATS vs ANNOUNCEMENTS                                    */}
-        {/* ========================================================================= */}
-        {!(activeTab === "channels" && chatOpen) && (
-        <View className="web:lg:self-start web:lg:w-[420px] flex-row bg-white p-1 rounded-2xl mb-3 border border-brand-border shadow-xs shrink-0">
-          <TouchableOpacity
-            onPress={() => setActiveTab("channels")}
-            className={`flex-1 py-2 rounded-xl items-center flex-row justify-center ${
-              activeTab === "channels" ? "bg-brand-primary shadow-xs" : ""
-            }`}
-          >
-            <MessageSquare size={13} color={activeTab === "channels" ? "#FFFFFF" : "#7A76A6"} />
-            <Text className={`text-xs font-black ml-1.5 ${activeTab === "channels" ? "text-white" : "text-brand-muted"}`}>
-              Chats & Groups
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => setActiveTab("announcements")}
-            className={`flex-1 py-2 rounded-xl items-center flex-row justify-center ${
-              activeTab === "announcements" ? "bg-brand-primary shadow-xs" : ""
-            }`}
-          >
-            <Megaphone size={13} color={activeTab === "announcements" ? "#FFFFFF" : "#7A76A6"} />
-            <Text
-              className={`text-xs font-black ml-1.5 ${activeTab === "announcements" ? "text-white" : "text-brand-muted"}`}
-            >
-              Broadcasts ({announcements.length})
-            </Text>
-          </TouchableOpacity>
-        </View>
-        )}
-
-        {/* ========================================================================= */}
-        {/* TAB 1: GROUPS + DIRECT MESSAGES                                           */}
-        {/* ========================================================================= */}
-        {activeTab === "channels" && !chatOpen && (
-          <View className="flex-1 min-h-0 flex-col">
-            <View className="flex-row items-center justify-between mb-2 px-1 shrink-0">
-              <Text className="text-[10px] font-black text-brand-dark uppercase tracking-wider">
-                Chats ({channels.length + dmPartners.length})
-              </Text>
-              <View className="flex-row items-center">
-                <TouchableOpacity
-                  onPress={() => setShowDmModal(true)}
-                  className="flex-row items-center px-3 py-1.5 rounded-2xl border border-brand-primary bg-brand-cardTint"
-                >
-                  <Search size={13} color="#5B4FD1" />
-                  <Text className="text-xs font-black text-brand-primary ml-1.5">New chat</Text>
-                </TouchableOpacity>
-                {isAdmin && (
-                  <TouchableOpacity
-                    onPress={openCreateGroup}
-                    className="w-8 h-8 bg-brand-primary rounded-xl items-center justify-center shadow-xs active:opacity-90 ml-2"
-                  >
-                    <Plus size={15} color="#FFFFFF" />
-                  </TouchableOpacity>
-                )}
+  // ============================== HERO ==============================
+  const modeSwitch = (
+    <View style={[{ flexDirection: "row", padding: 4, borderRadius: 16, gap: 4, alignSelf: wide ? "auto" : "stretch" }, glass]}>
+      {([
+        ["channels", "Chats", MessageSquare, totalUnread],
+        ["announcements", "Notices", Megaphone, announcements.length],
+      ] as ["channels" | "announcements", string, any, number][]).map(([k, l, Icon, n]) => {
+        const on = activeTab === k;
+        return (
+          <Pressable key={k} onPress={() => setActiveTab(k)} accessibilityRole="tab" accessibilityState={{ selected: on }}
+            style={(st: any) => ({ flexGrow: wide ? 0 : 1, flexBasis: wide ? "auto" : 0, height: 40, paddingHorizontal: 16, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7,
+              backgroundColor: on ? "#FFFFFF" : st.hovered ? "rgba(255,255,255,0.12)" : "transparent" })}>
+            <Icon size={15} color={on ? bt.primary : "rgba(255,255,255,0.85)"} />
+            <Text style={{ fontSize: 13, fontWeight: "900", color: on ? bt.primary : "rgba(255,255,255,0.92)" }} numberOfLines={1}>{l}</Text>
+            {n > 0 ? (
+              <View style={{ minWidth: 22, height: 20, paddingHorizontal: 6, borderRadius: 7, alignItems: "center", justifyContent: "center",
+                backgroundColor: k === "channels" ? GREEN : on ? alpha(bt.primary, 0.12) : "rgba(255,255,255,0.16)" }}>
+                <Text style={{ fontSize: 11, fontWeight: "900", color: k === "channels" ? "#FFFFFF" : on ? bt.primary : "#FFFFFF" }}>{n > 99 ? "99+" : n}</Text>
               </View>
-            </View>
-
-            <ScrollView
-              className="flex-1 min-h-0 bg-white border border-brand-border rounded-3xl"
-              contentContainerStyle={{ paddingVertical: 4 }}
-              showsVerticalScrollIndicator={true}
-            >
-              {/* Groups: general, department and private groups */}
-              {channels.map((ch) => {
-                const unread = unreadRooms[ch.id] || 0;
-                return (
-                  <TouchableOpacity
-                    key={ch.id}
-                    onPress={() => handleSelectChannel(ch.id)}
-                    className="flex-row items-center px-4 py-3 border-b border-[#F1EFFA] active:bg-brand-canvas"
-                  >
-                    <View className="w-11 h-11 rounded-full bg-brand-cardTint items-center justify-center mr-3">
-                      {ch.type === "GENERAL" ? (
-                        <Globe size={18} color="#5B4FD1" />
-                      ) : ch.type === "DEPARTMENT" ? (
-                        <Building2 size={18} color="#5B4FD1" />
-                      ) : (
-                        <Lock size={18} color="#5B4FD1" />
-                      )}
-                    </View>
-                    <View className="flex-1 min-w-0">
-                      <Text className={`text-sm text-brand-dark ${unread > 0 ? "font-black" : "font-bold"}`} numberOfLines={1}>
-                        {ch.name}
-                      </Text>
-                      <Text className="text-[11px] font-medium text-brand-muted" numberOfLines={1}>
-                        {channelSubtitle(ch, ch.memberCount)}
-                      </Text>
-                    </View>
-                    {unread > 0 && (
-                      <View
-                        style={{ backgroundColor: "#16A34A", minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6 }}
-                        className="items-center justify-center ml-2"
-                      >
-                        <Text className="text-[10px] font-black text-white">{unread > 99 ? "99+" : unread}</Text>
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-              {channelsLoaded && channels.length === 0 && (
-                <Text className="text-xs font-semibold text-brand-muted px-4 py-3">No groups yet</Text>
-              )}
-
-              {/* People you chat with */}
-              {dmPartners.map(({ person, last }) => {
-                const unread = unreadRooms[dmRoomId(currentEmpId, person.empId)] || 0;
-                return (
-                  <TouchableOpacity
-                    key={person.empId}
-                    onPress={() => handleSelectDirectUser(person)}
-                    className="flex-row items-center px-4 py-3 border-b border-[#F1EFFA] active:bg-brand-canvas"
-                  >
-                    <View className="w-11 h-11 rounded-full bg-brand-cardTint items-center justify-center mr-3">
-                      <Text className="text-sm font-black text-brand-primary">{initial(person.name)}</Text>
-                    </View>
-                    <View className="flex-1 min-w-0">
-                      <Text className={`text-sm text-brand-dark ${unread > 0 ? "font-black" : "font-bold"}`} numberOfLines={1}>
-                        {person.name}
-                      </Text>
-                      <Text
-                        className={`text-[11px] ${unread > 0 ? "font-bold text-brand-dark" : "font-medium text-brand-muted"}`}
-                        numberOfLines={1}
-                      >
-                        {last || person.department || person.empId}
-                      </Text>
-                    </View>
-                    {unread > 0 && (
-                      <View
-                        style={{ backgroundColor: "#16A34A", minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6 }}
-                        className="items-center justify-center ml-2"
-                      >
-                        <Text className="text-[10px] font-black text-white">{unread > 99 ? "99+" : unread}</Text>
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-              {dmPartners.length === 0 && (
-                <Text className="text-[11px] font-semibold text-brand-muted px-4 py-3">
-                  No personal chats yet. Tap New chat to start one.
-                </Text>
-              )}
-            </ScrollView>
+            ) : null}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+  const postNoticeBtn = isAdmin && activeTab === "announcements" ? (
+    <Pressable onPress={() => setShowNewAnnouncementModal(true)} accessibilityRole="button" accessibilityLabel="Post notice"
+      style={(st: any) => [{ height: wide ? 48 : 44, paddingHorizontal: 16, borderRadius: 15, flexDirection: "row", alignItems: "center", gap: 7, backgroundColor: st.hovered ? alpha(bt.accent, 0.9) : bt.accent }]}>
+      <PlusCircle size={16} color="#FFFFFF" />
+      <Text style={{ fontSize: 13, fontWeight: "900", color: "#FFFFFF" }}>Post notice</Text>
+    </Pressable>
+  ) : null;
+  const backBtn = (
+    <Pressable onPress={leavePage} accessibilityRole="button" accessibilityLabel="Go back"
+      style={(st: any) => [{ width: wide ? 48 : 44, height: wide ? 48 : 44, borderRadius: 15, alignItems: "center", justifyContent: "center" }, glass, glassHover(st)]}>
+      <ChevronLeft size={20} color="#FFFFFF" />
+    </Pressable>
+  );
+  const meChip = (
+    <View style={[{ height: wide ? 48 : 44, paddingLeft: 6, paddingRight: 14, borderRadius: 15, flexDirection: "row", alignItems: "center", gap: 9 }, glass]}>
+      <View style={{ width: wide ? 34 : 30, height: wide ? 34 : 30, borderRadius: 10, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" }}>
+        <Text style={{ fontSize: 14, fontWeight: "900", color: bt.primary }}>{initial(myName || currentEmpId)}</Text>
+      </View>
+      <Text style={{ fontSize: 13, fontWeight: "800", color: "#FFFFFF", maxWidth: wide ? 160 : 110 }} numberOfLines={1}>{myName || currentEmpId}</Text>
+    </View>
+  );
+  const heroTitle = (
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <Text style={{ fontSize: wide ? 30 : 26, lineHeight: wide ? 36 : 32, fontWeight: "800", letterSpacing: -0.6, color: "#FFFFFF" }} numberOfLines={1}>Workplace chat</Text>
+      <Text style={{ fontSize: 13.5, fontWeight: "600", color: "rgba(255,255,255,0.78)", marginTop: 2 }} numberOfLines={1}>
+        {wide ? "Groups, people and company notices" : "Groups, people and notices"}
+      </Text>
+    </View>
+  );
+  const hero = (
+    <LinearGradient colors={fin.heroGradient} locations={[0, 0.55, 1]} start={{ x: 0.15, y: 0 }} end={{ x: 0.85, y: 1 }}
+      style={wide
+        ? { borderRadius: 28, paddingTop: 24, paddingBottom: 80, paddingHorizontal: 26, overflow: "hidden" }
+        : { paddingTop: 14, paddingBottom: 66, paddingHorizontal: 18, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, overflow: "hidden" }}>
+      <LinearGradient pointerEvents="none" colors={[alpha(bt.accent, 0.24), alpha(bt.accent, 0)]} start={{ x: 1, y: 0 }} end={{ x: 0.5, y: 0.8 }}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
+      {wide ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+          {backBtn}
+          {heroTitle}
+          {modeSwitch}
+          {postNoticeBtn}
+          {meChip}
+        </View>
+      ) : (
+        <>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 }}>
+            {backBtn}
+            <View style={{ flex: 1 }} />
+            {postNoticeBtn || meChip}
           </View>
+          <View style={{ marginTop: 14 }}>{heroTitle}</View>
+          <View style={{ marginTop: 14 }}>{modeSwitch}</View>
+        </>
+      )}
+    </LinearGradient>
+  );
+
+  // ============================== CHAT LIST ==============================
+  const listRow = (opts: { key: string; active: boolean; unread: number; onPress: () => void; avatar: React.ReactNode; title: string; sub: string; subStrong?: boolean }) => (
+    <Pressable key={opts.key} onPress={opts.onPress} accessibilityRole="button" accessibilityLabel={`Open ${opts.title}`}
+      style={(st: any) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, paddingVertical: 10, marginHorizontal: 8, borderRadius: 16,
+        backgroundColor: opts.active ? alpha(bt.primary, 0.08) : st.hovered || st.pressed ? bt.canvas : "transparent" })}>
+      {opts.avatar}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: 14.5, fontWeight: opts.unread > 0 ? "900" : "800", color: opts.active ? bt.primary : bt.dark }} numberOfLines={1}>{opts.title}</Text>
+        <Text style={{ fontSize: 12, fontWeight: opts.subStrong ? "800" : "600", color: opts.subStrong ? bt.dark : bt.muted, marginTop: 1 }} numberOfLines={1}>{opts.sub}</Text>
+      </View>
+      {unreadBadge(opts.unread)}
+    </Pressable>
+  );
+  const sectionLabel = (text: string, count: number) => (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 6 }}>
+      <Text style={{ fontSize: 11, fontWeight: "900", color: bt.muted, letterSpacing: 0.8, textTransform: "uppercase" }}>{text}</Text>
+      <View style={{ flex: 1, height: 1, backgroundColor: bt.line }} />
+      <Text style={{ fontSize: 11, fontWeight: "800", color: bt.low }}>{count}</Text>
+    </View>
+  );
+  const listPane = (
+    <View style={{ flex: 1, minHeight: 0 }}>
+      <View style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 6, gap: 12 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: 16, fontWeight: "900", color: bt.dark }}>Chats</Text>
+            <Text style={{ fontSize: 12, fontWeight: "600", color: bt.muted }} numberOfLines={1}>
+              {channels.length} group{channels.length === 1 ? "" : "s"} · {dmPartners.length} people
+            </Text>
+          </View>
+          <Pressable onPress={() => setShowDmModal(true)} accessibilityRole="button" accessibilityLabel="New chat"
+            style={(st: any) => ({ height: 38, paddingHorizontal: 13, borderRadius: 12, flexDirection: "row", alignItems: "center", gap: 6,
+              backgroundColor: st.hovered ? bt.primaryDark : bt.primary })}>
+            <Pencil size={14} color="#FFFFFF" />
+            <Text style={{ fontSize: 12.5, fontWeight: "900", color: "#FFFFFF" }}>New chat</Text>
+          </Pressable>
+          {isAdmin && (
+            <Pressable onPress={openCreateGroup} accessibilityRole="button" accessibilityLabel="Create group"
+              style={(st: any) => ({ width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: 1,
+                borderColor: alpha(bt.primary, 0.3), backgroundColor: st.hovered ? alpha(bt.primary, 0.08) : bt.card })}>
+              <Users size={16} color={bt.primary} />
+            </Pressable>
+          )}
+        </View>
+        {searchBox(listQuery, setListQuery, "Search chats")}
+      </View>
+      <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ paddingBottom: 12 }} showsVerticalScrollIndicator={wide} keyboardShouldPersistTaps="handled">
+        {sectionLabel("Groups", channelsShown.length)}
+        {channelsShown.map((ch) => {
+          const tone = groupTone(ch.type);
+          return listRow({
+            key: ch.id,
+            active: wide && chatOpen && chatType === "groups" && activeConversation === ch.id,
+            unread: unreadRooms[ch.id] || 0,
+            onPress: () => handleSelectChannel(ch.id),
+            avatar: (
+              <View style={{ width: 44, height: 44, borderRadius: 15, backgroundColor: alpha(tone, 0.1), alignItems: "center", justifyContent: "center" }}>
+                {glyph(ch.type, 19, tone)}
+              </View>
+            ),
+            title: ch.name,
+            sub: channelSubtitle(ch, ch.memberCount),
+          });
+        })}
+        {channelsLoaded && channelsShown.length === 0 && (
+          <Text style={{ fontSize: 12.5, fontWeight: "600", color: bt.muted, paddingHorizontal: 20, paddingVertical: 8 }}>{listLower ? "No group matches." : "No groups yet"}</Text>
         )}
 
-        {activeTab === "channels" && chatOpen && (
-          <KeyboardAvoidingView
-            // "padding" on BOTH platforms: Expo apps are edge-to-edge on Android, so the window no longer
-            // resizes for the keyboard - without a behavior the composer stays hidden under it.
-            // (Web has no on-screen keyboard to avoid.)
-            behavior={Platform.OS === "web" ? undefined : "padding"}
-            className="flex-1 min-h-0 flex-col"
-          >
-            {/* Active conversation sub-header */}
-            <View className="bg-white border-t border-x border-brand-border px-4 py-2.5 rounded-t-3xl flex-row items-center justify-between shrink-0 shadow-xs">
-              <View className="flex-row items-center flex-1 mr-2">
-                <TouchableOpacity onPress={closeChat} className="w-8 h-8 items-center justify-center mr-1 active:opacity-70">
-                  <ChevronLeft size={20} color="#5B4FD1" />
-                </TouchableOpacity>
-                <View className="w-8 h-8 rounded-full bg-brand-cardTint items-center justify-center mr-2.5">
-                  {chatType === "direct" ? (
-                    <User size={15} color="#5B4FD1" />
-                  ) : currentChannel?.type === "GENERAL" ? (
-                    <Globe size={15} color="#5B4FD1" />
-                  ) : currentChannel?.type === "DEPARTMENT" ? (
-                    <Building2 size={15} color="#5B4FD1" />
-                  ) : (
-                    <Lock size={15} color="#5B4FD1" />
-                  )}
-                </View>
-                <View className="flex-1">
-                  <Text className="text-xs font-black text-brand-dark" numberOfLines={1}>
-                    {chatType === "direct" ? activeDirectUser?.name : currentChannel?.name || "Loading..."}
-                  </Text>
-                  <Text className="text-[10px] text-brand-muted font-semibold" numberOfLines={1}>
-                    {chatType === "direct"
-                      ? `${activeDirectUser?.department || "Employee"} • ${activeDirectUser?.empId}`
-                      : channelSubtitle(currentChannel, memberCount)}
-                  </Text>
-                </View>
-              </View>
+        {sectionLabel("People", dmShown.length)}
+        {dmShown.map(({ person, last }) => {
+          const room = dmRoomId(currentEmpId, person.empId);
+          const unread = unreadRooms[room] || 0;
+          return listRow({
+            key: person.empId,
+            active: wide && chatOpen && chatType === "direct" && activeConversation === room,
+            unread,
+            onPress: () => handleSelectDirectUser(person),
+            avatar: personAvatar(person.name, 44),
+            title: person.name,
+            sub: last || person.department || person.empId,
+            subStrong: unread > 0,
+          });
+        })}
+        {dmShown.length === 0 && (
+          <Text style={{ fontSize: 12.5, fontWeight: "600", color: bt.muted, paddingHorizontal: 20, paddingVertical: 8, lineHeight: 18 }}>
+            {listLower ? "No person matches." : "No personal chats yet. Tap New chat to start one."}
+          </Text>
+        )}
+      </ScrollView>
+    </View>
+  );
 
-              {isAdmin && currentChannel?.canDelete && chatType === "groups" && (
-                <TouchableOpacity
-                  onPress={() => handleDeleteChannel(currentChannel.id)}
-                  className="w-7 h-7 bg-rose-50 border border-rose-200 rounded-xl items-center justify-center mr-1.5"
-                >
-                  <Trash2 size={13} color="#E11D48" />
-                </TouchableOpacity>
-              )}
-              {chatType === "groups" && (
-                <TouchableOpacity
-                  onPress={openMembers}
-                  className="bg-brand-canvas border border-brand-border px-2.5 py-1 rounded-xl flex-row items-center"
-                >
-                  <Users size={12} color="#5B4FD1" />
-                  <Text className="text-[10px] text-brand-primary font-black ml-1">Members</Text>
-                </TouchableOpacity>
-              )}
-            </View>
+  // ============================== OPEN CHAT ==============================
+  const chatTitle = chatType === "direct" ? activeDirectUser?.name || "" : currentChannel?.name || "Loading...";
+  const chatSub = chatType === "direct"
+    ? `${activeDirectUser?.department || "Employee"} • ${activeDirectUser?.empId || ""}`
+    : channelSubtitle(currentChannel, memberCount);
+  const chatAvatar = (onDark: boolean) =>
+    chatType === "direct" ? (
+      <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: onDark ? "#FFFFFF" : alpha(bt.primary, 0.1), alignItems: "center", justifyContent: "center" }}>
+        <Text style={{ fontSize: 16, fontWeight: "900", color: bt.primary }}>{initial(activeDirectUser?.name)}</Text>
+      </View>
+    ) : (
+      <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: onDark ? "#FFFFFF" : alpha(groupTone(currentChannel?.type), 0.1), alignItems: "center", justifyContent: "center" }}>
+        {glyph(currentChannel?.type, 18, groupTone(currentChannel?.type))}
+      </View>
+    );
+  const headBtn = (onDark: boolean, label: string, icon: React.ReactNode, onPress: () => void, danger = false, showLabel = true) => (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
+      style={(st: any) => [{ height: 38, minWidth: 38, paddingHorizontal: showLabel ? 12 : 0, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+        onDark
+          ? [glass, glassHover(st)]
+          : { borderWidth: 1, borderColor: danger ? alpha(RED, 0.25) : bt.border, backgroundColor: danger ? alpha(RED, st.hovered ? 0.12 : 0.06) : st.hovered ? bt.canvas : bt.card }]}>
+      {icon}
+      {showLabel ? <Text style={{ fontSize: 12.5, fontWeight: "900", color: onDark ? "#FFFFFF" : danger ? RED : bt.primary }}>{label}</Text> : null}
+    </Pressable>
+  );
+  const chatHeadActions = (onDark: boolean) => (
+    <>
+      {isAdmin && currentChannel?.canDelete && chatType === "groups" &&
+        headBtn(onDark, "Delete group", <Trash2 size={15} color={onDark ? "#FFFFFF" : RED} />, () => handleDeleteChannel(currentChannel.id), true, false)}
+      {chatType === "groups" && headBtn(onDark, "Members", <Users size={15} color={onDark ? "#FFFFFF" : bt.primary} />, openMembers, false, wide)}
+    </>
+  );
+  const chatHeader = wide ? (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 18, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: bt.line, backgroundColor: bt.card }}>
+      {chatAvatar(false)}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: 16, fontWeight: "900", color: bt.dark }} numberOfLines={1}>{chatTitle}</Text>
+        <Text style={{ fontSize: 12, fontWeight: "600", color: bt.muted }} numberOfLines={1}>{chatSub}</Text>
+      </View>
+      {chatHeadActions(false)}
+      {headBtn(false, "Close chat", <X size={16} color={bt.muted} />, closeChat, false, false)}
+    </View>
+  ) : (
+    <LinearGradient colors={fin.heroGradient} locations={[0, 0.55, 1]} start={{ x: 0.15, y: 0 }} end={{ x: 0.85, y: 1 }}
+      style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, borderBottomLeftRadius: 22, borderBottomRightRadius: 22, overflow: "hidden" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <Pressable onPress={closeChat} accessibilityRole="button" accessibilityLabel="Back to chats"
+          style={(st: any) => [{ width: 40, height: 40, borderRadius: 13, alignItems: "center", justifyContent: "center" }, glass, glassHover(st)]}>
+          <ChevronLeft size={20} color="#FFFFFF" />
+        </Pressable>
+        {chatAvatar(true)}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: 15.5, fontWeight: "900", color: "#FFFFFF" }} numberOfLines={1}>{chatTitle}</Text>
+          <Text style={{ fontSize: 11.5, fontWeight: "600", color: "rgba(255,255,255,0.78)" }} numberOfLines={1}>{chatSub}</Text>
+        </View>
+        {chatHeadActions(true)}
+      </View>
+    </LinearGradient>
+  );
 
-            {/* Main chat stream */}
-            <View className="flex-1 min-h-0 bg-brand-canvas border-x border-b border-brand-border rounded-b-3xl p-3 flex-col justify-between overflow-hidden shadow-xs">
-              <ScrollView
-                ref={scrollViewRef}
-                showsVerticalScrollIndicator={true}
-                className="flex-1 min-h-0"
-                contentContainerStyle={{ paddingBottom: 16, flexGrow: 1 }}
-                onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
-                // the keyboard opening shrinks the list: keep the latest messages in view above the composer
-                onLayout={() => scrollViewRef.current?.scrollToEnd({ animated: false })}
-              >
-                {roomError ? (
-                  <View className="flex-1 py-14 items-center justify-center">
-                    <Lock size={22} color="#A6A2CE" />
-                    <Text className="text-xs font-black text-brand-dark mt-2">{roomError}</Text>
-                    <Text className="text-[11px] font-semibold text-brand-muted mt-0.5">
-                      Ask an administrator to add you.
-                    </Text>
+  const canSend =
+    !roomError && (inputText.trim().length > 0 || (!!pendingAttachment && !editingMsg) || (!!editingMsg && !!editingMsg.attachment));
+
+  const stream = (
+    <ScrollView
+      ref={scrollViewRef}
+      showsVerticalScrollIndicator={true}
+      keyboardShouldPersistTaps="handled"
+      style={{ flex: 1, minHeight: 0 }}
+      contentContainerStyle={{ paddingHorizontal: wide ? 20 : 12, paddingTop: 12, paddingBottom: 10, flexGrow: 1 }}
+      onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
+      // the keyboard opening shrinks the list: keep the latest messages in view above the composer
+      onLayout={() => scrollViewRef.current?.scrollToEnd({ animated: false })}
+    >
+      {roomError ? (
+        <View style={{ flex: 1, paddingVertical: 56, alignItems: "center", justifyContent: "center" }}>
+          <View style={{ width: 56, height: 56, borderRadius: 19, backgroundColor: alpha(bt.muted, 0.1), alignItems: "center", justifyContent: "center" }}>
+            <Lock size={24} color={bt.muted} />
+          </View>
+          <Text style={{ fontSize: 14, fontWeight: "900", color: bt.dark, marginTop: 12 }}>{roomError}</Text>
+          <Text style={{ fontSize: 12.5, fontWeight: "600", color: bt.muted, marginTop: 3 }}>Ask an administrator to add you.</Text>
+        </View>
+      ) : messages.length === 0 ? (
+        <View style={{ flex: 1, paddingVertical: 56, alignItems: "center", justifyContent: "center" }}>
+          <View style={{ width: 60, height: 60, borderRadius: 20, backgroundColor: alpha(bt.primary, 0.08), alignItems: "center", justifyContent: "center" }}>
+            <MessageSquare size={26} color={bt.primary} />
+          </View>
+          <Text style={{ fontSize: 15, fontWeight: "900", color: bt.dark, marginTop: 12 }}>Start the conversation</Text>
+          <Text style={{ fontSize: 12.5, fontWeight: "600", color: bt.muted, marginTop: 3 }}>
+            {chatType === "groups" ? "Type @ to tag a teammate." : "Only you two can see this chat."}
+          </Text>
+        </View>
+      ) : (
+        messages.map((m, idx) => {
+          const prev = messages[idx - 1];
+          const showDay =
+            !!m.sentAtMs &&
+            (!prev?.sentAtMs || new Date(prev.sentAtMs).toDateString() !== new Date(m.sentAtMs).toDateString());
+          const deleted = !!m.deletedAt;
+          const mentionsMe = !deleted && !m.isSelf && !!myName && m.text.includes(`@${myName}`);
+          const timeText = m.sentAtMs
+            ? new Date(m.sentAtMs).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+            : m.timestamp;
+          const beingEdited = editingMsg?.id === m.id;
+          // same sender as the message before (same day): no repeated name / avatar, tighter gap
+          const grouped = !showDay && !!prev && prev.senderId === m.senderId && !prev.deletedAt === !m.deletedAt;
+          const showHoverBtn = Platform.OS === "web" && hoverMsgId === m.id && !deleted;
+          const hoverBtn = (
+            <Pressable onPress={() => setMenuMsg(m)} accessibilityRole="button" accessibilityLabel="Message options"
+              style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: bt.card, borderWidth: 1, borderColor: bt.border, alignItems: "center", justifyContent: "center", marginHorizontal: 6 }}>
+              <ChevronDown size={15} color={bt.primary} />
+            </Pressable>
+          );
+          const webHover =
+            Platform.OS === "web"
+              ? ({
+                  onMouseEnter: () => setHoverMsgId(m.id),
+                  onMouseLeave: () => setHoverMsgId((h) => (h === m.id ? null : h)),
+                } as any)
+              : {};
+          const showAvatar = !m.isSelf && chatType === "groups";
+          const bubbleBg = deleted ? alpha(bt.card, 0.7) : m.isSelf ? bt.primary : mentionsMe ? "#FFFBEB" : bt.card;
+          const bubbleBorder = deleted ? bt.border : m.isSelf ? bt.primary : mentionsMe ? "#FCD34D" : alpha(bt.hero, 0.07);
+          const metaColor = m.isSelf && !deleted ? "rgba(255,255,255,0.72)" : bt.low;
+          return (
+            <View key={m.id}>
+              {showDay && (
+                <View style={{ alignItems: "center", marginVertical: 12 }}>
+                  <View style={{ height: 26, paddingHorizontal: 12, borderRadius: 13, justifyContent: "center", backgroundColor: bt.card, borderWidth: 1, borderColor: bt.border }}>
+                    <Text style={{ fontSize: 11, fontWeight: "900", color: bt.muted }}>{dayLabel(m.sentAtMs!)}</Text>
                   </View>
-                ) : messages.length === 0 ? (
-                  <View className="flex-1 py-14 items-center justify-center">
-                    <View className="w-12 h-12 rounded-full bg-white border border-brand-border items-center justify-center mb-2 shadow-xs">
-                      <MessageSquare size={22} color="#A6A2CE" />
-                    </View>
-                    <Text className="text-xs font-black text-brand-dark">Start the conversation</Text>
-                    <Text className="text-[11px] font-semibold text-brand-muted mt-0.5">
-                      {chatType === "groups" ? "Type @ to tag a teammate." : "Only you two can see this chat."}
-                    </Text>
-                  </View>
-                ) : (
-                  messages.map((m) => {
-                    const mentionsMe = !m.isSelf && !!myName && m.text.includes(`@${myName}`);
-                    return (
-                      <View key={m.id} className={`flex-row mb-2.5 ${m.isSelf ? "justify-end" : "justify-start"}`}>
-                        <View
-                          className={`rounded-2xl px-3.5 py-2.5 max-w-[84%] shadow-xs ${
-                            m.isSelf
-                              ? "bg-brand-primary rounded-tr-none"
-                              : mentionsMe
-                              ? "bg-amber-50 rounded-tl-none border border-amber-300"
-                              : "bg-white rounded-tl-none border border-slate-100"
-                          }`}
-                        >
-                          {!m.isSelf && chatType === "groups" && (
-                            <Text className="text-[10px] font-black text-brand-primary mb-0.5">{m.senderName}</Text>
-                          )}
-
-                          {mentionsMe && (
-                            <View className="flex-row items-center mb-0.5">
-                              <AtSign size={10} color="#B45309" />
-                              <Text className="text-[9px] font-black text-amber-700 ml-0.5">Mentioned you</Text>
-                            </View>
-                          )}
-
-                          {m.text ? renderMessageText(m.text, m.isSelf) : null}
-
-                          {m.attachment && (
-                            <TouchableOpacity
-                              activeOpacity={0.85}
-                              onPress={() => handleDownloadAttachment(m.attachment?.url)}
-                              className={`w-full mt-2 pt-2 border-t flex-row items-center justify-between p-2 rounded-xl ${
-                                m.isSelf ? "border-white/20 bg-white/10" : "border-slate-100 bg-slate-50"
-                              }`}
-                            >
-                              <View className="flex-row items-center flex-1 mr-2 min-w-0">
-                                <FileText size={16} color={m.isSelf ? "#FFFFFF" : "#5B4FD1"} />
-                                <View className="ml-2 flex-1 justify-center min-w-0">
-                                  <Text
-                                    className={`text-[11px] font-black ${m.isSelf ? "text-white" : "text-brand-dark"}`}
-                                    numberOfLines={1}
-                                  >
-                                    {m.attachment.name}
-                                  </Text>
-                                  <Text className={`text-[9px] font-bold ${m.isSelf ? "text-purple-200" : "text-brand-muted"}`}>
-                                    {m.attachment.sizeMb} MB • Tap to open
-                                  </Text>
-                                </View>
-                              </View>
-                              <Download size={13} color={m.isSelf ? "#FFFFFF" : "#5B4FD1"} />
-                            </TouchableOpacity>
-                          )}
-
-                          <View className="flex-row items-center justify-end mt-1 gap-1">
-                            <Text className={`text-[8.5px] font-bold ${m.isSelf ? "text-white/70" : "text-slate-400"}`}>
-                              {m.timestamp}
-                            </Text>
-                            {m.isSelf && <CheckCheck size={12} color="#A5B4FC" />}
-                          </View>
-                        </View>
-                      </View>
-                    );
-                  })
-                )}
-              </ScrollView>
-
-              {/* @tag suggestions: real members of this group */}
-              {showMentionSuggestions && filteredMentions.length > 0 && (
-                <View className="bg-white border border-brand-border rounded-2xl p-2 mb-2 shadow-lg max-h-40 shrink-0">
-                  <ScrollView keyboardShouldPersistTaps="handled">
-                    {filteredMentions.map((member) => (
-                      <TouchableOpacity
-                        key={member.empId}
-                        onPress={() => handleSelectMention(member)}
-                        className="flex-row items-center justify-between p-2 rounded-xl"
-                      >
-                        <Text className="text-xs font-bold text-brand-dark">@{member.name}</Text>
-                        <Text className="text-[9px] font-medium text-brand-muted">
-                          {member.department || member.empId}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
                 </View>
               )}
-
-              {pendingAttachment && (
-                <View className="bg-white border border-brand-primary/30 rounded-2xl p-2.5 mb-2 flex-row items-center justify-between shrink-0 shadow-xs">
-                  <View className="flex-row items-center flex-1 mr-2 min-w-0">
-                    <FileText size={16} color="#5B4FD1" />
-                    <Text className="text-xs font-bold text-brand-dark ml-2 flex-1" numberOfLines={1}>
-                      {pendingAttachment.name} ({pendingAttachment.sizeMb} MB)
-                    </Text>
-                  </View>
-                  <TouchableOpacity onPress={() => setPendingAttachment(null)}>
-                    <X size={16} color="#E4453C" />
-                  </TouchableOpacity>
-                </View>
-              )}
-
-              {/* Composer */}
-              <View className="flex-row items-end pt-2 shrink-0">
-                <TouchableOpacity
-                  onPress={handlePickDeviceDocument}
-                  disabled={!!roomError}
-                  className={`w-10 h-10 border rounded-2xl items-center justify-center mr-2 active:opacity-80 bg-white shadow-xs ${
-                    pendingAttachment ? "border-brand-primary bg-brand-cardTint" : "border-brand-border"
-                  }`}
-                >
-                  <Paperclip size={18} color="#5B4FD1" />
-                </TouchableOpacity>
-
-                <TextInput
-                  value={inputText}
-                  onChangeText={handleInputChange}
-                  editable={!roomError}
-                  placeholder={
-                    roomError
-                      ? "You cannot write here"
-                      : `Message ${
-                          chatType === "direct" ? activeDirectUser?.name?.split(" ")[0] : currentChannel?.name || "..."
-                        }${chatType === "groups" ? "  (type @ to tag)" : ""}`
-                  }
-                  placeholderTextColor="#A6A2CE"
-                  className="flex-1 bg-white border border-brand-border rounded-2xl px-4 py-2.5 text-xs font-semibold text-brand-dark mr-2 shadow-xs"
-                  multiline
-                  blurOnSubmit={false}
-                  style={{ height: inputHeight, maxHeight: 120, ...(Platform.OS === "web" ? ({ resize: "none" } as any) : {}) }}
-                  onContentSizeChange={(e) =>
-                    setInputHeight(Math.min(120, Math.max(40, Math.ceil(e.nativeEvent.contentSize.height) + 20)))
-                  }
-                  // web / keyboard: Enter sends, Shift+Enter makes a new line. On a phone the Enter key makes a new line and the send button sends.
-                  onKeyPress={(e: any) => {
-                    if (Platform.OS === "web" && e.nativeEvent.key === "Enter" && !e.nativeEvent.shiftKey) {
-                      e.preventDefault?.();
-                      handleSendMessage();
+              <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: m.isSelf ? "flex-end" : "flex-start", marginTop: grouped ? 3 : 10 }} {...webHover}>
+                {showAvatar ? (
+                  <View style={{ width: 32, marginRight: 8 }}>{!grouped ? personAvatar(m.senderName, 32) : null}</View>
+                ) : null}
+                {m.isSelf && showHoverBtn ? hoverBtn : null}
+                <Pressable
+                  onLongPress={() => {
+                    if (!deleted) {
+                      Keyboard.dismiss();
+                      setMenuMsg(m);
                     }
                   }}
-                />
-
-                <TouchableOpacity
-                  onPress={handleSendMessage}
-                  disabled={!!roomError}
-                  className="w-10 h-10 bg-brand-primary rounded-2xl items-center justify-center active:opacity-90 shadow-md shadow-purple-600/20"
+                  delayLongPress={300}
+                  style={[{
+                    maxWidth: wide ? "68%" : "80%",
+                    paddingHorizontal: 13, paddingTop: 8, paddingBottom: 6,
+                    borderRadius: 18, borderWidth: 1, borderStyle: deleted ? "dashed" : "solid",
+                    backgroundColor: bubbleBg, borderColor: bubbleBorder, opacity: beingEdited ? 0.6 : 1,
+                  },
+                  m.isSelf ? { borderBottomRightRadius: 6 } : { borderBottomLeftRadius: 6 },
+                  !deleted && m.isSelf ? fin.primaryGlow : null]}
                 >
-                  <Send size={16} color="#FFFFFF" />
-                </TouchableOpacity>
+                  {!m.isSelf && chatType === "groups" && !grouped && (
+                    <Text style={{ fontSize: 11.5, fontWeight: "900", color: bt.primary, marginBottom: 2 }}>{m.senderName}</Text>
+                  )}
+
+                  {deleted ? (
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      <Ban size={13} color={bt.low} />
+                      <Text style={{ fontSize: 13, fontStyle: "italic", fontWeight: "600", color: bt.low }}>
+                        {m.isSelf ? "You deleted this message" : "This message was deleted"}
+                      </Text>
+                    </View>
+                  ) : (
+                    <>
+                      {mentionsMe && (
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 3, marginBottom: 2 }}>
+                          <AtSign size={11} color={AMBER} />
+                          <Text style={{ fontSize: 10.5, fontWeight: "900", color: AMBER }}>Mentioned you</Text>
+                        </View>
+                      )}
+
+                      {m.text ? renderMessageText(m.text, m.isSelf) : null}
+
+                      {m.attachment && (
+                        <Pressable
+                          onPress={() => handleDownloadAttachment(m.attachment?.url)}
+                          onLongPress={() => setMenuMsg(m)}
+                          style={(st: any) => ({ marginTop: m.text ? 8 : 2, minWidth: 200, flexDirection: "row", alignItems: "center", gap: 10, padding: 9, borderRadius: 13,
+                            backgroundColor: m.isSelf ? "rgba(255,255,255,0.14)" : st.hovered ? alpha(bt.primary, 0.08) : bt.canvas,
+                            borderWidth: 1, borderColor: m.isSelf ? "rgba(255,255,255,0.22)" : bt.border })}
+                        >
+                          <View style={{ width: 34, height: 34, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: m.isSelf ? "rgba(255,255,255,0.18)" : alpha(bt.primary, 0.1) }}>
+                            <FileText size={16} color={m.isSelf ? "#FFFFFF" : bt.primary} />
+                          </View>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={{ fontSize: 12.5, fontWeight: "900", color: m.isSelf ? "#FFFFFF" : bt.dark }} numberOfLines={1}>{m.attachment.name}</Text>
+                            <Text style={{ fontSize: 11, fontWeight: "700", color: m.isSelf ? "rgba(255,255,255,0.75)" : bt.muted }}>{m.attachment.sizeMb} MB · Tap to open</Text>
+                          </View>
+                          <Download size={15} color={m.isSelf ? "#FFFFFF" : bt.primary} />
+                        </Pressable>
+                      )}
+                    </>
+                  )}
+
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 4, marginTop: 3 }}>
+                    {m.editedAt && !deleted ? <Text style={{ fontSize: 10.5, fontStyle: "italic", fontWeight: "700", color: metaColor }}>edited</Text> : null}
+                    <Text style={{ fontSize: 10.5, fontWeight: "700", color: metaColor }}>{timeText}</Text>
+                    {m.isSelf && !deleted && <CheckCheck size={13} color="rgba(255,255,255,0.8)" />}
+                  </View>
+                </Pressable>
+                {!m.isSelf && showHoverBtn ? hoverBtn : null}
               </View>
             </View>
-          </KeyboardAvoidingView>
-        )}
+          );
+        })
+      )}
+    </ScrollView>
+  );
 
-        {/* ========================================================================= */}
-        {/* TAB 2: ANNOUNCEMENTS / BROADCASTS                                         */}
-        {/* ========================================================================= */}
-        {activeTab === "announcements" && (
-          <ScrollView
-            showsVerticalScrollIndicator={true}
-            className="flex-1 min-h-0"
-            contentContainerStyle={{ paddingBottom: 20 }}
-          >
-            {showNewAnnouncementModal && isAdmin && (
-              <View className="bg-white border border-brand-primary/30 rounded-3xl p-4 mb-3 shadow-xs space-y-3">
-                <View className="flex-row items-center justify-between pb-2 border-b border-slate-100">
-                  <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">
-                    Create Corporate Notice
-                  </Text>
-                  <TouchableOpacity onPress={() => setShowNewAnnouncementModal(false)}>
-                    <X size={18} color="#7A76A6" />
-                  </TouchableOpacity>
-                </View>
-
-                <TextInput
-                  value={newTitle}
-                  onChangeText={setNewTitle}
-                  placeholder="Notice Title"
-                  placeholderTextColor="#A6A2CE"
-                  className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-bold text-brand-dark"
-                />
-
-                <TextInput
-                  value={newContent}
-                  onChangeText={handleAnnContentChange}
-                  multiline
-                  numberOfLines={3}
-                  placeholder="Detailed announcement content... (type @ to tag a person)"
-                  placeholderTextColor="#A6A2CE"
-                  className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-medium text-brand-dark min-h-[75px]"
-                />
-
-                {/* @tag suggestions: every employee */}
-                {annMentionList.length > 0 && (
-                  <View className="bg-white border border-brand-border rounded-2xl p-2 shadow-lg max-h-40">
-                    <ScrollView keyboardShouldPersistTaps="handled">
-                      {annMentionList.map((p) => (
-                        <TouchableOpacity
-                          key={p.empId}
-                          onPress={() => pickAnnMention(p)}
-                          className="flex-row items-center justify-between p-2 rounded-xl"
-                        >
-                          <Text className="text-xs font-bold text-brand-dark">@{p.name}</Text>
-                          <Text className="text-[9px] font-medium text-brand-muted">{p.department || p.empId}</Text>
-                        </TouchableOpacity>
-                      ))}
-                    </ScrollView>
-                  </View>
-                )}
-
-                {/* Send to: Everyone, or pick teams */}
-                <View>
-                  <Text className="text-[10px] font-bold text-brand-muted uppercase mb-1.5">Send to</Text>
-                  <View className="flex-row flex-wrap">
-                    <TouchableOpacity
-                      onPress={() => setAnnTeamIds([])}
-                      className={`px-3 py-1 rounded-lg border mr-1.5 mb-1.5 ${
-                        annTeamIds.length === 0 ? "bg-brand-primary border-brand-primary" : "bg-brand-canvas border-brand-border"
-                      }`}
-                    >
-                      <Text className={`text-[10px] font-black ${annTeamIds.length === 0 ? "text-white" : "text-brand-dark"}`}>
-                        Everyone
-                      </Text>
-                    </TouchableOpacity>
-                    {teamChoices.map((c) => {
-                      const on = annTeamIds.includes(c.id);
-                      return (
-                        <TouchableOpacity
-                          key={c.id}
-                          onPress={() => toggleTeam(c.id)}
-                          className={`px-3 py-1 rounded-lg border mr-1.5 mb-1.5 ${
-                            on ? "bg-brand-primary border-brand-primary" : "bg-brand-canvas border-brand-border"
-                          }`}
-                        >
-                          <Text className={`text-[10px] font-black ${on ? "text-white" : "text-brand-dark"}`}>
-                            {c.name} ({c.memberCount})
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                  {annTagged.filter((p) => newContent.includes(`@${p.name}`)).length > 0 && (
-                    <Text className="text-[10px] font-semibold text-brand-muted mt-0.5">
-                      Tagged: {annTagged.filter((p) => newContent.includes(`@${p.name}`)).map((p) => `@${p.name}`).join(", ")}
-                      {annTeamIds.length === 0 ? " (only these people get it)" : ""}
-                    </Text>
-                  )}
-                </View>
-
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-[10px] font-bold text-brand-muted uppercase">Priority Level</Text>
-                  <View className="flex-row gap-1.5">
-                    {(["Normal", "High", "Urgent"] as const).map((p) => (
-                      <TouchableOpacity
-                        key={p}
-                        onPress={() => setNewPriority(p)}
-                        className={`px-3 py-1 rounded-lg border ${
-                          newPriority === p ? "bg-brand-primary border-brand-primary" : "bg-brand-canvas border-brand-border"
-                        }`}
-                      >
-                        <Text className={`text-[10px] font-black ${newPriority === p ? "text-white" : "text-brand-dark"}`}>
-                          {p}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                {/* Attachments: images and documents */}
-                <View>
-                  <View className="flex-row items-center justify-between mb-1.5">
-                    <Text className="text-[10px] font-bold text-brand-muted uppercase">
-                      Attachments ({annFiles.length}/{MAX_ANN_FILES})
-                    </Text>
-                    <TouchableOpacity
-                      onPress={pickAnnFiles}
-                      disabled={postingNotice || annFiles.length >= MAX_ANN_FILES}
-                      className={`flex-row items-center px-3 py-1 rounded-lg border ${annFiles.length >= MAX_ANN_FILES ? "border-brand-border bg-slate-50" : "border-brand-primary/40 bg-brand-cardTint"}`}
-                    >
-                      <Paperclip size={12} color="#5B4FD1" />
-                      <Text className="text-[10px] font-black text-brand-primary ml-1">Attach files</Text>
-                    </TouchableOpacity>
-                  </View>
-                  {annFiles.map((f, i) => (
-                    <View key={`${f.name}-${i}`} className="flex-row items-center bg-brand-canvas border border-brand-border rounded-xl px-3 py-2 mb-1">
-                      <FileText size={13} color="#5B4FD1" />
-                      <Text className="flex-1 text-[11px] font-bold text-brand-dark ml-2" numberOfLines={1}>{f.name}</Text>
-                      <Text className="text-[10px] font-semibold text-brand-muted mx-2">{(f.size / (1024 * 1024)).toFixed(1)} MB</Text>
-                      <TouchableOpacity onPress={() => setAnnFiles((p) => p.filter((_, j) => j !== i))} disabled={postingNotice}>
-                        <X size={14} color="#E11D48" />
-                      </TouchableOpacity>
-                    </View>
-                  ))}
-                  {annFiles.length === 0 && (
-                    <Text className="text-[10px] font-semibold text-brand-low">
-                      Optional • images or PDF / Word / Excel / PowerPoint / TXT • up to {MAX_ANN_FILES} files, {MAX_ANN_FILE_MB} MB each
-                    </Text>
-                  )}
-                </View>
-
-                <TouchableOpacity
-                  onPress={handleCreateAnnouncement}
-                  disabled={postingNotice}
-                  className="bg-brand-primary py-3 rounded-2xl items-center shadow-md active:opacity-90"
-                  style={{ opacity: postingNotice ? 0.6 : 1 }}
-                >
-                  <Text className="text-white font-black text-xs uppercase tracking-wider">
-                    {postingNotice ? (annFiles.length ? "Uploading files..." : "Posting...") : broadcastLabel()}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {announcements.length === 0 ? (
-              <View className="py-16 items-center justify-center bg-white border border-brand-border rounded-3xl p-6 shadow-xs">
-                <Megaphone size={34} color="#A6A2CE" />
-                <Text className="text-xs font-black text-brand-dark mt-2">No corporate broadcasts yet</Text>
-                <Text className="text-[10px] text-brand-muted mt-0.5">Notices posted by Admins will appear here.</Text>
-              </View>
-            ) : (
-              announcements.map((item) => (
-                <View
-                  key={item.id}
-                  className={`bg-white border rounded-2xl p-4 shadow-xs mb-3 ${
-                    item.pinned ? "border-amber-300 bg-amber-50/20" : "border-brand-border"
-                  }`}
-                >
-                  <View className="flex-row items-center justify-between mb-2">
-                    <View className="flex-row items-center gap-1.5">
-                      <View
-                        className={`px-2.5 py-0.5 rounded-full ${
-                          item.priority === "Urgent"
-                            ? "bg-rose-100"
-                            : item.priority === "High"
-                            ? "bg-amber-100"
-                            : "bg-purple-100"
-                        }`}
-                      >
-                        <Text
-                          className={`text-[9px] font-black uppercase ${
-                            item.priority === "Urgent"
-                              ? "text-rose-700"
-                              : item.priority === "High"
-                              ? "text-amber-700"
-                              : "text-brand-primary"
-                          }`}
-                        >
-                          {item.priority}
-                        </Text>
-                      </View>
-                      {item.pinned && (
-                        <View className="flex-row items-center bg-amber-100 px-2 py-0.5 rounded-md">
-                          <Pin size={10} color="#B45309" />
-                          <Text className="text-[9px] font-black text-amber-900 ml-1">PINNED</Text>
-                        </View>
-                      )}
-                    </View>
-                    <Text className="text-[10px] font-semibold text-brand-muted">{item.date}</Text>
-                  </View>
-
-                  <Text className="text-sm font-black text-brand-dark mb-1">{item.title}</Text>
-                  {renderAnnouncementText(item.content)}
-                  {((item.teams?.length ?? 0) > 0 || (item.tagged?.length ?? 0) > 0) && (
-                    <View className="flex-row flex-wrap mb-2">
-                      {item.teams?.map((t) => (
-                        <View key={t.id} className="bg-brand-cardTint px-2 py-0.5 rounded-md mr-1.5 mb-1">
-                          <Text className="text-[9px] font-black text-brand-primary">To: {t.name}</Text>
-                        </View>
-                      ))}
-                      {item.tagged?.map((t) => (
-                        <View
-                          key={t.empId}
-                          className={`px-2 py-0.5 rounded-md mr-1.5 mb-1 ${t.empId === currentEmpId ? "bg-amber-100" : "bg-slate-100"}`}
-                        >
-                          <Text className={`text-[9px] font-black ${t.empId === currentEmpId ? "text-amber-800" : "text-brand-muted"}`}>
-                            {t.empId === currentEmpId ? "Tagged you" : `@${t.name}`}
-                          </Text>
-                        </View>
-                      ))}
-                    </View>
-                  )}
-                  {/* Attachments: images as thumbnails, documents as file chips */}
-                  {(item.attachments?.length ?? 0) > 0 && (
-                    <View className="mb-2">
-                      {item.attachments!.some((a) => a.isImage) && (
-                        <View className="flex-row flex-wrap mb-1">
-                          {item.attachments!.filter((a) => a.isImage).map((a) => (
-                            <View key={a.id} className="mr-2 mb-2">
-                              <TouchableOpacity onPress={() => openAnnFile(a)} activeOpacity={0.85}>
-                                <Image
-                                  source={{ uri: annFileLink(a) }}
-                                  style={{ width: 120, height: 120, borderRadius: 12, backgroundColor: "#EEECFA" }}
-                                  resizeMode="cover"
-                                />
-                              </TouchableOpacity>
-                              <TouchableOpacity onPress={() => downloadAnnFile(a)} className="flex-row items-center mt-1">
-                                <Download size={11} color="#5B4FD1" />
-                                <Text className="text-[10px] font-black text-brand-primary ml-1" numberOfLines={1} style={{ maxWidth: 100 }}>
-                                  Download
-                                </Text>
-                              </TouchableOpacity>
-                            </View>
-                          ))}
-                        </View>
-                      )}
-                      {item.attachments!.filter((a) => !a.isImage).map((a) => (
-                        <View key={a.id} className="flex-row items-center bg-brand-canvas border border-brand-border rounded-xl px-3 py-2 mb-1.5">
-                          <FileText size={14} color="#5B4FD1" />
-                          <View className="flex-1 ml-2 mr-2">
-                            <Text className="text-[11px] font-bold text-brand-dark" numberOfLines={1}>{a.name}</Text>
-                            {a.sizeMb != null && <Text className="text-[9.5px] font-semibold text-brand-muted">{a.sizeMb} MB</Text>}
-                          </View>
-                          <TouchableOpacity onPress={() => openAnnFile(a)} className="px-2.5 py-1 rounded-lg bg-white border border-brand-primary/30 mr-1.5">
-                            <Text className="text-[10px] font-black text-brand-primary">View</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity onPress={() => downloadAnnFile(a)} className="px-2.5 py-1 rounded-lg bg-brand-primary flex-row items-center">
-                            <Download size={11} color="#FFFFFF" />
-                            <Text className="text-[10px] font-black text-white ml-1">Download</Text>
-                          </TouchableOpacity>
-                        </View>
-                      ))}
-                    </View>
-                  )}
-                  <View className="flex-row items-center justify-between border-t border-slate-100 pt-2">
-                    <Text className="text-[10px] font-bold text-brand-dark">Posted by: {item.postedBy}</Text>
-                    {isAdmin && (
-                      <TouchableOpacity onPress={() => handleDeleteAnnouncement(item)} className="flex-row items-center px-2 py-1 rounded-lg bg-rose-50 border border-rose-200">
-                        <Trash2 size={11} color="#E11D48" />
-                        <Text className="text-[10px] font-black text-rose-600 ml-1">Delete</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                </View>
-              ))
-            )}
+  const composerArea = (
+    <View style={{ paddingHorizontal: wide ? 16 : 10, paddingTop: 8, paddingBottom: wide ? 14 : 6, gap: 8, backgroundColor: wide ? bt.card : "transparent", borderTopWidth: wide ? 1 : 0, borderTopColor: bt.line }}>
+      {/* @tag suggestions: real members of this group */}
+      {showMentionSuggestions && filteredMentions.length > 0 && (
+        <View style={[{ backgroundColor: bt.card, borderRadius: 16, borderWidth: 1, borderColor: bt.border, padding: 6, maxHeight: 190 }, fin.float]}>
+          <ScrollView keyboardShouldPersistTaps="handled">
+            {filteredMentions.map((member) => (
+              <Pressable key={member.empId} onPress={() => handleSelectMention(member)} accessibilityRole="button"
+                style={(st: any) => ({ flexDirection: "row", alignItems: "center", gap: 10, padding: 8, borderRadius: 11, backgroundColor: st.hovered || st.pressed ? bt.canvas : "transparent" })}>
+                {personAvatar(member.name, 30)}
+                <Text style={{ flex: 1, fontSize: 13.5, fontWeight: "800", color: bt.dark }} numberOfLines={1}>@{member.name}</Text>
+                <Text style={{ fontSize: 11.5, fontWeight: "600", color: bt.muted }} numberOfLines={1}>{member.department || member.empId}</Text>
+              </Pressable>
+            ))}
           </ScrollView>
+        </View>
+      )}
+
+      {pendingAttachment && !editingMsg && (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 14, backgroundColor: bt.card, borderWidth: 1, borderColor: alpha(bt.primary, 0.3) }}>
+          <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: alpha(bt.primary, 0.1), alignItems: "center", justifyContent: "center" }}>
+            <FileText size={15} color={bt.primary} />
+          </View>
+          <Text style={{ flex: 1, fontSize: 13, fontWeight: "800", color: bt.dark }} numberOfLines={1}>
+            {pendingAttachment.name} ({pendingAttachment.sizeMb} MB)
+          </Text>
+          <Pressable onPress={() => setPendingAttachment(null)} accessibilityRole="button" accessibilityLabel="Remove file"
+            style={{ width: 30, height: 30, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: alpha(RED, 0.08) }}>
+            <X size={15} color={RED} />
+          </Pressable>
+        </View>
+      )}
+
+      {/* Editing one of my messages */}
+      {editingMsg && (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 12, paddingRight: 4, paddingVertical: 7, borderRadius: 14, backgroundColor: bt.card, borderWidth: 1, borderColor: alpha(bt.primary, 0.3) }}>
+          <View style={{ width: 3, alignSelf: "stretch", borderRadius: 2, backgroundColor: bt.primary }} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <Pencil size={12} color={bt.primary} />
+              <Text style={{ fontSize: 11.5, fontWeight: "900", color: bt.primary }}>Edit message</Text>
+            </View>
+            <Text style={{ fontSize: 12.5, fontWeight: "600", color: bt.muted }} numberOfLines={1}>
+              {editingMsg.text.replace(/\n/g, " ") || editingMsg.attachment?.name}
+            </Text>
+          </View>
+          <Pressable onPress={cancelEdit} accessibilityRole="button" accessibilityLabel="Stop editing"
+            style={{ width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center" }}>
+            <X size={16} color={bt.muted} />
+          </Pressable>
+        </View>
+      )}
+
+      {/* Composer */}
+      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
+        <View style={[{ flex: 1, flexDirection: "row", alignItems: "flex-end", backgroundColor: wide ? bt.canvas : bt.card, borderWidth: 1,
+          borderColor: editingMsg ? bt.primary : bt.border, borderRadius: 24, paddingLeft: 4, paddingRight: 8 }, !wide ? fin.card : null]}>
+          {!editingMsg && (
+            <Pressable onPress={handlePickDeviceDocument} disabled={!!roomError} accessibilityRole="button" accessibilityLabel="Attach a file"
+              style={(st: any) => ({ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", marginBottom: 2,
+                backgroundColor: pendingAttachment ? alpha(bt.primary, 0.1) : st.hovered ? alpha(bt.primary, 0.06) : "transparent" })}>
+              <Paperclip size={18} color={roomError ? bt.low : bt.primary} />
+            </Pressable>
+          )}
+
+          <TextInput
+            ref={inputRef}
+            value={inputText}
+            onChangeText={handleInputChange}
+            editable={!roomError}
+            placeholder={
+              roomError
+                ? "You cannot write here"
+                : editingMsg
+                ? "Edit your message"
+                : `Message ${chatType === "direct" ? activeDirectUser?.name?.split(" ")[0] || "" : currentChannel?.name || ""}`
+            }
+            placeholderTextColor={bt.low}
+            multiline
+            maxLength={2000}
+            style={[{
+              flex: 1,
+              color: bt.dark,
+              paddingHorizontal: 8,
+              fontSize: 14,
+              lineHeight: 20,
+              paddingTop: 11,
+              paddingBottom: 11,
+              minHeight: COMPOSER_MIN_H,
+              maxHeight: COMPOSER_MAX_H,
+              textAlignVertical: "top",
+              ...(Platform.OS === "web"
+                ? ({
+                    height: inputHeight,
+                    resize: "none",
+                    outlineStyle: "none",
+                    overflowY: inputHeight >= COMPOSER_MAX_H ? "auto" : "hidden",
+                  } as any)
+                : {}),
+            }, inputFont]}
+            // website: Enter sends, Shift+Enter makes a new line, Esc stops an edit.
+            // On a phone the Enter key makes a new line and the send button sends.
+            onKeyPress={(e: any) => {
+              if (Platform.OS !== "web") return;
+              if (e.nativeEvent.key === "Enter" && !e.nativeEvent.shiftKey) {
+                e.preventDefault?.();
+                handleSendMessage();
+              } else if (e.nativeEvent.key === "Escape" && editingMsg) {
+                e.preventDefault?.();
+                cancelEdit();
+              }
+            }}
+          />
+        </View>
+
+        <Pressable onPress={handleSendMessage} disabled={!canSend} accessibilityRole="button" accessibilityLabel={editingMsg ? "Save edit" : "Send"}
+          style={(st: any) => [{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center",
+            backgroundColor: canSend ? (st.hovered ? bt.primaryDark : bt.primary) : alpha(bt.muted, 0.18) }, canSend ? fin.primaryGlow : null]}>
+          {editingMsg ? (
+            <Check size={19} color={canSend ? "#FFFFFF" : bt.low} />
+          ) : (
+            <Send size={18} color={canSend ? "#FFFFFF" : bt.low} style={{ marginLeft: -2 }} />
+          )}
+        </Pressable>
+      </View>
+      {wide && !roomError ? (
+        <Text style={{ fontSize: 11, fontWeight: "600", color: bt.low, paddingLeft: 6 }}>Enter to send · Shift + Enter for a new line{chatType === "groups" ? " · @ to tag" : ""}</Text>
+      ) : null}
+    </View>
+  );
+
+  const chatPane = (
+    <View
+      // phone: kbLift = the part of this area the keyboard covers (measured on the screen, see the
+      // keyboard effect). KeyboardAvoidingView measured itself from its parent, not the screen, so it
+      // left the composer hidden behind the keyboard.
+      ref={chatAreaRef}
+      collapsable={false}
+      style={{ flex: 1, minHeight: 0, paddingBottom: kbLift, backgroundColor: wide ? alpha(bt.canvas, 0.6) : bt.canvas }}
+    >
+      {chatHeader}
+      {stream}
+      {composerArea}
+    </View>
+  );
+
+  const pickChatPlaceholder = (
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32, backgroundColor: alpha(bt.canvas, 0.6) }}>
+      <View style={{ width: 76, height: 76, borderRadius: 26, backgroundColor: alpha(bt.primary, 0.08), alignItems: "center", justifyContent: "center" }}>
+        <MessageSquare size={32} color={bt.primary} />
+      </View>
+      <Text style={{ fontSize: 18, fontWeight: "900", color: bt.dark, marginTop: 16 }}>Pick a chat</Text>
+      <Text style={{ fontSize: 13, fontWeight: "600", color: bt.muted, marginTop: 4, textAlign: "center", maxWidth: 320, lineHeight: 19 }}>
+        Open a group or a person on the left, or start a new chat with anyone in the company.
+      </Text>
+      <View style={{ marginTop: 18 }}>
+        {primaryBtn("New chat", () => setShowDmModal(true), { icon: <Pencil size={15} color="#FFFFFF" /> })}
+      </View>
+    </View>
+  );
+
+  // ============================== NOTICES ==============================
+  const prioTone = (p?: string) => (p === "Urgent" ? RED : p === "High" ? "#D97706" : bt.primary);
+  const composeNotice = showNewAnnouncementModal && isAdmin ? (
+    <View style={[card, { padding: wide ? 22 : 18, gap: 14 }, wide ? null : fin.float]}>
+      {sheetHead(Megaphone, bt.accent, "New notice", "Sent to the people you pick", closeBtn(() => setShowNewAnnouncementModal(false)))}
+
+      <TextInput value={newTitle} onChangeText={setNewTitle} placeholder="Notice title" placeholderTextColor={bt.low}
+        style={[fieldStyle, { height: 48 }]} />
+
+      <View style={{ gap: 8 }}>
+        <TextInput value={newContent} onChangeText={handleAnnContentChange} multiline numberOfLines={4}
+          placeholder="Write the notice... (type @ to tag a person)" placeholderTextColor={bt.low}
+          style={[fieldStyle, { minHeight: 110, paddingTop: 12, paddingBottom: 12, lineHeight: 20, textAlignVertical: "top" }]} />
+        {/* @tag suggestions: every employee */}
+        {annMentionList.length > 0 && (
+          <View style={[{ backgroundColor: bt.card, borderRadius: 16, borderWidth: 1, borderColor: bt.border, padding: 6, maxHeight: 190 }, fin.float]}>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              {annMentionList.map((p) => (
+                <Pressable key={p.empId} onPress={() => pickAnnMention(p)} accessibilityRole="button"
+                  style={(st: any) => ({ flexDirection: "row", alignItems: "center", gap: 10, padding: 8, borderRadius: 11, backgroundColor: st.hovered || st.pressed ? bt.canvas : "transparent" })}>
+                  {personAvatar(p.name, 30)}
+                  <Text style={{ flex: 1, fontSize: 13.5, fontWeight: "800", color: bt.dark }} numberOfLines={1}>@{p.name}</Text>
+                  <Text style={{ fontSize: 11.5, fontWeight: "600", color: bt.muted }} numberOfLines={1}>{p.department || p.empId}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
         )}
       </View>
 
-      {/* ========================================================================= */}
-      {/* MODAL: CREATE GROUP (admin only)                                          */}
-      {/* ========================================================================= */}
-      <Modal visible={showNewChannelModal && isAdmin} transparent animationType="slide">
-        <View className="flex-1 bg-black/50 justify-center items-center p-4">
-          <View className="w-full max-w-md bg-white border border-brand-border rounded-3xl p-5 shadow-2xl">
-            <View className="flex-row items-center justify-between pb-2 border-b border-slate-100 mb-3">
-              <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">Create Private Group</Text>
-              <TouchableOpacity onPress={() => setShowNewChannelModal(false)}>
-                <X size={18} color="#7A76A6" />
-              </TouchableOpacity>
+      {/* Send to: Everyone, or pick teams */}
+      <View>
+        <Text style={[smallLabel, { marginBottom: 8 }]}>Send to</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {chip("Everyone", annTeamIds.length === 0, () => setAnnTeamIds([]), "everyone")}
+          {teamChoices.map((c) => chip(`${c.name} (${c.memberCount})`, annTeamIds.includes(c.id), () => toggleTeam(c.id), c.id))}
+        </View>
+        {annTagged.filter((p) => newContent.includes(`@${p.name}`)).length > 0 && (
+          <Text style={{ fontSize: 12, fontWeight: "600", color: bt.muted, marginTop: 8 }}>
+            Tagged: {annTagged.filter((p) => newContent.includes(`@${p.name}`)).map((p) => `@${p.name}`).join(", ")}
+            {annTeamIds.length === 0 ? " (only these people get it)" : ""}
+          </Text>
+        )}
+      </View>
+
+      <View>
+        <Text style={[smallLabel, { marginBottom: 8 }]}>Priority</Text>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          {(["Normal", "High", "Urgent"] as const).map((p) => {
+            const on = newPriority === p;
+            const c = prioTone(p);
+            return (
+              <Pressable key={p} onPress={() => setNewPriority(p)} accessibilityRole="radio" accessibilityState={{ checked: on }}
+                style={(st: any) => ({ flex: 1, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6, borderWidth: on ? 1.5 : 1,
+                  borderColor: on ? c : bt.border, backgroundColor: on ? alpha(c, 0.08) : st.hovered ? bt.canvas : bt.card })}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c }} />
+                <Text style={{ fontSize: 13, fontWeight: "900", color: on ? c : bt.dark }}>{p}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      {/* Attachments: images and documents */}
+      <View>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+          <Text style={smallLabel}>Attachments ({annFiles.length}/{MAX_ANN_FILES})</Text>
+          <Pressable onPress={pickAnnFiles} disabled={postingNotice || annFiles.length >= MAX_ANN_FILES} accessibilityRole="button" accessibilityLabel="Attach files"
+            style={(st: any) => ({ height: 34, paddingHorizontal: 12, borderRadius: 11, flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1,
+              borderColor: alpha(bt.primary, 0.35), backgroundColor: st.hovered ? alpha(bt.primary, 0.08) : bt.card, opacity: annFiles.length >= MAX_ANN_FILES ? 0.5 : 1 })}>
+            <Paperclip size={14} color={bt.primary} />
+            <Text style={{ fontSize: 12.5, fontWeight: "900", color: bt.primary }}>Attach files</Text>
+          </Pressable>
+        </View>
+        {annFiles.map((f, i) => (
+          <View key={`${f.name}-${i}`} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 13, backgroundColor: bt.canvas, borderWidth: 1, borderColor: bt.border, marginBottom: 6 }}>
+            <FileText size={15} color={bt.primary} />
+            <Text style={{ flex: 1, fontSize: 13, fontWeight: "800", color: bt.dark }} numberOfLines={1}>{f.name}</Text>
+            <Text style={{ fontSize: 11.5, fontWeight: "700", color: bt.muted }}>{(f.size / (1024 * 1024)).toFixed(1)} MB</Text>
+            <Pressable onPress={() => setAnnFiles((p) => p.filter((_, j) => j !== i))} disabled={postingNotice} accessibilityRole="button" accessibilityLabel={`Remove ${f.name}`}
+              style={{ width: 28, height: 28, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: alpha(RED, 0.08) }}>
+              <X size={14} color={RED} />
+            </Pressable>
+          </View>
+        ))}
+        {annFiles.length === 0 && (
+          <Text style={{ fontSize: 12, fontWeight: "600", color: bt.low, lineHeight: 17 }}>
+            Optional · images or PDF / Word / Excel / PowerPoint / TXT · up to {MAX_ANN_FILES} files, {MAX_ANN_FILE_MB} MB each
+          </Text>
+        )}
+      </View>
+
+      {primaryBtn(postingNotice ? (annFiles.length ? "Uploading files..." : "Posting...") : broadcastLabel(), handleCreateAnnouncement,
+        { busy: postingNotice, icon: postingNotice ? null : <Send size={16} color="#FFFFFF" /> })}
+    </View>
+  ) : null;
+
+  const noticeCard = (item: Announcement) => {
+    const tone = prioTone(item.priority);
+    return (
+      <View key={item.id} style={[card, { padding: wide ? 20 : 16, overflow: "hidden" }, item.pinned ? { borderColor: "#FCD34D" } : null]}>
+        <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, backgroundColor: item.pinned ? "#F59E0B" : tone }} />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
+          <View style={{ height: 24, paddingHorizontal: 9, borderRadius: 8, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: alpha(tone, 0.1) }}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: tone }} />
+            <Text style={{ fontSize: 11, fontWeight: "900", color: tone, textTransform: "uppercase", letterSpacing: 0.4 }}>{item.priority}</Text>
+          </View>
+          {item.pinned && (
+            <View style={{ height: 24, paddingHorizontal: 9, borderRadius: 8, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#FEF3C7" }}>
+              <Pin size={11} color={AMBER} />
+              <Text style={{ fontSize: 11, fontWeight: "900", color: "#92400E" }}>PINNED</Text>
             </View>
+          )}
+          <View style={{ flex: 1 }} />
+          <Text style={{ fontSize: 11.5, fontWeight: "700", color: bt.muted }}>{item.date}</Text>
+        </View>
 
-            <TextInput
-              value={newChannelName}
-              onChangeText={setNewChannelName}
-              placeholder="Group name (e.g. Mobile Sprint)"
-              placeholderTextColor="#A6A2CE"
-              maxLength={40}
-              className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-bold text-brand-dark mb-3"
-            />
+        <Text style={{ fontSize: 16, fontWeight: "900", color: bt.dark, marginBottom: 6 }}>{item.title}</Text>
+        {renderAnnouncementText(item.content)}
 
-            <View className="flex-row items-center justify-between mb-1.5">
-              <Text className="text-[10px] font-bold text-brand-muted uppercase">Add members</Text>
-              <TouchableOpacity onPress={() => setSelectedIds([])}>
-                <Text className="text-[10px] font-black text-brand-primary">Clear</Text>
-              </TouchableOpacity>
-            </View>
-
-            {departments.length > 0 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-2 flex-grow-0">
-                {departments.map((d) => (
-                  <TouchableOpacity
-                    key={d}
-                    onPress={() => addWholeDepartment(d)}
-                    className="bg-brand-cardTint border border-brand-primary/20 px-2.5 py-1 rounded-lg mr-1.5"
-                  >
-                    <Text className="text-[10px] font-bold text-brand-primary">+ {d}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            )}
-
-            <TextInput
-              value={memberSearch}
-              onChangeText={setMemberSearch}
-              placeholder="Search by name, ID or department"
-              placeholderTextColor="#A6A2CE"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="off"
-              className="bg-brand-canvas border border-brand-border rounded-xl px-3 py-2 text-xs font-semibold text-brand-dark mb-2"
-            />
-
-            <ScrollView className="max-h-56 bg-brand-canvas border border-brand-border rounded-xl p-2">
-              <View className="flex-row items-center justify-between p-2 rounded-lg opacity-70">
-                <View className="flex-row items-center">
-                  <View className="w-4 h-4 rounded border mr-2 items-center justify-center bg-brand-primary border-brand-primary">
-                    <Check size={10} color="#FFFFFF" />
-                  </View>
-                  <Text className="text-xs font-bold text-brand-dark">{myName || currentEmpId} (you)</Text>
-                </View>
-                <Text className="text-[10px] font-medium text-brand-muted">Admin</Text>
+        {((item.teams?.length ?? 0) > 0 || (item.tagged?.length ?? 0) > 0) && (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+            {item.teams?.map((t) => (
+              <View key={t.id} style={{ height: 24, paddingHorizontal: 9, borderRadius: 8, justifyContent: "center", backgroundColor: alpha(bt.primary, 0.08) }}>
+                <Text style={{ fontSize: 11, fontWeight: "900", color: bt.primary }}>To: {t.name}</Text>
               </View>
-              {pickList.map((member) => {
-                const isChecked = selectedIds.includes(member.empId);
-                return (
-                  <TouchableOpacity
-                    key={member.empId}
-                    onPress={() => toggleUserSelection(member.empId)}
-                    className="flex-row items-center justify-between p-2 rounded-lg"
-                  >
-                    <View className="flex-row items-center flex-1 mr-2">
-                      <View
-                        className={`w-4 h-4 rounded border mr-2 items-center justify-center ${
-                          isChecked ? "bg-brand-primary border-brand-primary" : "border-slate-300 bg-white"
-                        }`}
-                      >
-                        {isChecked && <Check size={10} color="#FFFFFF" />}
+            ))}
+            {item.tagged?.map((t) => {
+              const meTag = t.empId === currentEmpId;
+              return (
+                <View key={t.empId} style={{ height: 24, paddingHorizontal: 9, borderRadius: 8, justifyContent: "center", backgroundColor: meTag ? "#FEF3C7" : alpha(bt.muted, 0.1) }}>
+                  <Text style={{ fontSize: 11, fontWeight: "900", color: meTag ? "#92400E" : bt.muted }}>{meTag ? "Tagged you" : `@${t.name}`}</Text>
+                </View>
+              );
+            })}
+          </View>
+        )}
+
+        {/* Attachments: images as thumbnails, documents as file chips */}
+        {(item.attachments?.length ?? 0) > 0 && (
+          <View style={{ marginBottom: 10, gap: 6 }}>
+            {item.attachments!.some((a) => a.isImage) && (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+                {item.attachments!.filter((a) => a.isImage).map((a) => (
+                  <View key={a.id}>
+                    <Pressable onPress={() => openAnnFile(a)} accessibilityRole="button" accessibilityLabel={`Open ${a.name}`}>
+                      <Image source={{ uri: annFileLink(a) }} style={{ width: 128, height: 128, borderRadius: 14, backgroundColor: alpha(bt.primary, 0.08) }} resizeMode="cover" />
+                    </Pressable>
+                    <Pressable onPress={() => downloadAnnFile(a)} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 5 }}>
+                      <Download size={12} color={bt.primary} />
+                      <Text style={{ fontSize: 11.5, fontWeight: "900", color: bt.primary }}>Download</Text>
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            )}
+            {item.attachments!.filter((a) => !a.isImage).map((a) => (
+              <View key={a.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 14, backgroundColor: bt.canvas, borderWidth: 1, borderColor: bt.border }}>
+                <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: alpha(bt.primary, 0.1), alignItems: "center", justifyContent: "center" }}>
+                  <FileText size={16} color={bt.primary} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ fontSize: 13, fontWeight: "800", color: bt.dark }} numberOfLines={1}>{a.name}</Text>
+                  {a.sizeMb != null && <Text style={{ fontSize: 11, fontWeight: "700", color: bt.muted }}>{a.sizeMb} MB</Text>}
+                </View>
+                <Pressable onPress={() => openAnnFile(a)} accessibilityRole="button"
+                  style={(st: any) => ({ height: 32, paddingHorizontal: 11, borderRadius: 10, justifyContent: "center", borderWidth: 1, borderColor: alpha(bt.primary, 0.3), backgroundColor: st.hovered ? alpha(bt.primary, 0.06) : bt.card })}>
+                  <Text style={{ fontSize: 12, fontWeight: "900", color: bt.primary }}>View</Text>
+                </Pressable>
+                <Pressable onPress={() => downloadAnnFile(a)} accessibilityRole="button" accessibilityLabel={`Download ${a.name}`}
+                  style={(st: any) => ({ height: 32, paddingHorizontal: wide ? 11 : 9, borderRadius: 10, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: st.hovered ? bt.primaryDark : bt.primary })}>
+                  <Download size={13} color="#FFFFFF" />
+                  {wide ? <Text style={{ fontSize: 12, fontWeight: "900", color: "#FFFFFF" }}>Download</Text> : null}
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        )}
+
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: bt.line }}>
+          {personAvatar(item.postedBy, 28)}
+          <Text style={{ flex: 1, fontSize: 12.5, fontWeight: "700", color: bt.muted }} numberOfLines={1}>
+            Posted by <Text style={{ fontWeight: "900", color: bt.dark }}>{item.postedBy}</Text>
+          </Text>
+          {isAdmin && (
+            <Pressable onPress={() => handleDeleteAnnouncement(item)} accessibilityRole="button" accessibilityLabel={`Delete notice ${item.title}`}
+              style={(st: any) => ({ height: 32, paddingHorizontal: 11, borderRadius: 10, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: alpha(RED, st.hovered ? 0.14 : 0.07) })}>
+              <Trash2 size={13} color={RED} />
+              <Text style={{ fontSize: 12, fontWeight: "900", color: RED }}>Delete</Text>
+            </Pressable>
+          )}
+        </View>
+      </View>
+    );
+  };
+
+  const noticesEmpty = (
+    <View style={[card, { alignItems: "center", paddingVertical: 48, paddingHorizontal: 20 }, wide ? null : fin.float]}>
+      <View style={{ width: 64, height: 64, borderRadius: 22, backgroundColor: alpha(bt.accent, 0.1), alignItems: "center", justifyContent: "center" }}>
+        <Megaphone size={28} color={bt.accent} />
+      </View>
+      <Text style={{ fontSize: 15, fontWeight: "900", color: bt.dark, marginTop: 14 }}>No notices yet</Text>
+      <Text style={{ fontSize: 12.5, fontWeight: "600", color: bt.muted, marginTop: 4, textAlign: "center" }}>Notices posted by admins will appear here.</Text>
+    </View>
+  );
+
+  const noticesPane = (
+    <ScrollView style={{ flex: 1, minHeight: 0 }} showsVerticalScrollIndicator={wide} keyboardShouldPersistTaps="handled"
+      contentContainerStyle={wide
+        ? { padding: 22, gap: 16, width: "100%", maxWidth: 820, alignSelf: "center" }
+        : { gap: 14, paddingBottom: tabSpace.contentPadding }}>
+      {composeNotice}
+      {announcements.length === 0 ? noticesEmpty : announcements.map(noticeCard)}
+    </ScrollView>
+  );
+
+  // ============================== MODALS ==============================
+  const dialog = (visible: boolean, onClose: () => void, children: React.ReactNode, sheetOnPhone = false) => (
+    <Modal visible={visible} transparent animationType={sheetOnPhone && !wide ? "slide" : "fade"} onRequestClose={onClose}>
+      <View nativeID="paycore-themed" style={{ flex: 1, justifyContent: sheetOnPhone && !wide ? "flex-end" : "center", alignItems: "center", padding: sheetOnPhone && !wide ? 0 : 16 }}>
+        <Pressable style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: overlay }} onPress={onClose} accessibilityLabel="Close" />
+        <View style={[{ width: "100%", maxWidth: sheetOnPhone && !wide ? undefined : 480, maxHeight: "90%", backgroundColor: bt.card, borderWidth: 1, borderColor: alpha(bt.hero, 0.08), padding: 20 },
+          sheetOnPhone && !wide ? { borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingBottom: insets.bottom + 16 } : { borderRadius: 24 }, fin.float]}>
+          {children}
+        </View>
+      </View>
+    </Modal>
+  );
+
+  const menuRow = (Icon: any, label: string, onPress: () => void, danger = false) => (
+    <Pressable onPress={onPress} accessibilityRole="button"
+      style={(st: any) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, paddingVertical: 12, borderRadius: 14,
+        backgroundColor: st.hovered || st.pressed ? (danger ? alpha(RED, 0.06) : bt.canvas) : "transparent" })}>
+      <View style={{ width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: danger ? alpha(RED, 0.08) : alpha(bt.primary, 0.08) }}>
+        <Icon size={17} color={danger ? RED : bt.primary} />
+      </View>
+      <Text style={{ fontSize: 14.5, fontWeight: "800", color: danger ? RED : bt.dark }}>{label}</Text>
+    </Pressable>
+  );
+
+  const messageMenu = dialog(!!menuMsg, () => setMenuMsg(null), menuMsg ? (
+    <>
+      <View style={{ padding: 12, borderRadius: 16, backgroundColor: bt.canvas, marginBottom: 8 }}>
+        <Text style={{ fontSize: 11, fontWeight: "900", color: bt.muted, textTransform: "uppercase", letterSpacing: 0.6 }}>
+          {menuMsg.isSelf ? "Your message" : menuMsg.senderName}
+          {menuMsg.sentAtMs ? ` · ${new Date(menuMsg.sentAtMs).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : ""}
+        </Text>
+        <Text style={{ fontSize: 13.5, fontWeight: "600", color: bt.dark, marginTop: 4, lineHeight: 19 }} numberOfLines={3}>
+          {menuMsg.text || menuMsg.attachment?.name || ""}
+        </Text>
+      </View>
+
+      {!!menuMsg.text && menuRow(Copy, "Copy text", () => copyMessage(menuMsg))}
+      {canChange(menuMsg) && (
+        <>
+          {menuRow(Pencil, "Edit", () => startEdit(menuMsg))}
+          {menuRow(Trash2, "Delete for everyone", () => deleteMessage(menuMsg), true)}
+        </>
+      )}
+
+      {menuMsg.isSelf && !canChange(menuMsg) && (
+        <Text style={{ fontSize: 12.5, fontWeight: "600", color: bt.muted, paddingHorizontal: 12, paddingVertical: 10, lineHeight: 18 }}>
+          Messages can be edited or deleted only within 15 minutes of sending.
+        </Text>
+      )}
+      {menuMsg.isSelf && canChange(menuMsg) && menuMsg.sentAtMs && (
+        <Text style={{ fontSize: 12, fontWeight: "600", color: bt.muted, paddingHorizontal: 12, paddingTop: 6, lineHeight: 17 }}>
+          You can change this for {Math.max(1, Math.ceil((EDIT_WINDOW_MS - (Date.now() - menuMsg.sentAtMs)) / 60000))} more min. Everyone will see “edited”.
+        </Text>
+      )}
+      <View style={{ marginTop: 12 }}>{ghostBtn("Close", () => setMenuMsg(null))}</View>
+    </>
+  ) : null, true);
+
+  const createGroupModal = dialog(showNewChannelModal && isAdmin, () => setShowNewChannelModal(false), (
+    <>
+      {sheetHead(Users, "#7C3AED", "Create private group", "Only the people you add can see it", closeBtn(() => setShowNewChannelModal(false)))}
+      <Text style={[smallLabel, { marginBottom: 8 }]}>Group name</Text>
+      <TextInput value={newChannelName} onChangeText={setNewChannelName} placeholder="e.g. Mobile Sprint" placeholderTextColor={bt.low} maxLength={40}
+        style={[fieldStyle, { height: 48, marginBottom: 14 }]} />
+
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+        <Text style={smallLabel}>Add members</Text>
+        <Pressable onPress={() => setSelectedIds([])} accessibilityRole="button" hitSlop={8}>
+          <Text style={{ fontSize: 12.5, fontWeight: "900", color: bt.primary }}>Clear</Text>
+        </Pressable>
+      </View>
+      {departments.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginBottom: 10 }} contentContainerStyle={{ gap: 8 }}>
+          {departments.map((d) => (
+            <Pressable key={d} onPress={() => addWholeDepartment(d)} accessibilityRole="button" accessibilityLabel={`Add all of ${d}`}
+              style={(st: any) => ({ height: 32, paddingHorizontal: 12, borderRadius: 10, justifyContent: "center", borderWidth: 1, borderColor: alpha(bt.primary, 0.25), backgroundColor: st.hovered ? alpha(bt.primary, 0.12) : alpha(bt.primary, 0.06) })}>
+              <Text style={{ fontSize: 12, fontWeight: "800", color: bt.primary }}>+ {d}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
+      {searchBox(memberSearch, setMemberSearch, "Search by name, ID or department")}
+
+      <ScrollView style={{ maxHeight: 240, marginTop: 10, borderRadius: 16, borderWidth: 1, borderColor: bt.border }} contentContainerStyle={{ padding: 6 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 8, opacity: 0.7 }}>
+          {checkBox(true)}
+          <Text style={{ flex: 1, fontSize: 13.5, fontWeight: "800", color: bt.dark }} numberOfLines={1}>{myName || currentEmpId} (you)</Text>
+          <Text style={{ fontSize: 11.5, fontWeight: "700", color: bt.muted }}>Admin</Text>
+        </View>
+        {pickList.map((member) => {
+          const isChecked = selectedIds.includes(member.empId);
+          return (
+            <Pressable key={member.empId} onPress={() => toggleUserSelection(member.empId)} accessibilityRole="checkbox" accessibilityState={{ checked: isChecked }}
+              style={(st: any) => ({ flexDirection: "row", alignItems: "center", gap: 10, padding: 8, borderRadius: 11, backgroundColor: isChecked ? alpha(bt.primary, 0.06) : st.hovered ? bt.canvas : "transparent" })}>
+              {checkBox(isChecked)}
+              <Text style={{ flex: 1, fontSize: 13.5, fontWeight: "800", color: bt.dark }} numberOfLines={1}>{member.name}</Text>
+              <Text style={{ fontSize: 11.5, fontWeight: "600", color: bt.muted, maxWidth: 140 }} numberOfLines={1}>{member.department || member.empId}</Text>
+            </Pressable>
+          );
+        })}
+        {pickList.length === 0 && <Text style={{ fontSize: 12.5, fontWeight: "600", color: bt.muted, padding: 8 }}>No employee matches.</Text>}
+      </ScrollView>
+
+      <Text style={{ fontSize: 12, fontWeight: "700", color: bt.muted, marginTop: 10 }}>
+        {selectedIds.length + 1} member{selectedIds.length === 0 ? "" : "s"} including you. Only they can see this group.
+      </Text>
+      <View style={{ flexDirection: "row", gap: 10, marginTop: 14 }}>
+        {ghostBtn("Cancel", () => setShowNewChannelModal(false), 1)}
+        {primaryBtn(creatingGroup ? "Creating..." : "Create group", handleCreateChannel, { busy: creatingGroup, flex: 1 })}
+      </View>
+    </>
+  ));
+
+  const closeDm = () => { setShowDmModal(false); setDmSearch(""); };
+  const dmModal = dialog(showDmModal, closeDm, (
+    <>
+      {sheetHead(MessageSquare, bt.primary, "New chat", "Pick anyone in the company", closeBtn(closeDm))}
+      {searchBox(dmSearch, setDmSearch, "Search by name, ID or department")}
+      <ScrollView style={{ maxHeight: 380, marginTop: 10 }} keyboardShouldPersistTaps="handled">
+        {dmList.map((person) => (
+          <Pressable key={person.empId} onPress={() => handleSelectDirectUser(person)} accessibilityRole="button" accessibilityLabel={`Chat with ${person.name}`}
+            style={(st: any) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 9, borderRadius: 14, backgroundColor: st.hovered || st.pressed ? bt.canvas : "transparent" })}>
+            {personAvatar(person.name, 40)}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontSize: 14, fontWeight: "900", color: bt.dark }} numberOfLines={1}>{person.name}</Text>
+              <Text style={{ fontSize: 12, fontWeight: "600", color: bt.muted }} numberOfLines={1}>
+                {person.empId}{person.department ? ` · ${person.department}` : ""}
+              </Text>
+            </View>
+            <ChevronRight size={16} color={bt.low} />
+          </Pressable>
+        ))}
+        {dmList.length === 0 && <Text style={{ fontSize: 12.5, fontWeight: "600", color: bt.muted, padding: 12 }}>No employee matches.</Text>}
+      </ScrollView>
+    </>
+  ));
+
+  const tag = (label: string, color: string) => (
+    <View style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, justifyContent: "center", backgroundColor: alpha(color, 0.1) }}>
+      <Text style={{ fontSize: 10, fontWeight: "900", color }}>{label}</Text>
+    </View>
+  );
+  const smallAction = (Icon: any, label: string, onPress: () => void, danger = false, disabled = false) => (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button"
+      style={(st: any) => ({ height: 34, paddingHorizontal: 12, borderRadius: 11, flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1,
+        borderColor: danger ? alpha(RED, 0.25) : alpha(bt.primary, 0.25), backgroundColor: danger ? alpha(RED, st.hovered ? 0.12 : 0.06) : st.hovered ? alpha(bt.primary, 0.08) : bt.card })}>
+      <Icon size={13} color={danger ? RED : bt.primary} />
+      <Text style={{ fontSize: 12, fontWeight: "900", color: danger ? RED : bt.primary }}>{label}</Text>
+    </Pressable>
+  );
+
+  const membersModal = dialog(showMemberList && chatType === "groups", () => setShowMemberList(false), (
+    <>
+      {sheetHead(addMode ? Plus : Users, groupTone(currentChannel?.type),
+        addMode ? "Add members" : currentChannel?.name || "Group",
+        addMode ? `${addIds.length} selected` : channelSubtitle(currentChannel, roomMembers.length || memberCount),
+        closeBtn(() => (addMode ? setAddMode(false) : setShowMemberList(false)), addMode ? "back" : "x"))}
+
+      {!addMode ? (
+        <>
+          {searchBox(memberFilter, setMemberFilter, "Search name, ID, designation or department")}
+          {canManageMembers && (
+            <View style={{ marginTop: 10 }}>
+              {primaryBtn("Add members", () => { setAddMode(true); setAddIds([]); setAddSearch(""); }, { icon: <Plus size={16} color="#FFFFFF" /> })}
+            </View>
+          )}
+          {!canManageMembers && currentChannel && currentChannel.type !== "CUSTOM" && (
+            <Text style={{ fontSize: 12, fontWeight: "600", color: bt.low, marginTop: 10 }}>
+              {currentChannel.type === "GENERAL"
+                ? "Everyone in the company is in this group automatically."
+                : "Everyone in this department is in this group automatically."}
+            </Text>
+          )}
+
+          <ScrollView style={{ flexGrow: 0, maxHeight: 420, marginTop: 10 }} keyboardShouldPersistTaps="handled">
+            {membersShown.map((p) => {
+              const self = p.empId === currentEmpId;
+              const open = pickedMember === p.empId;
+              return (
+                <View key={p.empId} style={{ borderRadius: 14, marginBottom: 4, borderWidth: 1, borderColor: open ? bt.border : "transparent", backgroundColor: open ? bt.canvas : "transparent" }}>
+                  <Pressable onPress={() => setPickedMember(open ? null : p.empId)} accessibilityRole="button"
+                    style={(st: any) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 9, borderRadius: 14, backgroundColor: !open && st.hovered ? bt.canvas : "transparent" })}>
+                    {personAvatar(p.name, 38, self)}
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+                        <Text style={{ fontSize: 13.5, fontWeight: "900", color: bt.dark }} numberOfLines={1}>{p.name}</Text>
+                        {self && tag("YOU", bt.primary)}
+                        {p.isAdmin && tag("ADMIN", "#D97706")}
                       </View>
-                      <Text className="text-xs font-bold text-brand-dark" numberOfLines={1}>
-                        {member.name}
+                      <Text style={{ fontSize: 11.5, fontWeight: "600", color: bt.muted }} numberOfLines={1}>
+                        {p.empId}{p.designation ? ` · ${p.designation}` : ""}{p.department ? ` · ${p.department}` : ""}
                       </Text>
                     </View>
-                    <Text className="text-[10px] font-medium text-brand-muted" numberOfLines={1}>
-                      {member.department || member.empId}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-              {pickList.length === 0 && (
-                <Text className="text-[11px] font-semibold text-brand-muted p-2">No employee matches.</Text>
-              )}
-            </ScrollView>
-
-            <Text className="text-[10px] font-bold text-brand-muted mt-2">
-              {selectedIds.length + 1} member{selectedIds.length === 0 ? "" : "s"} including you. Only they can see this
-              group.
-            </Text>
-
-            <View className="flex-row gap-2 pt-3">
-              <TouchableOpacity
-                onPress={() => setShowNewChannelModal(false)}
-                className="flex-1 bg-brand-canvas border border-brand-border py-3 rounded-xl items-center"
-              >
-                <Text className="text-xs font-black text-brand-dark">Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={handleCreateChannel}
-                disabled={creatingGroup}
-                className="flex-1 bg-brand-primary py-3 rounded-xl items-center shadow-md active:opacity-90"
-                style={{ opacity: creatingGroup ? 0.6 : 1 }}
-              >
-                <Text className="text-xs font-black text-white">{creatingGroup ? "Creating..." : "Create Group"}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* ========================================================================= */}
-      {/* MODAL: NEW DIRECT MESSAGE                                                 */}
-      {/* ========================================================================= */}
-      <Modal visible={showDmModal} transparent animationType="slide">
-        <View className="flex-1 bg-black/50 justify-center items-center p-4">
-          <View className="w-full max-w-md bg-white border border-brand-border rounded-3xl p-5 shadow-2xl">
-            <View className="flex-row items-center justify-between pb-2 border-b border-slate-100 mb-3">
-              <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">New Chat</Text>
-              <TouchableOpacity
-                onPress={() => {
-                  setShowDmModal(false);
-                  setDmSearch("");
-                }}
-              >
-                <X size={18} color="#7A76A6" />
-              </TouchableOpacity>
-            </View>
-
-            <TextInput
-              value={dmSearch}
-              onChangeText={setDmSearch}
-              placeholder="Search by name, ID or department"
-              placeholderTextColor="#A6A2CE"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="off"
-              className="bg-brand-canvas border border-brand-border rounded-xl px-3 py-2.5 text-xs font-semibold text-brand-dark mb-2"
-            />
-
-            <ScrollView className="max-h-80" keyboardShouldPersistTaps="handled">
-              {dmList.map((person) => (
-                <TouchableOpacity
-                  key={person.empId}
-                  onPress={() => handleSelectDirectUser(person)}
-                  className="flex-row items-center p-2.5 rounded-xl border-b border-[#F1EFFB]"
-                >
-                  <View className="w-8 h-8 rounded-full bg-brand-cardTint items-center justify-center mr-3">
-                    <Text className="text-[11px] font-black text-brand-primary">{initial(person.name)}</Text>
-                  </View>
-                  <View className="flex-1">
-                    <Text className="text-xs font-black text-brand-dark" numberOfLines={1}>
-                      {person.name}
-                    </Text>
-                    <Text className="text-[10px] font-semibold text-brand-muted" numberOfLines={1}>
-                      {person.empId}
-                      {person.department ? `  •  ${person.department}` : ""}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              ))}
-              {dmList.length === 0 && (
-                <Text className="text-[11px] font-semibold text-brand-muted p-3">No employee matches.</Text>
-              )}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
-      {/* ========================================================================= */}
-      {/* MODAL: GROUP MEMBERS (view; admins add / remove in private groups)         */}
-      {/* ========================================================================= */}
-      <Modal visible={showMemberList && chatType === "groups"} transparent animationType="slide"
-        onRequestClose={() => setShowMemberList(false)}>
-        <View className={`flex-1 bg-black/50 ${isWebDesktop ? "justify-center items-center p-4" : "justify-end"}`}>
-          <View className={`w-full bg-white border border-brand-border p-5 shadow-2xl ${isWebDesktop ? "max-w-md rounded-3xl" : "rounded-t-3xl"}`}
-            style={{ maxHeight: "88%" }}>
-            {/* header */}
-            <View className="flex-row items-start justify-between pb-2.5 border-b border-slate-100 mb-3">
-              <View className="flex-1 pr-2">
-                <Text className="text-sm font-black text-brand-dark" numberOfLines={1}>
-                  {addMode ? "Add members" : currentChannel?.name || "Group"}
-                </Text>
-                <Text className="text-[10.5px] font-semibold text-brand-muted">
-                  {addMode
-                    ? `${addIds.length} selected`
-                    : `${channelSubtitle(currentChannel, roomMembers.length || memberCount)}`}
-                </Text>
-              </View>
-              <TouchableOpacity onPress={() => (addMode ? setAddMode(false) : setShowMemberList(false))} className="p-1">
-                {addMode ? <ChevronLeft size={18} color="#7A76A6" /> : <X size={18} color="#7A76A6" />}
-              </TouchableOpacity>
-            </View>
-
-            {!addMode ? (
-              <>
-                <View className="flex-row items-center bg-brand-canvas border border-brand-border rounded-xl px-3 mb-2">
-                  <Search size={13} color="#7A76A6" />
-                  <TextInput
-                    value={memberFilter}
-                    onChangeText={setMemberFilter}
-                    placeholder="Search name, ID, designation or department"
-                    placeholderTextColor="#A6A2CE"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    className="flex-1 px-2 py-2.5 text-xs font-semibold text-brand-dark"
-                  />
-                  {!!memberFilter && (
-                    <TouchableOpacity onPress={() => setMemberFilter("")}><X size={13} color="#7A76A6" /></TouchableOpacity>
+                  </Pressable>
+                  {open && (
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 10, paddingBottom: 10 }}>
+                      {!self && smallAction(MessageSquare, "Message", () => memberMessage(p))}
+                      {!self && smallAction(AtSign, "Tag in chat", () => memberTag(p))}
+                      {canManageMembers && smallAction(Trash2, self ? "Leave group" : "Remove", () => removeMember(p), true, memberBusy)}
+                      {self && !canManageMembers && <Text style={{ fontSize: 12, fontWeight: "600", color: bt.low, paddingVertical: 8 }}>This is you</Text>}
+                    </View>
                   )}
                 </View>
+              );
+            })}
+            {roomMembers.length === 0 && <Text style={{ fontSize: 12.5, fontWeight: "600", color: bt.muted, padding: 12 }}>Loading members…</Text>}
+            {roomMembers.length > 0 && membersShown.length === 0 && <Text style={{ fontSize: 12.5, fontWeight: "600", color: bt.muted, padding: 12 }}>No member matches.</Text>}
+          </ScrollView>
+        </>
+      ) : (
+        <>
+          {searchBox(addSearch, setAddSearch, "Search employees by name, ID or department")}
+          <ScrollView style={{ flexGrow: 0, maxHeight: 380, marginTop: 10 }} keyboardShouldPersistTaps="handled">
+            {addCandidates.map((p) => {
+              const on = addIds.includes(p.empId);
+              return (
+                <Pressable key={p.empId} onPress={() => setAddIds((prev) => (on ? prev.filter((x) => x !== p.empId) : [...prev, p.empId]))}
+                  accessibilityRole="checkbox" accessibilityState={{ checked: on }}
+                  style={(st: any) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 9, borderRadius: 13, marginBottom: 2, backgroundColor: on ? alpha(bt.primary, 0.07) : st.hovered ? bt.canvas : "transparent" })}>
+                  {checkBox(on)}
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ fontSize: 13.5, fontWeight: "900", color: bt.dark }} numberOfLines={1}>{p.name}</Text>
+                    <Text style={{ fontSize: 11.5, fontWeight: "600", color: bt.muted }} numberOfLines={1}>{p.empId}{p.department ? ` · ${p.department}` : ""}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+            {addCandidates.length === 0 && (
+              <Text style={{ fontSize: 12.5, fontWeight: "600", color: bt.muted, padding: 12 }}>
+                {addSearch ? "No employee matches." : "Everyone is already in this group."}
+              </Text>
+            )}
+          </ScrollView>
+          <View style={{ marginTop: 12 }}>
+            {primaryBtn(memberBusy ? "Adding…" : `Add ${addIds.length || ""} member${addIds.length === 1 ? "" : "s"}`, saveAddMembers,
+              { disabled: addIds.length === 0, busy: memberBusy })}
+          </View>
+        </>
+      )}
+    </>
+  ), true);
 
-                {canManageMembers && (
-                  <TouchableOpacity
-                    onPress={() => { setAddMode(true); setAddIds([]); setAddSearch(""); }}
-                    className="flex-row items-center justify-center bg-brand-primary rounded-xl py-2.5 mb-2"
-                  >
-                    <Plus size={14} color="#fff" />
-                    <Text className="text-white text-xs font-black ml-1.5">Add members</Text>
-                  </TouchableOpacity>
-                )}
-                {!canManageMembers && currentChannel && currentChannel.type !== "CUSTOM" && (
-                  <Text className="text-[10px] font-semibold text-brand-low mb-2">
-                    {currentChannel.type === "GENERAL"
-                      ? "Everyone in the company is in this group automatically."
-                      : "Everyone in this department is in this group automatically."}
-                  </Text>
-                )}
+  const modals = (
+    <>
+      {messageMenu}
+      {createGroupModal}
+      {dmModal}
+      {membersModal}
+    </>
+  );
 
-                <ScrollView className="flex-grow-0" style={{ maxHeight: 420 }} keyboardShouldPersistTaps="handled">
-                  {membersShown.map((p) => {
-                    const self = p.empId === currentEmpId;
-                    const open = pickedMember === p.empId;
-                    return (
-                      <View key={p.empId} className={`rounded-xl mb-1 ${open ? "bg-brand-canvas border border-brand-border" : ""}`}>
-                        <TouchableOpacity
-                          onPress={() => setPickedMember(open ? null : p.empId)}
-                          className="flex-row items-center p-2.5"
-                        >
-                          <View className={`w-9 h-9 rounded-full items-center justify-center mr-3 ${self ? "bg-brand-primary" : "bg-brand-cardTint"}`}>
-                            <Text className={`text-[11px] font-black ${self ? "text-white" : "text-brand-primary"}`}>{initial(p.name)}</Text>
-                          </View>
-                          <View className="flex-1">
-                            <View className="flex-row items-center flex-wrap">
-                              <Text className="text-xs font-black text-brand-dark mr-1.5" numberOfLines={1}>{p.name}</Text>
-                              {self && (
-                                <View className="px-1.5 py-0.5 rounded-md bg-brand-cardTint mr-1">
-                                  <Text className="text-[9px] font-black text-brand-primary">YOU</Text>
-                                </View>
-                              )}
-                              {p.isAdmin && (
-                                <View className="px-1.5 py-0.5 rounded-md bg-amber-50 border border-amber-200">
-                                  <Text className="text-[9px] font-black text-amber-700">ADMIN</Text>
-                                </View>
-                              )}
-                            </View>
-                            <Text className="text-[10px] font-semibold text-brand-muted" numberOfLines={1}>
-                              {p.empId}
-                              {p.designation ? `  •  ${p.designation}` : ""}
-                              {p.department ? `  •  ${p.department}` : ""}
-                            </Text>
-                          </View>
-                        </TouchableOpacity>
-                        {open && (
-                          <View className="flex-row flex-wrap gap-2 px-2.5 pb-2.5">
-                            {!self && (
-                              <TouchableOpacity onPress={() => memberMessage(p)}
-                                className="flex-row items-center px-3 py-1.5 rounded-lg bg-white border border-[#D9D5F2]">
-                                <MessageSquare size={12} color="#5B4FD1" />
-                                <Text className="text-[10.5px] font-black text-brand-primary ml-1">Message</Text>
-                              </TouchableOpacity>
-                            )}
-                            {!self && (
-                              <TouchableOpacity onPress={() => memberTag(p)}
-                                className="flex-row items-center px-3 py-1.5 rounded-lg bg-white border border-[#D9D5F2]">
-                                <AtSign size={12} color="#5B4FD1" />
-                                <Text className="text-[10.5px] font-black text-brand-primary ml-1">Tag in chat</Text>
-                              </TouchableOpacity>
-                            )}
-                            {canManageMembers && (
-                              <TouchableOpacity onPress={() => removeMember(p)} disabled={memberBusy}
-                                className="flex-row items-center px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200">
-                                <Trash2 size={12} color="#E11D48" />
-                                <Text className="text-[10.5px] font-black text-rose-600 ml-1">{self ? "Leave group" : "Remove"}</Text>
-                              </TouchableOpacity>
-                            )}
-                            {self && !canManageMembers && (
-                              <Text className="text-[10px] font-semibold text-brand-low py-1.5">This is you</Text>
-                            )}
-                          </View>
-                        )}
-                      </View>
-                    );
-                  })}
-                  {roomMembers.length === 0 && (
-                    <Text className="text-[11px] font-semibold text-brand-muted p-3">Loading members…</Text>
-                  )}
-                  {roomMembers.length > 0 && membersShown.length === 0 && (
-                    <Text className="text-[11px] font-semibold text-brand-muted p-3">No member matches.</Text>
-                  )}
-                </ScrollView>
+  // ============================== LAYOUT ==============================
+  if (wide) {
+    return (
+      <View nativeID="paycore-themed" style={{ flex: 1, backgroundColor: bt.canvas }}>
+        <ScreenContainer scrollable={false} fullWidth={true} webMaxWidth={1240} bottomPad={24}>
+          {hero}
+          <View style={[card, fin.float, { flex: 1, minHeight: 0, marginTop: -56, overflow: "hidden", flexDirection: activeTab === "channels" ? "row" : "column" }]}>
+            {activeTab === "channels" ? (
+              <>
+                <View style={{ width: 340, borderRightWidth: 1, borderRightColor: bt.line, minHeight: 0 }}>{listPane}</View>
+                <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>{chatOpen ? chatPane : pickChatPlaceholder}</View>
               </>
             ) : (
-              <>
-                <TextInput
-                  value={addSearch}
-                  onChangeText={setAddSearch}
-                  placeholder="Search employees by name, ID or department"
-                  placeholderTextColor="#A6A2CE"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  className="bg-brand-canvas border border-brand-border rounded-xl px-3 py-2.5 text-xs font-semibold text-brand-dark mb-2"
-                />
-                <ScrollView className="flex-grow-0" style={{ maxHeight: 380 }} keyboardShouldPersistTaps="handled">
-                  {addCandidates.map((p) => {
-                    const on = addIds.includes(p.empId);
-                    return (
-                      <TouchableOpacity
-                        key={p.empId}
-                        onPress={() => setAddIds((prev) => (on ? prev.filter((x) => x !== p.empId) : [...prev, p.empId]))}
-                        className={`flex-row items-center p-2.5 rounded-xl mb-1 ${on ? "bg-brand-cardTint" : ""}`}
-                      >
-                        <View className={`w-5 h-5 rounded-md border mr-3 items-center justify-center ${on ? "bg-brand-primary border-brand-primary" : "border-[#C9C4EA] bg-white"}`}>
-                          {on && <Check size={12} color="#fff" />}
-                        </View>
-                        <View className="flex-1">
-                          <Text className="text-xs font-black text-brand-dark" numberOfLines={1}>{p.name}</Text>
-                          <Text className="text-[10px] font-semibold text-brand-muted" numberOfLines={1}>
-                            {p.empId}{p.department ? `  •  ${p.department}` : ""}
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                  {addCandidates.length === 0 && (
-                    <Text className="text-[11px] font-semibold text-brand-muted p-3">
-                      {addSearch ? "No employee matches." : "Everyone is already in this group."}
-                    </Text>
-                  )}
-                </ScrollView>
-                <TouchableOpacity
-                  onPress={saveAddMembers}
-                  disabled={memberBusy || addIds.length === 0}
-                  className={`rounded-xl py-3 items-center mt-3 ${addIds.length === 0 ? "bg-[#C9C4EA]" : "bg-brand-primary"}`}
-                >
-                  <Text className="text-white text-xs font-black uppercase">
-                    {memberBusy ? "Adding…" : `Add ${addIds.length || ""} member${addIds.length === 1 ? "" : "s"}`}
-                  </Text>
-                </TouchableOpacity>
-              </>
+              noticesPane
             )}
           </View>
-        </View>
-      </Modal>
-    </ScreenContainer>
+        </ScreenContainer>
+        {modals}
+      </View>
+    );
+  }
+
+  return (
+    <View nativeID="paycore-themed" style={{ flex: 1, backgroundColor: bt.canvas }}>
+      <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: bt.primaryDark }}>
+        {phoneChat ? (
+          <View style={{ flex: 1, backgroundColor: bt.canvas, paddingBottom: insets.bottom + 6 }}>{chatPane}</View>
+        ) : (
+          <View style={{ flex: 1, backgroundColor: bt.canvas }}>
+            {hero}
+            <View style={{ flex: 1, minHeight: 0, paddingHorizontal: 16, marginTop: -46, paddingBottom: activeTab === "channels" ? tabSpace.contentPadding - 8 : 0 }}>
+              {activeTab === "channels" ? (
+                <View style={[card, fin.float, { flex: 1, minHeight: 0, overflow: "hidden" }]}>{listPane}</View>
+              ) : (
+                noticesPane
+              )}
+            </View>
+          </View>
+        )}
+      </SafeAreaView>
+      {modals}
+    </View>
   );
 }

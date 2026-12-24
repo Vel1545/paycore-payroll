@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   View,
-  Text,
+  Pressable,
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
@@ -40,13 +40,25 @@ import {
   Navigation,
   Battery,
   RotateCcw,
+  Users,
+  UserCheck,
+  UserX,
+  Timer,
+  LogOut,
 } from "lucide-react-native";
+import { useThemedC } from "../components/dailyAttendance/shared";
+import { Text } from "../components/ui/AppText";
+import { LinearGradient } from "expo-linear-gradient";
+import { alpha, themeColor, useBrand } from "../theme/brandTheme";
+import { finish, RADIUS } from "../theme/finish";
+import { fontFamilyFor } from "../theme/fonts";
+import { useTabBarSpace } from "../hooks/useTabBarSpace";
+import { KpiTile, Segmented } from "../components/dailyAttendance/ui";
 import { BASE_HOST } from "../constants/config";
 import { PAGE_MAX_WIDTH } from "../hooks/useResponsive";
 import { UserSession } from "../services/UserSession";
 import { can } from "../services/Access";
 import { useResponsive } from "../hooks/useResponsive";
-import { Card as WebCard, IconBtn, Txt, WebPageHeader, ui } from "../components/web/webUi";
 import MonthFilter from "../components/MonthFilter";
 
 // ---------------------------------------------------------------------------
@@ -288,6 +300,17 @@ const toMs = (x: { ts?: string; time: string }, ymd: string) => {
   return isNaN(t) ? 0 : t;
 };
 
+// Display only: "14:30" / "14:30:05" -> "2:30 PM". Anything else (e.g. "--:--") is returned unchanged.
+// Keep the raw "HH:mm" for calculations; call this only where a time is shown.
+const t12 = (s?: string | null): string => {
+  if (!s) return "--:--";
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(s).trim());
+  if (!m) return String(s);
+  const h = Number(m[1]);
+  if (h > 23) return String(s);
+  return `${h % 12 === 0 ? 12 : h % 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
+};
+
 const fmtDuration = (min: number) => {
   if (min < 60) return `${min} min`;
   return `${Math.floor(min / 60)}h ${pad(min % 60)}m`;
@@ -342,7 +365,7 @@ var map = L.map('map');
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(map);
 var pts = [];
 if (d.route.length > 1) {
-  L.polyline(d.route.map(function(p){return [p.lat, p.lng];}), {color: '#5B4FD1', weight: 4}).addTo(map);
+  L.polyline(d.route.map(function(p){return [p.lat, p.lng];}), {color: '${themeColor.primary}', weight: 4}).addTo(map);
 }
 d.markers.forEach(function(m) {
   var el = document.createElement('div');
@@ -497,7 +520,7 @@ const pathLengthM = (points: { lat: number; lng: number }[], minStep: number) =>
 
 const stopTitle = (s: StayItem) => {
   const mins = Math.round((s.endMs - s.startMs) / 60000);
-  const range = s.startLabel === s.endLabel ? s.startLabel : `${s.startLabel} – ${s.endLabel}`;
+  const range = s.startLabel === s.endLabel ? t12(s.startLabel) : `${t12(s.startLabel)} – ${t12(s.endLabel)}`;
   return mins >= 1 ? `${range} · ${fmtDuration(mins)}` : range;
 };
 
@@ -532,6 +555,25 @@ const CARD: any = Platform.select({
   },
 });
 
+// Colours of the summary cards, stat tiles and status strips (same family as Daily Attendance)
+const TINT = {
+  tracked: { fg: "#4F46E5", bg: "#EEF2FF" }, // indigo
+  ok: { fg: "#059669", bg: "#ECFDF5" }, // emerald
+  delayed: { fg: "#D97706", bg: "#FFFBEB" }, // amber
+  stopped: { fg: "#DC2626", bg: "#FEF2F2" }, // red
+  out: { fg: "#475569", bg: "#F8FAFC" }, // slate
+  violet: { fg: "#7C3AED", bg: "#F5F3FF" },
+  teal: { fg: "#0D9488", bg: "#F0FDFA" },
+};
+const TEAL = "#0D9488";
+const BLUE = "#2563EB";
+const toneColor = (tone: string) =>
+  tone === "green" ? TINT.ok.fg : tone === "amber" ? TINT.delayed.fg : tone === "red" ? TINT.stopped.fg : "#94A3B8";
+
+type StatusFilter = "ALL" | "OK" | "DELAYED" | "STOPPED" | "OUT";
+const statusGroup = (key: TrackStatus["key"]): StatusFilter =>
+  key === "OK" ? "OK" : key === "DELAYED" || key === "WEAK" || key === "NOFIX" ? "DELAYED" : key === "STOPPED" || key === "NEVER" ? "STOPPED" : "OUT";
+
 const TONES: Record<string, [string, string]> = {
   green: ["bg-emerald-100", "text-emerald-800"],
   amber: ["bg-amber-100", "text-amber-800"],
@@ -552,19 +594,28 @@ const Card = ({
 }: {
   children: React.ReactNode;
   className?: string;
-}) => (
-  <View className={`bg-white rounded-3xl border border-brand-border ${className}`} style={CARD}>
-    {children}
-  </View>
-);
+}) => {
+  const bt = useBrand();
+  return (
+    <View className={className} style={[{ backgroundColor: bt.card, borderRadius: RADIUS.card, borderWidth: 1, borderColor: alpha(bt.hero, 0.06) }, finish(bt).card]}>
+      {children}
+    </View>
+  );
+};
 
-const Avatar = ({ name, dot, size = 44 }: { name: string; dot?: string; size?: number }) => (
+const initialsOf = (name: string) => {
+  const parts = (name || "?").trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+};
+
+// tint = status colour: soft fill + coloured initials (default: brand purple)
+const Avatar = ({ name, dot, size = 44, tint }: { name: string; dot?: string; size?: number; tint?: string }) => (
   <View
-    style={{ width: size, height: size, borderRadius: size * 0.34 }}
-    className="bg-brand-cardTint items-center justify-center"
+    style={{ width: size, height: size, borderRadius: Math.round(size * 0.32), backgroundColor: tint ? `${tint}1A` : themeColor.cardTint, borderWidth: 1, borderColor: tint ? `${tint}40` : themeColor.border }}
+    className="items-center justify-center"
   >
-    <Text className="font-black text-brand-primary" style={{ fontSize: size * 0.4 }}>
-      {(name || "?").charAt(0).toUpperCase()}
+    <Text className="font-black" style={{ fontSize: size * 0.34, color: tint ?? themeColor.primary }}>
+      {initialsOf(name)}
     </Text>
     {dot ? <View className={`absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full border-2 border-white ${dot}`} /> : null}
   </View>
@@ -576,26 +627,46 @@ const MiniStat = ({
   value,
   sub,
   basis,
+  tone = TINT.tracked,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
   sub?: string;
   basis: string;
+  tone?: { fg: string; bg: string };
 }) => (
   <View
-    style={{ flexBasis: basis as any, flexGrow: 1 }}
-    className="bg-white border border-brand-border rounded-2xl p-3.5"
+    style={{
+      flexBasis: basis as any,
+      flexGrow: 1,
+      backgroundColor: tone.bg,
+      borderWidth: 1,
+      borderColor: `${tone.fg}26`,
+      borderRadius: 12,
+      paddingLeft: 16,
+      paddingRight: 12,
+      paddingVertical: 12,
+      overflow: "hidden",
+    }}
   >
-    <View className="flex-row items-center">
-      <View className="w-6 h-6 rounded-lg bg-brand-cardTint items-center justify-center mr-2">{icon}</View>
-      <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider">{label}</Text>
+    <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, backgroundColor: tone.fg }} />
+    <View className="flex-row items-center justify-between">
+      <Text style={{ fontSize: 10, fontWeight: "800", color: tone.fg, textTransform: "uppercase", letterSpacing: 0.5 }} numberOfLines={1}>
+        {label}
+      </Text>
+      <View
+        style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: `${tone.fg}33` }}
+        className="items-center justify-center"
+      >
+        {icon}
+      </View>
     </View>
-    <Text className="text-lg font-black text-brand-dark mt-2" numberOfLines={1}>
+    <Text style={{ fontSize: 18, fontWeight: "800", color: tone.fg, marginTop: 6 }} numberOfLines={1}>
       {value}
     </Text>
     {sub ? (
-      <Text className="text-[10px] font-semibold text-brand-muted" numberOfLines={1}>
+      <Text style={{ fontSize: 10, fontWeight: "600", color: `${tone.fg}B3` }} numberOfLines={1}>
         {sub}
       </Text>
     ) : null}
@@ -638,11 +709,11 @@ const Pager = ({ page, total, onChange }: { page: number; total: number; onChang
       onPress={() => !disabled && onChange(to)}
       disabled={disabled}
       style={{ opacity: disabled ? 0.35 : 1 }}
-      className="h-9 px-3 rounded-xl bg-white border border-brand-border flex-row items-center active:bg-brand-cardTint"
+      className="h-9 px-3.5 rounded-full bg-brand-card border border-brand-border flex-row items-center active:bg-brand-cardTint"
     >
-      {iconFirst ? <Icon size={14} color="#5B4FD1" /> : null}
+      {iconFirst ? <Icon size={14} color={themeColor.primary} /> : null}
       <Text className="text-[11px] font-black text-brand-primary mx-1">{label}</Text>
-      {!iconFirst ? <Icon size={14} color="#5B4FD1" /> : null}
+      {!iconFirst ? <Icon size={14} color={themeColor.primary} /> : null}
     </TouchableOpacity>
   );
   return (
@@ -661,6 +732,16 @@ const Pager = ({ page, total, onChange }: { page: number; total: number; onChang
   );
 };
 
+// A small uppercase caption above a toolbar control
+const FilterGroup = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <View>
+    <Text style={{ fontSize: 10, fontWeight: "800", color: themeColor.low, textTransform: "uppercase", letterSpacing: 0.6, marginBottom: 5 }}>
+      {label}
+    </Text>
+    {children}
+  </View>
+);
+
 const EmptyState = ({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) => (
   <View className="items-center justify-center px-8 py-14">
     <View className="w-16 h-16 rounded-full bg-brand-cardTint items-center justify-center">{icon}</View>
@@ -674,6 +755,10 @@ const EmptyState = ({ icon, title, text }: { icon: React.ReactNode; title: strin
 // ---------------------------------------------------------------------------
 export default function LiveTrackingScreen({ navigation, route }: any) {
   const { isWebDesktop } = useResponsive();
+  const C = useThemedC();
+  const bt = useBrand();
+  const fin = finish(bt);
+  const tabSpace = useTabBarSpace();
   const isFocused = useIsFocused();
   const mapRef = useRef<any>(null);
 
@@ -715,6 +800,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [query, setQuery] = useState("");
   const [deptFilter, setDeptFilter] = useState<string | null>(null); // null = all departments
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL"); // tap a summary card to filter the staff list
   const [searchFocused, setSearchFocused] = useState(false);
   const [editing, setEditing] = useState(false); // true while the admin is typing a new search
 
@@ -995,7 +1081,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
   // Back to page 1 whenever the filter changes
   useEffect(() => {
     setPage(1);
-  }, [dateStr, toStr, selected?.empId, viewMode, deptFilter]);
+  }, [dateStr, toStr, selected?.empId, viewMode, deptFilter, statusFilter]);
 
   // Date range: load the page on screen (one employee if chosen, otherwise everyone)
   useEffect(() => {
@@ -1242,7 +1328,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
     const lastStay = good[good.length - 1];
     return good
       .filter((st) => st === first || st === lastStay || (st.endMs - st.startMs) / 60000 >= STOP_MIN_MINUTES)
-      .map((st) => ({ stay: st, color: st === first ? "#1FAE5C" : st === lastStay ? "#5B4FD1" : "#F59E0B" }));
+      .map((st) => ({ stay: st, color: st === first ? "#1FAE5C" : st === lastStay ? themeColor.primary : "#F59E0B" }));
   }, [stays]);
 
   const summary = useMemo(() => {
@@ -1300,8 +1386,8 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
             lat: Number(st.latestLatitude),
             lng: Number(st.latestLongitude),
             title: `${st.userName} (${st.empId})`,
-            sub: st.lastTime ? `Last ping ${st.lastTime}` : "",
-            color: "#5B4FD1",
+            sub: st.lastTime ? `Last ping ${t12(st.lastTime)}` : "",
+            color: themeColor.primary,
           }));
     return buildLeafletHtml(route, markers);
   }, [selected, stays, pathPoints, markerStays, shownStaff]);
@@ -1339,7 +1425,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
   const trackingStatus = (s: StaffRow): TrackStatus => {
     const phoneProblem =
       s.clientCode && s.clientCode !== "STARTED" && s.clientMessage
-        ? `${s.clientMessage}${s.clientAt && !s.clientMessage.includes(s.clientAt) ? ` · reported ${s.clientAt}` : ""}`
+        ? `${s.clientMessage}${s.clientAt && !s.clientMessage.includes(s.clientAt) ? ` · reported ${t12(s.clientAt)}` : ""}`
         : null;
     if (!isToday) {
       return {
@@ -1347,12 +1433,12 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
         label: "History",
         tone: "slate",
         dot: "bg-slate-300",
-        reason: s.punchOutHm ? `Checked out ${s.punchOutHm}` : null,
+        reason: s.punchOutHm ? `Checked out ${t12(s.punchOutHm)}` : null,
         phone: phoneProblem,
       };
     }
     if (s.punchOutHm) {
-      return { key: "OUT", label: "Checked out", tone: "slate", dot: "bg-slate-300", reason: `Checked out ${s.punchOutHm} · tracking ended` };
+      return { key: "OUT", label: "Checked out", tone: "slate", dot: "bg-slate-300", reason: `Checked out ${t12(s.punchOutHm)} · tracking ended` };
     }
     if (s.clientCode === "IOS_NOT_SUPPORTED") {
       return {
@@ -1382,7 +1468,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
         label: "Tracking stopped",
         tone: "red",
         dot: "bg-rose-500",
-        reason: `Stopped at ${s.lastTime ?? "--:--"} · no point for ${fmtDuration(mins)}`,
+        reason: `Stopped at ${t12(s.lastTime)} · no point for ${fmtDuration(mins)}`,
         phone: phoneProblem,
       };
     }
@@ -1413,18 +1499,49 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
   };
 
   const kpi = useMemo(() => {
-    let ok = 0;
-    let delayed = 0;
-    let stopped = 0;
+    const n = { OK: 0, DELAYED: 0, STOPPED: 0, OUT: 0 };
     shownStaff.forEach((s) => {
-      const k = trackingStatus(s).key;
-      if (k === "OK") ok += 1;
-      else if (k === "DELAYED" || k === "WEAK" || k === "NOFIX") delayed += 1;
-      else if (k === "STOPPED" || k === "NEVER") stopped += 1;
+      n[statusGroup(trackingStatus(s).key) as keyof typeof n] += 1;
     });
-    return { ok, delayed, stopped };
+    return { ok: n.OK, delayed: n.DELAYED, stopped: n.STOPPED, out: n.OUT };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shownStaff, isToday]);
+
+  // Staff list after the summary-card filter (the filter only means something for today)
+  const activeStatus: StatusFilter = isToday ? statusFilter : "ALL";
+  const listStaff =
+    activeStatus === "ALL" ? shownStaff : shownStaff.filter((s) => statusGroup(trackingStatus(s).key) === activeStatus);
+  const statusLabel: Record<StatusFilter, string> = {
+    ALL: "Field staff",
+    OK: "Tracking OK",
+    DELAYED: "Delayed / weak GPS",
+    STOPPED: "Stopped / never started",
+    OUT: "Checked out / other",
+  };
+  const pickStatus = (k: StatusFilter) => {
+    setStatusFilter((cur) => (cur === k ? "ALL" : k));
+    setTab("timeline"); // the filter applies to the staff list
+  };
+
+  const renderKpis = () => (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+      <KpiTile compact={!isWebDesktop} basis={isWebDesktop ? "18%" : undefined} label="Tracked today" value={shownStaff.length} hint="with GPS data"
+        tone={TINT.tracked} icon={<Users size={14} color={TINT.tracked.fg} />}
+        active={activeStatus === "ALL"} onPress={() => setStatusFilter("ALL")} />
+      <KpiTile compact={!isWebDesktop} basis={isWebDesktop ? "18%" : undefined} label="Tracking OK" value={kpi.ok} hint="point in last 15 min"
+        tone={TINT.ok} icon={<UserCheck size={14} color={TINT.ok.fg} />}
+        active={activeStatus === "OK"} onPress={() => pickStatus("OK")} />
+      <KpiTile compact={!isWebDesktop} basis={isWebDesktop ? "18%" : undefined} label="Delayed" value={kpi.delayed} hint="late point / weak GPS"
+        tone={TINT.delayed} icon={<Timer size={14} color={TINT.delayed.fg} />}
+        active={activeStatus === "DELAYED"} onPress={() => pickStatus("DELAYED")} />
+      <KpiTile compact={!isWebDesktop} basis={isWebDesktop ? "18%" : undefined} label="Stopped" value={kpi.stopped} hint="no point 30+ min / not started"
+        tone={TINT.stopped} icon={<UserX size={14} color={TINT.stopped.fg} />}
+        active={activeStatus === "STOPPED"} onPress={() => pickStatus("STOPPED")} />
+      <KpiTile compact={!isWebDesktop} basis={isWebDesktop ? "18%" : undefined} label="Checked out" value={kpi.out} hint="tracking ended / other"
+        tone={TINT.out} icon={<LogOut size={14} color={TINT.out.fg} />}
+        active={activeStatus === "OUT"} onPress={() => pickStatus("OUT")} />
+    </View>
+  );
 
   const selectedRow = selected ? staffMap.get(selected.empId) : undefined;
   const selectedFresh: TrackStatus =
@@ -1438,8 +1555,8 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
   // ----- map -----
   const renderMapPanel = () => (
     <View
-      className="mx-4 mt-3 rounded-3xl overflow-hidden bg-slate-200 border border-brand-border"
-      style={[{ height: 480 }, CARD]}
+      className="mx-4 web:lg:mx-8 mt-3 overflow-hidden bg-slate-200"
+      style={[{ height: 480, borderRadius: RADIUS.card }, fin.card]}
     >
       {!mapBlocked ? (
         <MapView
@@ -1451,7 +1568,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
           {selected && pathPoints.length > 1 && (
             <Polyline
               coordinates={pathPoints.map((p) => ({ latitude: p.lat, longitude: p.lng }))}
-              strokeColor="#5B4FD1"
+              strokeColor={themeColor.primary}
               strokeWidth={4}
             />
           )}
@@ -1473,8 +1590,8 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                   key={s.empId}
                   coordinate={{ latitude: Number(s.latestLatitude), longitude: Number(s.latestLongitude) }}
                   title={`${s.userName} (${s.empId})`}
-                  description={s.lastTime ? `Last ping ${s.lastTime}` : undefined}
-                  pinColor="#5B4FD1"
+                  description={s.lastTime ? `Last ping ${t12(s.lastTime)}` : undefined}
+                  pinColor={themeColor.primary}
                   onCalloutPress={() => selectEmployee(s.empId, s.userName)}
                 />
               ))}
@@ -1492,7 +1609,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
         />
       ) : (
         <View className="flex-1 items-center justify-center p-6">
-          <MapPinOff size={34} color="#7A76A6" />
+          <MapPinOff size={34} color={themeColor.muted} />
           <Text className="text-sm font-black text-brand-dark mt-2 text-center">Map not available here</Text>
           <Text className="text-xs text-brand-muted text-center mt-1">
             Install react-native-webview, or open the route in Google Maps.
@@ -1503,7 +1620,8 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
       {hasCoords && (
         <TouchableOpacity
           onPress={() => openRoute(mapCoords)}
-          className="absolute bottom-3 left-3 right-3 bg-brand-hero rounded-2xl py-3.5 flex-row items-center justify-center active:opacity-90"
+          style={{ backgroundColor: BLUE }}
+          className="absolute bottom-3 left-3 right-3 web:lg:left-auto web:lg:px-6 rounded-xl py-3.5 flex-row items-center justify-center active:opacity-90"
         >
           <ExternalLink size={14} color="#FFFFFF" />
           <Text className="text-white text-xs font-black ml-2 uppercase tracking-wider">
@@ -1519,7 +1637,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
     if (loadingDay && points.length === 0 && events.length === 0) {
       return (
         <View className="items-center justify-center py-16">
-          <ActivityIndicator size="large" color="#5B4FD1" />
+          <ActivityIndicator size="large" color={themeColor.primary} />
           <Text className="text-xs font-bold text-brand-muted mt-3">Loading {fmtDateLong(selectedDate)}...</Text>
         </View>
       );
@@ -1527,138 +1645,136 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
     if (timeline.length === 0) {
       return (
         <EmptyState
-          icon={<MapPinOff size={30} color="#7A76A6" />}
+          icon={<MapPinOff size={30} color={themeColor.muted} />}
           title={`No location data for ${fmtDateLong(selectedDate)}`}
           text={`${selectedName} has no recorded locations on this date. Field staff are tracked only while checked in.`}
         />
       );
     }
 
-    const coordText = (lat: number, lng: number) => `Lat: ${lat.toFixed(5)}, Lng: ${lng.toFixed(5)}`;
+    const coordText = (lat: number, lng: number) => `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    const LINE = themeColor.border;
+    const PIN = { start: "#1FAE5C", stop: "#D97706", end: themeColor.primary, approx: "#94A3B8" }; // same colours as the map pins
 
-    // left rail: a dot inside a soft ring, joined by a line
-    const rail = (key: string, dot: string, ring: string, isLast: boolean, children: React.ReactNode) => (
+    // One timeline row: time column | marker on a continuous line | content
+    const row = (
+      key: string,
+      time: React.ReactNode,
+      marker: React.ReactNode,
+      isFirst: boolean,
+      isLast: boolean,
+      children: React.ReactNode
+    ) => (
       <View key={key} className="flex-row">
-        <View className="items-center mr-3" style={{ width: 22 }}>
-          <View
-            className="w-[22px] h-[22px] rounded-full items-center justify-center mt-3.5"
-            style={{ backgroundColor: ring }}
-          >
-            <View className={`w-2.5 h-2.5 rounded-full ${dot}`} />
-          </View>
-          {!isLast && <View className="w-0.5 flex-1 bg-brand-border mt-1" />}
+        <View style={{ width: 78, paddingTop: 12, paddingRight: 10, alignItems: "flex-end" }}>{time}</View>
+        <View style={{ width: 30, alignItems: "center" }}>
+          {!(isFirst && isLast) ? (
+            <View
+              style={{
+                position: "absolute",
+                left: 14,
+                width: 2,
+                backgroundColor: LINE,
+                top: isFirst ? 22 : 0,
+                ...(isLast ? { height: 22 } : { bottom: 0 }),
+              }}
+            />
+          ) : null}
+          <View style={{ marginTop: 9, minHeight: 26, justifyContent: "center", alignItems: "center" }}>{marker}</View>
         </View>
-        <View className="flex-1 pb-3">{children}</View>
+        <View className="flex-1 pl-2.5 pb-3">{children}</View>
       </View>
     );
 
-    const eventTone = (status: string) => EVENT_META[status]?.tone === "red";
-    const eventDot = (status: string) => (eventTone(status) ? "bg-rose-500" : "bg-amber-400");
-    const eventRing = (status: string) => (eventTone(status) ? "#FFE4E6" : "#FEF3C7");
+    const timeCol = (start: string, end?: string, muted?: boolean) => (
+      <>
+        <Text style={{ fontSize: 13, fontWeight: muted ? "600" : "800", color: muted ? C.faint : C.ink }}>{t12(start)}</Text>
+        {end && end !== start ? <Text style={{ fontSize: 11, fontWeight: "600", color: C.faint, marginTop: 1 }}>{t12(end)}</Text> : null}
+      </>
+    );
 
+    const numMarker = (n: number | string, color: string) => (
+      <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: `${color}2E`, alignItems: "center", justifyContent: "center" }}>
+        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: color, alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ fontSize: 11, fontWeight: "800", color: "#FFFFFF" }}>{n}</Text>
+        </View>
+      </View>
+    );
+    const dotMarker = (color: string, filled = false) => (
+      <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: filled ? color : "#FFFFFF", borderWidth: 2, borderColor: color }} />
+    );
+    const iconMarker = (icon: React.ReactNode, bg: string, border: string) => (
+      <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: bg, borderWidth: 1, borderColor: border, alignItems: "center", justifyContent: "center" }}>
+        {icon}
+      </View>
+    );
+
+    // small grey info chip: icon + text
+    const meta = (key: string, icon: React.ReactNode, text: string, color: string = C.muted) => (
+      <View key={key} className="flex-row items-center px-2 h-6 rounded-md" style={{ backgroundColor: C.canvas, borderWidth: 1, borderColor: C.border, gap: 4 }}>
+        {icon}
+        <Text style={{ fontSize: 11, fontWeight: "600", color }}>{text}</Text>
+      </View>
+    );
+
+    const mapsBtn = (lat: number, lng: number, small = false) => (
+      <TouchableOpacity
+        onPress={() => openPin(lat, lng)}
+        accessibilityLabel="Open in Google Maps"
+        className={`flex-row items-center rounded-lg active:opacity-75 ${small ? "px-2 h-7" : "px-2.5 h-8"}`}
+        style={{ backgroundColor: "#EFF6FF", borderWidth: 1, borderColor: "#BFDBFE", gap: 5 }}
+      >
+        <ExternalLink size={12} color={BLUE} />
+        {!small ? <Text style={{ fontSize: 12, fontWeight: "700", color: BLUE }}>Maps</Text> : null}
+      </TouchableOpacity>
+    );
+
+    const tagTone = (t: string): "green" | "purple" | "amber" =>
+      t === "Approximate" || t === "Last known" ? "amber" : t.startsWith("Check-in") ? "green" : "purple";
+
+    const eventRed = (status: string) => EVENT_META[status]?.tone === "red";
     const eventCard = (item: EventItem) => (
       <View
-        className={`border rounded-2xl p-3.5 flex-row items-start ${
-          eventTone(item.status) ? "bg-rose-50 border-rose-200" : "bg-amber-50 border-amber-200"
+        className={`border rounded-xl px-3.5 py-3 flex-row items-start ${
+          eventRed(item.status) ? "bg-rose-50 border-rose-200" : "bg-amber-50 border-amber-200"
         }`}
       >
-        <AlertTriangle size={16} color={eventTone(item.status) ? "#E11D48" : "#D97706"} />
-        <View className="ml-2.5 flex-1">
-          <Text className="text-xs font-black text-brand-dark">
-            {item.timeLabel}  ·  {EVENT_META[item.status]?.label ?? item.status}
+        <View className="flex-1">
+          <Text className={`text-[13px] font-bold ${eventRed(item.status) ? "text-rose-800" : "text-amber-800"}`}>
+            {EVENT_META[item.status]?.label ?? item.status}
           </Text>
-          {item.reason ? <Text className="text-[10px] font-semibold text-brand-muted mt-0.5">{item.reason}</Text> : null}
+          {item.reason ? <Text className="text-[11px] font-medium text-brand-muted mt-0.5">{item.reason}</Text> : null}
         </View>
       </View>
     );
+    const eventMarker = (status: string) =>
+      eventRed(status)
+        ? iconMarker(<AlertTriangle size={12} color="#E11D48" />, "#FFE4E6", "#FECDD3")
+        : iconMarker(<AlertTriangle size={12} color="#D97706" />, "#FEF3C7", "#FDE68A");
 
-    // One GPS ping: time, place, coordinates, accuracy, battery
-    const pingRow = (p: PingRow, compact: boolean, latest: boolean) => {
+    // One GPS ping: place, coordinates, accuracy, battery
+    const pingRow = (p: PingRow, compact: boolean, latest: boolean, showTime: boolean) => {
       const tag = pingTags.get(p.key);
       return (
-        <View key={p.key} className={`flex-row items-start ${compact ? "py-2.5 border-t border-[#F1EFFB]" : ""}`}>
+        <View key={p.key} className={`flex-row items-start ${compact ? "py-2.5 border-t border-brand-line" : ""}`}>
           <View className="flex-1 pr-2">
-            <View className="flex-row flex-wrap items-center gap-1.5">
-              <Text className="text-xs font-black text-brand-primary">{p.time}</Text>
+            <View className="flex-row flex-wrap items-center" style={{ gap: 6 }}>
+              {showTime ? <Text style={{ fontSize: 12, fontWeight: "800", color: C.primary }}>{t12(p.time)}</Text> : null}
               {latest && <Pill text="LATEST" tone="green" />}
-              {tag ? <Pill text={tag} tone="purple" /> : null}
+              {tag ? <Pill text={tag} tone={tagTone(tag)} /> : null}
               {p.approx ? <Pill text={p.stale ? "Last known" : "Approximate"} tone="amber" /> : null}
             </View>
-            <Text className="text-[12px] font-bold text-brand-dark mt-1" numberOfLines={2}>
+            <Text style={{ fontSize: 13, fontWeight: "700", color: C.ink, marginTop: showTime || latest || tag || p.approx ? 4 : 0 }} numberOfLines={2}>
               {p.place}
             </Text>
-            <Text className="text-[10px] font-semibold text-brand-muted mt-0.5">
+            <Text style={{ fontSize: 11, color: C.faint, marginTop: 2 }}>
               {coordText(p.lat, p.lng)}
-              {p.accuracy != null ? `  ·  ±${p.accuracy}m` : ""}
-              {p.battery != null ? `  ·  ${p.battery}% bat` : ""}
+              {p.accuracy != null ? `  ·  ±${p.accuracy} m` : ""}
+              {p.battery != null ? `  ·  ${p.battery}% battery` : ""}
             </Text>
-            {p.remarks ? <Text className="text-[10px] font-semibold text-amber-700 mt-1">Remarks: {p.remarks}</Text> : null}
+            {p.remarks ? <Text className="text-[11px] font-semibold text-amber-700 mt-1">{p.remarks}</Text> : null}
           </View>
-          <TouchableOpacity
-            onPress={() => openPin(p.lat, p.lng)}
-            className="w-9 h-9 rounded-xl bg-brand-cardTint items-center justify-center active:opacity-75"
-          >
-            <ExternalLink size={14} color="#5B4FD1" />
-          </TouchableOpacity>
-        </View>
-      );
-    };
-
-    // Grouped view: one card per stop; tap to see every ping inside it
-    const stayCard = (item: StayItem, isLast: boolean) => {
-      const open = !!expanded[item.key];
-      const firstRemark = item.pings.find((x) => x.remarks)?.remarks;
-      const mins = Math.round((item.endMs - item.startMs) / 60000);
-      return (
-        <View className="bg-white border border-brand-border rounded-2xl p-4" style={CARD}>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => setExpanded((e) => ({ ...e, [item.key]: !e[item.key] }))}
-          >
-            <View className="flex-row items-start justify-between">
-              <View className="flex-1 pr-2">
-                <View className="flex-row flex-wrap items-center gap-1.5">
-                  <Text className="text-[11px] font-black text-brand-primary">
-                    {item.startLabel === item.endLabel ? item.startLabel : `${item.startLabel} – ${item.endLabel}`}
-                  </Text>
-                  {mins >= 1 ? <Pill text={fmtDuration(mins)} tone="purple" /> : null}
-                  {isToday && isLast ? <Pill text="LATEST" tone="green" /> : null}
-                  {item.tags.map((t) => (
-                    <Pill key={t} text={t} tone={t === "Approximate" || t === "Last known" ? "amber" : "purple"} />
-                  ))}
-                </View>
-                <Text className="text-[13px] font-black text-brand-dark mt-1.5" numberOfLines={2}>
-                  {item.place}
-                </Text>
-                <Text className="text-[10px] font-semibold text-brand-muted mt-0.5">
-                  {coordText(item.lat, item.lng)}
-                  {item.accuracy != null ? `  ·  ±${item.accuracy}m` : ""}
-                  {item.battery != null ? `  ·  ${item.battery}% battery` : ""}
-                </Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => openPin(item.lat, item.lng)}
-                className="w-9 h-9 rounded-xl bg-brand-cardTint items-center justify-center active:opacity-75"
-              >
-                <ExternalLink size={14} color="#5B4FD1" />
-              </TouchableOpacity>
-            </View>
-
-            {firstRemark ? (
-              <Text className="text-[10px] font-semibold text-amber-700 mt-2" numberOfLines={2}>
-                Remarks: {firstRemark}
-              </Text>
-            ) : null}
-
-            <View className="flex-row items-center mt-2.5 pt-2.5 border-t border-[#F1EFFB]">
-              <Text className="text-[11px] font-black text-brand-primary">
-                {open ? "Hide" : "Show"} all {item.count} location{item.count === 1 ? "" : "s"}
-              </Text>
-              {open ? <ChevronUp size={13} color="#5B4FD1" /> : <ChevronDown size={13} color="#5B4FD1" />}
-            </View>
-          </TouchableOpacity>
-
-          {open && <View className="mt-1">{item.pings.map((p) => pingRow(p, true, false))}</View>}
+          {mapsBtn(p.lat, p.lng, true)}
         </View>
       );
     };
@@ -1670,102 +1786,258 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
       st === stays[0] ||
       st === stays[stays.length - 1];
     const stopStays = stays.filter(isStopItem);
+    const stopNo = new Map(stopStays.map((s, i) => [s.key, i + 1]));
+    const stopColor = (st: StayItem) =>
+      st.approx ? PIN.approx : st === stays[0] ? PIN.start : st === stays[stays.length - 1] ? PIN.end : PIN.stop;
 
-    const compactStay = (st: StayItem) => (
-      <View className="flex-row items-center justify-between py-1.5">
-        <Text className="text-[10px] font-semibold text-brand-muted flex-1" numberOfLines={1}>
-          {st.startLabel}  ·  passing  ·  {st.place}
-        </Text>
-        <TouchableOpacity onPress={() => openPin(st.lat, st.lng)}>
-          <ExternalLink size={12} color="#A6A2CE" />
-        </TouchableOpacity>
-      </View>
-    );
-
-    // How far and how long the person travelled to the next stop
-    const travelHint = (st: StayItem) => {
-      const idx = stopStays.findIndex((x) => x.key === st.key);
-      const next = stopStays[idx + 1];
-      if (idx < 0 || !next) return null;
-      const km = distM(st.lat, st.lng, next.lat, next.lng) / 1000;
-      const mins = Math.max(0, Math.round((next.startMs - st.endMs) / 60000));
+    const stopCard = (item: StayItem, isLast: boolean, n: number) => {
+      const open = !!expanded[item.key];
+      const firstRemark = item.pings.find((x) => x.remarks)?.remarks;
+      const mins = Math.round((item.endMs - item.startMs) / 60000);
+      const color = stopColor(item);
+      const title = item === stays[0] ? "Start" : item === stays[stays.length - 1] ? "Last place" : `Stop ${n}`;
       return (
-        <View className="flex-row items-center mt-2 ml-1">
-          <Navigation size={11} color="#7A76A6" />
-          <Text className="text-[10px] font-bold text-brand-muted ml-1.5">
-            {km.toFixed(1)} km  ·  {fmtDuration(mins)} to the next stop
-          </Text>
+        <View className="bg-brand-card border border-brand-line rounded-2xl overflow-hidden" style={CARD}>
+          <View className="px-4 pt-3 pb-3">
+            <View className="flex-row items-start">
+              <View className="flex-1 pr-3">
+                <View className="flex-row flex-wrap items-center" style={{ gap: 6 }}>
+                  <Text style={{ fontSize: 10, fontWeight: "800", color, textTransform: "uppercase", letterSpacing: 0.6 }}>{title}</Text>
+                  {item.tags.map((t) => (
+                    <Pill key={t} text={t} tone={tagTone(t)} />
+                  ))}
+                  {isToday && isLast ? <Pill text="LATEST" tone="green" /> : null}
+                </View>
+                <Text style={{ fontSize: 14, fontWeight: "800", color: C.ink, marginTop: 4 }} numberOfLines={2}>
+                  {item.place}
+                </Text>
+                <Text style={{ fontSize: 11, color: C.faint, marginTop: 2 }}>{coordText(item.lat, item.lng)}</Text>
+              </View>
+              {mapsBtn(item.lat, item.lng)}
+            </View>
+
+            <View className="flex-row flex-wrap mt-2.5" style={{ gap: 6 }}>
+              {mins >= 1 ? meta("dur", <Clock size={11} color={C.primary} />, `Stayed ${fmtDuration(mins)}`, C.primary) : null}
+              {item.battery != null
+                ? meta("bat", <Battery size={11} color={item.battery <= 15 ? C.danger : C.muted} />, `${item.battery}%`, item.battery <= 15 ? C.danger : C.muted)
+                : null}
+              {item.accuracy != null ? meta("acc", <LocateFixed size={11} color={C.muted} />, `±${item.accuracy} m`) : null}
+              {meta("pts", <MapIcon size={11} color={C.muted} />, `${item.count} point${item.count === 1 ? "" : "s"}`)}
+            </View>
+
+            {firstRemark ? (
+              <View className="mt-2.5 rounded-lg px-2.5 py-1.5 bg-amber-50 border border-amber-200">
+                <Text className="text-[11px] font-semibold text-amber-800" numberOfLines={2}>
+                  {firstRemark}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          {item.count > 1 ? (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setExpanded((e) => ({ ...e, [item.key]: !e[item.key] }))}
+              className="flex-row items-center justify-between px-4 h-9"
+              style={{ borderTopWidth: 1, borderTopColor: themeColor.line, backgroundColor: open ? C.row : "#FFFFFF" }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: "700", color: C.primary }}>
+                {open ? "Hide" : "Show"} all {item.count} locations
+              </Text>
+              {open ? <ChevronUp size={14} color={C.primary} /> : <ChevronDown size={14} color={C.primary} />}
+            </TouchableOpacity>
+          ) : null}
+
+          {open && <View className="px-4 pb-1" style={{ backgroundColor: C.row }}>{item.pings.map((p) => pingRow(p, true, false, true))}</View>}
         </View>
       );
     };
 
     const pingCount = flatItems.filter((i) => i.kind === "ping").length;
 
-    // 50 rows per page; "last" still means the last row of the whole day (LATEST tag, rail line)
+    // 50 rows per page; "last" still means the last row of the whole day (LATEST tag, line end)
     const offset = (page - 1) * PAGE_SIZE;
-    const rows = viewMode === "grouped" ? timeline : flatItems;
+    const rowsTotal = viewMode === "grouped" ? timeline.length : flatItems.length;
     const pageTimeline = timeline.slice(offset, offset + PAGE_SIZE);
     const pageFlat = flatItems.slice(offset, offset + PAGE_SIZE);
 
+    // Grouped view: stops, travel between them, and consecutive "passing" points folded into one row
+    type Entry =
+      | { t: "stop"; key: string; item: StayItem; n: number; last: boolean }
+      | { t: "pass"; key: string; items: StayItem[] }
+      | { t: "travel"; key: string; km: number; mins: number; nextN: number }
+      | { t: "event"; key: string; item: EventItem };
+    const entries: Entry[] = [];
+    if (viewMode === "grouped") {
+      pageTimeline.forEach((item, i) => {
+        if (item.kind === "event") {
+          entries.push({ t: "event", key: item.key, item });
+          return;
+        }
+        if (!isStopItem(item)) {
+          const prev = entries[entries.length - 1];
+          if (prev && prev.t === "pass") prev.items.push(item);
+          else entries.push({ t: "pass", key: `pass-${item.key}`, items: [item] });
+          return;
+        }
+        const n = stopNo.get(item.key) ?? 0;
+        entries.push({ t: "stop", key: item.key, item, n, last: offset + i === timeline.length - 1 });
+        const next = stopStays[n]; // stopNo is 1-based, so this is the following stop
+        if (next) {
+          entries.push({
+            t: "travel",
+            key: `travel-${item.key}`,
+            km: distM(item.lat, item.lng, next.lat, next.lng) / 1000,
+            mins: Math.max(0, Math.round((next.startMs - item.endMs) / 60000)),
+            nextN: n + 1,
+          });
+        }
+      });
+      // the travel line belongs before the next stop: move it after any passing points / events that follow
+      for (let i = 0; i < entries.length; i++) {
+        if (entries[i].t !== "travel") continue;
+        let j = i;
+        while (j + 1 < entries.length && entries[j + 1].t !== "stop" && entries[j + 1].t !== "travel") j++;
+        if (j > i) {
+          const [tr] = entries.splice(i, 1);
+          entries.splice(j, 0, tr);
+          i = j;
+        }
+      }
+    }
+    const isFirstPage = page === 1;
+    const isLastPage = offset + PAGE_SIZE >= rowsTotal;
+
     return (
       <View className="px-4 web:lg:px-8 pt-3">
-        <View className="flex-row self-start mb-3 bg-white border border-brand-border rounded-full p-1">
-          {(["grouped", "all"] as const).map((m) => {
-            const active = viewMode === m;
-            return (
-              <TouchableOpacity
-                key={m}
-                onPress={() => setViewMode(m)}
-                className={`px-4 py-1.5 rounded-full ${active ? "bg-brand-primary" : ""}`}
-              >
-                <Text className={`text-[11px] font-black ${active ? "text-white" : "text-brand-muted"}`}>
-                  {m === "grouped" ? "Grouped stops" : `All locations (${pingCount})`}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+        <View className="flex-row flex-wrap items-center justify-between mb-2" style={{ gap: 10 }}>
+          <Segmented
+            small
+            value={viewMode}
+            onChange={(k) => setViewMode(k as "grouped" | "all")}
+            options={[
+              { key: "grouped", label: `Stops (${stopStays.length})`, accent: C.primary },
+              { key: "all", label: `All locations (${pingCount})`, accent: BLUE },
+            ]}
+          />
+          {viewMode === "grouped" ? (
+            <View className="flex-row items-center flex-wrap" style={{ gap: 12 }}>
+              {[
+                [PIN.start, "Start"],
+                [PIN.stop, "Stop (5+ min)"],
+                [PIN.end, "Last place"],
+              ].map(([c, l]) => (
+                <View key={l} className="flex-row items-center" style={{ gap: 5 }}>
+                  <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: c }} />
+                  <Text style={{ fontSize: 11, fontWeight: "600", color: C.muted }}>{l}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
         </View>
 
-        <Pager page={page} total={rows.length} onChange={setPage} />
+        <Pager page={page} total={rowsTotal} onChange={setPage} />
 
-        {viewMode === "grouped"
-          ? pageTimeline.map((item, i) => {
-              const last = offset + i === timeline.length - 1;
-              if (item.kind === "event") {
-                return rail(item.key, eventDot(item.status), eventRing(item.status), last, eventCard(item));
-              }
-              const stop = isStopItem(item);
-              return rail(
-                item.key,
-                item.approx ? "bg-slate-400" : stop ? "bg-brand-primary" : "bg-slate-300",
-                item.approx ? "#F1F5F9" : stop ? "#EEECFA" : "#F1F5F9",
-                last,
-                stop ? (
-                  <>
-                    {stayCard(item, last)}
-                    {travelHint(item)}
-                  </>
-                ) : (
-                  compactStay(item)
-                )
-              );
-            })
-          : pageFlat.map((item, i) => {
-              const last = offset + i === flatItems.length - 1;
-              return item.kind === "ping"
-                ? rail(
-                    item.key,
-                    item.approx ? "bg-slate-400" : "bg-brand-primary",
-                    item.approx ? "#F1F5F9" : "#EEECFA",
+        <View className="mt-1">
+          {viewMode === "grouped"
+            ? entries.map((e, i) => {
+                const first = isFirstPage && i === 0;
+                const last = isLastPage && i === entries.length - 1;
+                if (e.t === "event") {
+                  return row(e.key, timeCol(e.item.timeLabel), eventMarker(e.item.status), first, last, eventCard(e.item));
+                }
+                if (e.t === "travel") {
+                  return row(
+                    e.key,
+                    null,
+                    iconMarker(<Navigation size={11} color={C.muted} />, "#FFFFFF", LINE),
+                    first,
                     last,
-                    <View className="bg-white border border-brand-border rounded-2xl p-3.5" style={CARD}>
-                      {pingRow(item, false, isToday && last)}
+                    <View className="self-start flex-row items-center px-2.5 h-7 rounded-full mt-1" style={{ backgroundColor: C.slateSoft, gap: 6 }}>
+                      <Text style={{ fontSize: 11, fontWeight: "700", color: C.slate }}>{e.km.toFixed(1)} km</Text>
+                      <Text style={{ fontSize: 11, color: C.faint }}>·</Text>
+                      <Text style={{ fontSize: 11, fontWeight: "600", color: C.slate }}>
+                        {fmtDuration(e.mins)} to {e.nextN === stopStays.length ? "the last place" : `stop ${e.nextN}`}
+                      </Text>
                     </View>
-                  )
-                : rail(item.key, eventDot(item.status), eventRing(item.status), last, eventCard(item));
-            })}
+                  );
+                }
+                if (e.t === "pass") {
+                  const open = !!expanded[e.key];
+                  const a = e.items[0];
+                  const z = e.items[e.items.length - 1];
+                  const single = e.items.length === 1;
+                  return row(
+                    e.key,
+                    timeCol(a.startLabel, single ? undefined : z.endLabel, true),
+                    dotMarker("#CBD5E1"),
+                    first,
+                    last,
+                    <View>
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        disabled={single}
+                        onPress={() => setExpanded((x) => ({ ...x, [e.key]: !x[e.key] }))}
+                        className="flex-row items-center py-2"
+                        style={{ gap: 8 }}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: "600", color: C.muted, flex: 1 }} numberOfLines={1}>
+                          {single ? `Passing through · ${a.place}` : `Passed ${e.items.length} places on the way`}
+                        </Text>
+                        {single ? (
+                          mapsBtn(a.lat, a.lng, true)
+                        ) : open ? (
+                          <ChevronUp size={14} color={C.muted} />
+                        ) : (
+                          <ChevronDown size={14} color={C.muted} />
+                        )}
+                      </TouchableOpacity>
+                      {open && !single ? (
+                        <View className="rounded-lg border border-brand-border px-3" style={{ backgroundColor: C.row }}>
+                          {e.items.map((st, k) => (
+                            <View key={st.key} className={`flex-row items-center py-2 ${k > 0 ? "border-t border-brand-line" : ""}`} style={{ gap: 10 }}>
+                              <Text style={{ fontSize: 11, fontWeight: "700", color: C.muted, width: 62 }}>{t12(st.startLabel)}</Text>
+                              <Text style={{ fontSize: 12, color: C.text, flex: 1 }} numberOfLines={1}>
+                                {st.place}
+                              </Text>
+                              {mapsBtn(st.lat, st.lng, true)}
+                            </View>
+                          ))}
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                }
+                return row(
+                  e.key,
+                  timeCol(e.item.startLabel, e.item.endLabel),
+                  numMarker(e.n, stopColor(e.item)),
+                  first,
+                  last,
+                  stopCard(e.item, e.last, e.n)
+                );
+              })
+            : pageFlat.map((item, i) => {
+                const first = isFirstPage && i === 0;
+                const last = offset + i === flatItems.length - 1;
+                if (item.kind !== "ping") {
+                  return row(item.key, timeCol(item.timeLabel), eventMarker(item.status), first, last, eventCard(item));
+                }
+                const latest = isToday && last;
+                return row(
+                  item.key,
+                  timeCol(item.time),
+                  dotMarker(latest ? PIN.start : item.approx ? PIN.approx : C.primary, true),
+                  first,
+                  last,
+                  <View className="bg-brand-card border border-brand-line rounded-2xl px-3.5 py-3" style={CARD}>
+                    {pingRow(item, false, latest, false)}
+                  </View>
+                );
+              })}
+        </View>
 
-        {rows.length > PAGE_SIZE ? <Pager page={page} total={rows.length} onChange={setPage} /> : null}
+        {rowsTotal > PAGE_SIZE ? <Pager page={page} total={rowsTotal} onChange={setPage} /> : null}
       </View>
     );
   };
@@ -1775,14 +2047,14 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
     if (!staffLoaded) {
       return (
         <View className="items-center justify-center py-16">
-          <ActivityIndicator size="large" color="#5B4FD1" />
+          <ActivityIndicator size="large" color={themeColor.primary} />
         </View>
       );
     }
     if (staff.length === 0) {
       return (
         <EmptyState
-          icon={<MapPinOff size={30} color="#7A76A6" />}
+          icon={<MapPinOff size={30} color={themeColor.muted} />}
           title={`No location data for ${fmtDateLong(selectedDate)}`}
           text="Search an employee above, or pick another date."
         />
@@ -1790,30 +2062,48 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
     }
     return (
       <View className="px-4 web:lg:px-8 pt-4">
-        <View className="flex-row items-center justify-between mb-2.5 px-1">
-          <Text className="text-sm font-black text-brand-dark">
-            {activeDept || "Field staff"} <Text className="text-brand-muted">· {shownStaff.length}</Text>
-          </Text>
+        <View className="flex-row items-center justify-between mb-2.5 px-1 flex-wrap" style={{ gap: 8 }}>
+          <View className="flex-row items-center flex-wrap" style={{ gap: 8 }}>
+            <Text className="text-sm font-black text-brand-dark">
+              {activeStatus !== "ALL" ? statusLabel[activeStatus] : activeDept || "Field staff"}{" "}
+              <Text className="text-brand-muted">· {listStaff.length}</Text>
+            </Text>
+            {activeStatus !== "ALL" && (
+              <TouchableOpacity onPress={() => setStatusFilter("ALL")}>
+                <Text style={{ fontSize: 12, fontWeight: "700", color: C.danger }}>Show everyone</Text>
+              </TouchableOpacity>
+            )}
+          </View>
           {isToday && (
             <View className="flex-row items-center">
               {[
-                ["bg-emerald-500", "OK"],
-                ["bg-amber-400", "Delayed"],
-                ["bg-rose-500", "Stopped"],
-              ].map(([c, l]) => (
-                <View key={l} className="flex-row items-center ml-3">
-                  <View className={`w-2 h-2 rounded-full mr-1 ${c}`} />
-                  <Text className="text-[10px] font-bold text-brand-muted">{l}</Text>
+                [TINT.ok, "OK"],
+                [TINT.delayed, "Delayed"],
+                [TINT.stopped, "Stopped"],
+                [TINT.out, "Ended"],
+              ].map(([t, l]: any) => (
+                <View key={l} style={{ backgroundColor: t.bg, borderColor: `${t.fg}33` }} className="flex-row items-center ml-2 px-2 py-1 rounded-full border">
+                  <View style={{ backgroundColor: t.fg }} className="w-2 h-2 rounded-full mr-1" />
+                  <Text style={{ color: t.fg }} className="text-[10px] font-bold">{l}</Text>
                 </View>
               ))}
             </View>
           )}
         </View>
 
-        <Pager page={page} total={shownStaff.length} onChange={setPage} />
+        {listStaff.length === 0 ? (
+          <EmptyState
+            icon={<Users size={30} color={themeColor.muted} />}
+            title={`Nobody under “${statusLabel[activeStatus]}”`}
+            text="Tap another summary card, or “Tracked today” to see everyone."
+          />
+        ) : null}
 
-        {shownStaff.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((s) => {
+        <Pager page={page} total={listStaff.length} onChange={setPage} />
+
+        {listStaff.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((s) => {
           const f = trackingStatus(s);
+          const strip = toneColor(f.tone);
           return (
             <TouchableOpacity
               key={s.empId}
@@ -1821,14 +2111,15 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
               activeOpacity={0.85}
               className="mb-2.5"
             >
-              <Card className="p-3.5 flex-row items-center">
-                <Avatar name={s.userName} dot={f.dot} size={46} />
+              <Card className="p-3.5 pl-5 flex-row items-center overflow-hidden">
+                <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, backgroundColor: strip }} />
+                <Avatar name={s.userName} dot={f.dot} size={46} tint={strip} />
                 <View className="flex-1 ml-3 pr-2">
                   <Text className="text-[13px] font-black text-brand-dark" numberOfLines={1}>
                     {s.userName}
                   </Text>
                   <View className="flex-row items-center mt-0.5">
-                    <Phone size={11} color="#7A76A6" />
+                    <Phone size={11} color={themeColor.muted} />
                     <Text className="text-[11px] font-bold text-brand-dark ml-1" numberOfLines={1}>
                       {phoneOf(s.empId) || "No phone number"}
                     </Text>
@@ -1838,13 +2129,13 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                     {s.department ? `  ·  ${s.department}` : ""}
                   </Text>
                   <View className="flex-row items-center mt-1.5">
-                    <Clock size={11} color="#7A76A6" />
+                    <Clock size={11} color={themeColor.muted} />
                     <Text className="text-[10px] font-bold text-brand-muted ml-1">
-                      {s.firstTime ?? "--:--"} – {s.lastTime ?? "--:--"}
+                      {t12(s.firstTime)} – {t12(s.lastTime)}
                     </Text>
                     {s.batteryPercentage != null && s.batteryPercentage > 0 ? (
                       <>
-                        <Battery size={11} color="#7A76A6" style={{ marginLeft: 10 }} />
+                        <Battery size={11} color={themeColor.muted} style={{ marginLeft: 10 }} />
                         <Text className="text-[10px] font-bold text-brand-muted ml-1">{s.batteryPercentage}%</Text>
                       </>
                     ) : null}
@@ -1857,13 +2148,13 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                     {s.pointCount != null ? `${s.pointCount} pts` : "—"}
                   </Text>
                 </View>
-                <ChevronRight size={16} color="#A6A2CE" />
+                <ChevronRight size={16} color={themeColor.low} />
               </Card>
             </TouchableOpacity>
           );
         })}
 
-        {shownStaff.length > PAGE_SIZE ? <Pager page={page} total={shownStaff.length} onChange={setPage} /> : null}
+        {listStaff.length > PAGE_SIZE ? <Pager page={page} total={listStaff.length} onChange={setPage} /> : null}
       </View>
     );
   };
@@ -1880,7 +2171,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
     if (rangeLoading && !rangeData) {
       return (
         <View className="items-center justify-center py-16">
-          <ActivityIndicator size="large" color="#5B4FD1" />
+          <ActivityIndicator size="large" color={themeColor.primary} />
           <Text className="text-xs font-bold text-brand-muted mt-3">Loading {rangeLabel}...</Text>
         </View>
       );
@@ -1895,7 +2186,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
     if (!data || data.total === 0) {
       return (
         <EmptyState
-          icon={<MapPinOff size={30} color="#7A76A6" />}
+          icon={<MapPinOff size={30} color={themeColor.muted} />}
           title={`No location data for ${rangeLabel}`}
           text="Field staff are tracked only while checked in. Pick other dates."
         />
@@ -1926,13 +2217,13 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                   {phoneOf(s.empId) ? `  ·  ${phoneOf(s.empId)}` : ""}
                 </Text>
                 <View className="flex-row items-center mt-1.5">
-                  <Clock size={11} color="#7A76A6" />
+                  <Clock size={11} color={themeColor.muted} />
                   <Text className="text-[10px] font-bold text-brand-muted ml-1">
-                    {s.firstTime ?? "--:--"} – {s.lastTime ?? "--:--"}
+                    {t12(s.firstTime)} – {t12(s.lastTime)}
                   </Text>
                   {s.batteryPercentage != null && s.batteryPercentage > 0 ? (
                     <>
-                      <Battery size={11} color="#7A76A6" style={{ marginLeft: 10 }} />
+                      <Battery size={11} color={themeColor.muted} style={{ marginLeft: 10 }} />
                       <Text className="text-[10px] font-bold text-brand-muted ml-1">{s.batteryPercentage}%</Text>
                     </>
                   ) : null}
@@ -1944,7 +2235,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                   {s.pointCount != null ? `${s.pointCount} pts` : "—"}
                 </Text>
               </View>
-              <ChevronRight size={16} color="#A6A2CE" />
+              <ChevronRight size={16} color={themeColor.low} />
             </Card>
           </TouchableOpacity>
         ))}
@@ -1961,7 +2252,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
     if (!data || data.total === 0) {
       return (
         <EmptyState
-          icon={<MapPinOff size={30} color="#7A76A6" />}
+          icon={<MapPinOff size={30} color={themeColor.muted} />}
           title={`No location data for ${rangeLabel}`}
           text={`${selectedName} has no recorded locations in this range. Field staff are tracked only while checked in.`}
         />
@@ -1992,15 +2283,15 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                     onPress={() => openDay(p.date)}
                     className="flex-row items-center px-3 py-1.5 rounded-xl bg-brand-cardTint active:opacity-80"
                   >
-                    <MapIcon size={12} color="#5B4FD1" />
+                    <MapIcon size={12} color={themeColor.primary} />
                     <Text className="text-[11px] font-black text-brand-primary ml-1.5">Open day</Text>
                   </TouchableOpacity>
                 </View>
               )}
-              <View className="bg-white border border-brand-border rounded-2xl p-3.5 mb-2 flex-row items-start" style={CARD}>
+              <View className="bg-brand-card border border-brand-line rounded-2xl p-3.5 mb-2 flex-row items-start" style={CARD}>
                 <View className="flex-1 pr-2">
                   <View className="flex-row flex-wrap items-center gap-1.5">
-                    <Text className="text-xs font-black text-brand-primary">{p.time}</Text>
+                    <Text className="text-xs font-black text-brand-primary">{t12(p.time)}</Text>
                     {p.source === "PUNCH" ? <Pill text="Check-in / out" tone="purple" /> : null}
                     {approx ? <Pill text={stale ? "Last known" : "Approximate"} tone="amber" /> : null}
                   </View>
@@ -2021,7 +2312,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                     onPress={() => openPin(lat, lng)}
                     className="w-9 h-9 rounded-xl bg-brand-cardTint items-center justify-center active:opacity-75"
                   >
-                    <ExternalLink size={14} color="#5B4FD1" />
+                    <ExternalLink size={14} color={themeColor.primary} />
                   </TouchableOpacity>
                 ) : null}
               </View>
@@ -2038,14 +2329,15 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
     const pingBusy = ping.phase === "sending" || ping.phase === "waiting";
     const statusBusy = statusCheck.phase === "sending" || statusCheck.phase === "waiting";
     return (
-      <View className="mt-3.5 pt-3.5 border-t border-[#F1EFFB]">
+      <View className="mt-3.5 pt-3.5 border-t border-brand-line">
         <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-2">Live actions</Text>
         <View className="flex-row gap-2">
           <TouchableOpacity
             onPress={pingNow}
             disabled={pingBusy}
             activeOpacity={0.85}
-            className="flex-1 h-11 rounded-2xl bg-brand-primary flex-row items-center justify-center"
+            style={{ opacity: pingBusy ? 0.8 : 1 }}
+            className="flex-1 h-11 rounded-xl bg-brand-primary flex-row items-center justify-center"
           >
             {pingBusy ? (
               <>
@@ -2063,17 +2355,18 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
             onPress={checkStatus}
             disabled={statusBusy}
             activeOpacity={0.85}
-            className="flex-1 h-11 rounded-2xl bg-white border border-brand-primary flex-row items-center justify-center"
+            style={{ backgroundColor: TEAL, opacity: statusBusy ? 0.8 : 1 }}
+            className="flex-1 h-11 rounded-xl flex-row items-center justify-center"
           >
             {statusBusy ? (
               <>
-                <ActivityIndicator size="small" color="#5B4FD1" />
-                <Text className="text-[12px] font-black text-brand-primary ml-2">Waiting...</Text>
+                <ActivityIndicator size="small" color="#FFFFFF" />
+                <Text className="text-[12px] font-black text-white ml-2">Waiting...</Text>
               </>
             ) : (
               <>
-                <Smartphone size={15} color="#5B4FD1" />
-                <Text className="text-[12px] font-black text-brand-primary ml-1.5">Phone status</Text>
+                <Smartphone size={15} color="#FFFFFF" />
+                <Text className="text-[12px] font-black text-white ml-1.5">Phone status</Text>
               </>
             )}
           </TouchableOpacity>
@@ -2114,13 +2407,13 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
               ? "Denied"
               : "Not asked yet";
           const Row = ({ label, value, ok }: { label: string; value: string; ok: boolean | null }) => (
-            <View className="flex-row items-center justify-between py-2 border-t border-[#F1EFFB]">
+            <View className="flex-row items-center justify-between py-2 border-t border-brand-line">
               <Text className="text-[11px] font-bold text-brand-muted">{label}</Text>
               <Pill text={value} tone={ok === null ? "slate" : ok ? "green" : "red"} />
             </View>
           );
           return (
-            <View className="mt-3 bg-[#FBFAFF] border border-brand-border rounded-2xl px-3.5 pt-3 pb-1">
+            <View className="mt-3 bg-brand-canvas border border-brand-border rounded-2xl px-3.5 pt-3 pb-1">
               <Text className="text-[12px] font-black text-brand-dark pb-1.5">Phone status</Text>
               <Row label="Network" value="ON (replied)" ok={true} />
               <Row
@@ -2181,14 +2474,14 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
           const stale = p.quality === "STALE";
           const low = p.quality === "LOW";
           return (
-            <View className="mt-3 bg-[#FBFAFF] border border-brand-border rounded-2xl p-3.5">
+            <View className="mt-3 bg-brand-canvas border border-brand-border rounded-2xl p-3.5">
               <View className="flex-row items-center justify-between">
                 <Pill
                   text={stale ? "Online · no location" : low ? "Online · weak signal" : "Online"}
                   tone={stale ? "red" : low ? "amber" : "green"}
                 />
                 <Text className="text-[10px] font-bold text-brand-muted">
-                  Replied {p.time}
+                  Replied {t12(p.time)}
                   {p.batteryPercentage ? `  ·  ${p.batteryPercentage}% bat` : ""}
                 </Text>
               </View>
@@ -2207,7 +2500,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                     onPress={() => openPin(Number(p.latitude), Number(p.longitude))}
                     className="w-9 h-9 rounded-xl bg-brand-cardTint items-center justify-center active:opacity-75"
                   >
-                    <ExternalLink size={14} color="#5B4FD1" />
+                    <ExternalLink size={14} color={themeColor.primary} />
                   </TouchableOpacity>
                 </View>
               ) : (
@@ -2221,194 +2514,240 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
     );
   };
 
-  return (
-    <SafeAreaView className="flex-1 bg-brand-canvas" edges={["top"]}>
-      {/* ------------------------------ Header ------------------------------ */}
-      {isWebDesktop ? <WebPageHeader title="Location Tracking" subtitle={isToday ? "Live · refreshes every minute" : isRange ? `History · ${rangeLabel}` : `History · ${fmtDateLong(selectedDate)}`} onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Home"))}><IconBtn label="Refresh" onPress={onRefresh}>{refreshing ? <ActivityIndicator size="small" color={ui.color.primary} /> : <RefreshCw size={16} color={ui.color.ink} />}</IconBtn></WebPageHeader> : null}
-      {!isWebDesktop && (
-      <View className="bg-brand-primary">
-        <View style={CONTENT} className="px-5 web:lg:px-8 pt-3 web:lg:pt-5 pb-4 web:lg:pb-5">
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center flex-1">
-              <TouchableOpacity
-                onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Home"))}
-                className="w-10 h-10 bg-white/20 rounded-2xl items-center justify-center active:opacity-75"
-              >
-                <ChevronLeft size={20} color="#FFFFFF" />
-              </TouchableOpacity>
-              <View className="ml-3 flex-1">
-                <Text className="text-lg font-black text-white" numberOfLines={1}>
-                  Location Tracking
-                </Text>
-                <View className="flex-row items-center mt-0.5">
-                  <View className={`w-2 h-2 rounded-full mr-1.5 ${isToday ? "bg-emerald-400" : "bg-white/50"}`} />
-                  <Text className="text-[11px] font-bold text-purple-100" numberOfLines={1}>
-                    {isToday
-                      ? "Live · refreshes every minute"
-                      : isRange
-                      ? `History · ${rangeLabel}`
-                      : `History · ${fmtDateLong(selectedDate)}`}
-                  </Text>
-                </View>
-              </View>
-            </View>
-            <TouchableOpacity
-              onPress={onRefresh}
-              className="w-10 h-10 bg-white/20 rounded-2xl items-center justify-center active:opacity-75"
-            >
-              {refreshing ? <ActivityIndicator size="small" color="#FFFFFF" /> : <RefreshCw size={16} color="#FFFFFF" />}
-            </TouchableOpacity>
-          </View>
+  // ================= Header: title, live state, refresh + the period (date, quick select, month) =================
+  const wide = isWebDesktop;
+  const goBack = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Home"));
+  const glass = { borderWidth: 1, borderColor: "rgba(255,255,255,0.2)", backgroundColor: "rgba(255,255,255,0.10)" };
+  const glassHover = { backgroundColor: "rgba(255,255,255,0.18)" };
+  const heroCap = (label: string) => (
+    <Text style={{ fontSize: 11, fontWeight: "800", letterSpacing: 0.8, color: "rgba(255,255,255,0.7)", marginBottom: 7 }}>{label}</Text>
+  );
+  const quickKey = (() => {
+    const today = toYmd(new Date());
+    return isToday
+      ? "today"
+      : !isRange && dateStr === toYmd(addDays(new Date(), -1))
+      ? "yesterday"
+      : toStr === today && dateStr === toYmd(addDays(new Date(), -6))
+      ? "7"
+      : toStr === today && dateStr === toYmd(addDays(new Date(), -29))
+      ? "30"
+      : "";
+  })();
 
-          {/* Day at a glance (everyone view only) */}
-          {!selected && staffLoaded && isToday && (
-            <View className="flex-row gap-2.5 mt-4">
-              {[
-                { label: "Tracked today", value: shownStaff.length, dot: "bg-white" },
-                { label: "Tracking OK", value: kpi.ok, dot: "bg-emerald-400" },
-                {
-                  label: "Delayed / stopped",
-                  value: kpi.delayed + kpi.stopped,
-                  dot: kpi.stopped ? "bg-rose-400" : "bg-amber-300",
-                },
-              ].map((k) => (
-                <View key={k.label} className="flex-1 web:lg:flex-none web:lg:w-56 bg-white/15 border border-white/20 rounded-2xl px-3 py-2.5">
-                  <View className="flex-row items-center">
-                    <View className={`w-1.5 h-1.5 rounded-full mr-1.5 ${k.dot}`} />
-                    <Text className="text-[9px] font-bold text-purple-100 uppercase tracking-wider" numberOfLines={1}>
-                      {k.label}
-                    </Text>
-                  </View>
-                  <Text className="text-2xl font-black text-white mt-0.5">{k.value}</Text>
-                </View>
-              ))}
-            </View>
-          )}
-        </View>
+  const heroIconBtn = (label: string, onPress: () => void, icon: React.ReactNode) => (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
+      style={(s: any) => [{ width: wide ? 48 : 44, height: wide ? 48 : 44, borderRadius: 15, alignItems: "center", justifyContent: "center" }, glass, s.hovered ? glassHover : null]}>
+      {icon}
+    </Pressable>
+  );
+  const refreshBtn = (
+    <Pressable onPress={onRefresh} accessibilityRole="button" accessibilityLabel="Refresh"
+      style={(s: any) => [{ height: wide ? 46 : 44, width: wide ? undefined : 44, paddingHorizontal: wide ? 16 : 0, borderRadius: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7 },
+        glass, s.hovered ? glassHover : null]}>
+      {refreshing ? <ActivityIndicator size="small" color="#FFFFFF" /> : <RefreshCw size={16} color="#FFFFFF" />}
+      {wide ? <Text style={{ fontSize: 13.5, fontWeight: "700", color: "#FFFFFF" }}>Refresh</Text> : null}
+    </Pressable>
+  );
+  const heroTitle = (
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <Text style={{ fontSize: wide ? 30 : 26, lineHeight: wide ? 36 : 32, fontWeight: "800", letterSpacing: -0.6, color: "#FFFFFF" }} numberOfLines={1}>
+        Location tracking
+      </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 7, marginTop: 3 }}>
+        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: isToday ? "#34D399" : "rgba(255,255,255,0.5)" }} />
+        <Text style={{ fontSize: 13.5, fontWeight: "600", color: "rgba(255,255,255,0.8)", flexShrink: 1 }} numberOfLines={1}>
+          {isToday ? "Live · refreshes every minute" : isRange ? `History · ${rangeLabel}` : `History · ${fmtDateLong(selectedDate)}`}
+        </Text>
       </View>
-      )}
+    </View>
+  );
 
+  // [<] From – To [>] in one glass box; the arrows step a single day
+  const dayArrow = (by: number) => {
+    const off = by > 0 && isToday;
+    return (
+      <Pressable onPress={() => shiftDay(by)} disabled={off} accessibilityRole="button" accessibilityLabel={by < 0 ? "Previous day" : "Next day"}
+        style={(s: any) => ({ width: 44, height: 48, alignItems: "center", justifyContent: "center", opacity: off ? 0.35 : 1,
+          backgroundColor: s.hovered && !off ? "rgba(255,255,255,0.12)" : "transparent" })}>
+        {by < 0 ? <ChevronLeft size={18} color="#FFFFFF" /> : <ChevronRight size={18} color="#FFFFFF" />}
+      </Pressable>
+    );
+  };
+  const dateBox = (
+    <View style={[{ flexDirection: "row", alignItems: "center", height: 50, borderRadius: 15, overflow: "hidden" }, glass]}>
+      {!isRange && dayArrow(-1)}
+      <View style={{ flex: wide ? undefined : 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 12 }}>
+        {Platform.OS !== "web" ? <CalendarDays size={16} color="rgba(255,255,255,0.85)" /> : null}
+        {(["from", "to"] as const).map((which) => {
+          const value = which === "from" ? selectedDate : toDate;
+          const label = which === "from" ? "From" : "To";
+          return (
+            <React.Fragment key={which}>
+              {which === "to" && <Text style={{ fontSize: 12.5, fontWeight: "700", color: "rgba(255,255,255,0.6)" }}>to</Text>}
+              {Platform.OS === "web" ? (
+                <input
+                  type="date"
+                  aria-label={`${label} date`}
+                  value={toYmd(value)}
+                  max={toYmd(new Date())}
+                  onChange={(e) => {
+                    const d = parseYmd(e.target.value);
+                    if (d) (which === "from" ? setFrom : setTo)(d);
+                  }}
+                  style={{
+                    backgroundColor: "transparent",
+                    border: "none",
+                    outline: "none",
+                    fontFamily: fontFamilyFor(bt.font, "800"),
+                    fontSize: 14.5,
+                    color: "#FFFFFF",
+                    colorScheme: "dark",
+                    width: 122,
+                    cursor: "pointer",
+                    padding: 0,
+                  } as any}
+                />
+              ) : (
+                <TouchableOpacity onPress={() => openDatePicker(which)} activeOpacity={0.7} accessibilityLabel={`${label} date`}>
+                  <Text style={{ fontSize: 14.5, fontWeight: "800", color: "#FFFFFF" }}>{fmtDateShort(value)}</Text>
+                </TouchableOpacity>
+              )}
+            </React.Fragment>
+          );
+        })}
+      </View>
+      {!isRange && dayArrow(1)}
+    </View>
+  );
+  const quickSwitch = (
+    <View style={[{ flexDirection: "row", gap: 4, padding: 4, borderRadius: 15 }, glass]}>
+      {([["today", "Today"], ["yesterday", "Yesterday"], ["7", "7 days"], ["30", "30 days"]] as const).map(([k, label]) => {
+        const on = quickKey === k;
+        return (
+          <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: on }}
+            onPress={() => {
+              setPrevRange(null);
+              if (k === "today") setDay(new Date());
+              else if (k === "yesterday") setDay(addDays(new Date(), -1));
+              else setQuickRange(Number(k));
+            }}
+            style={(s: any) => ({ flex: wide ? undefined : 1, height: 40, paddingHorizontal: wide ? 15 : 4, borderRadius: 11, alignItems: "center", justifyContent: "center",
+              backgroundColor: on ? "#FFFFFF" : s.hovered ? "rgba(255,255,255,0.12)" : "transparent" })}>
+            <Text style={{ fontSize: 13, fontWeight: on ? "800" : "700", color: on ? bt.hero : "#FFFFFF" }} numberOfLines={1}>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+  const monthPick = (
+    <MonthFilter
+      glass
+      noMargin
+      stretch={!wide}
+      from={selectedDate}
+      to={toDate}
+      capToToday
+      onChange={(f, t) => { setPrevRange(null); setSelectedDate(f); setToDate(t); }}
+    />
+  );
+  const glassTextBtn = (label: string, onPress: () => void, icon: React.ReactNode) => (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
+      style={(s: any) => [{ height: 50, paddingHorizontal: 14, borderRadius: 15, flexDirection: "row", alignItems: "center", gap: 7 }, glass, s.hovered ? glassHover : null]}>
+      {icon}
+      <Text style={{ fontSize: 13, fontWeight: "700", color: "#FFFFFF" }} numberOfLines={1}>{label}</Text>
+    </Pressable>
+  );
+  const backBtns =
+    (prevRange && !isRange) || !isToday ? (
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+        {prevRange && !isRange
+          ? glassTextBtn(`Back to ${fmtDateShort(prevRange.from)} – ${fmtDateShort(prevRange.to)}`, backToRange, <ChevronLeft size={15} color="#FFFFFF" />)
+          : null}
+        {!isToday
+          ? glassTextBtn("Back to today", () => { setPrevRange(null); setDay(new Date()); }, <RotateCcw size={14} color="#FFFFFF" />)
+          : null}
+      </View>
+    ) : null;
+
+  const hero = (
+    <LinearGradient colors={fin.heroGradient} locations={[0, 0.55, 1]} start={{ x: 0.15, y: 0 }} end={{ x: 0.85, y: 1 }}
+      style={wide
+        ? { borderRadius: 28, paddingTop: 26, paddingBottom: 96, paddingHorizontal: 26, overflow: "hidden" }
+        : { paddingTop: 14, paddingBottom: 84, paddingHorizontal: 18, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, overflow: "hidden" }}>
+      <LinearGradient pointerEvents="none" colors={[alpha(bt.accent, 0.24), alpha(bt.accent, 0)]} start={{ x: 1, y: 0 }} end={{ x: 0.5, y: 0.8 }}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
+      {wide ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+          {heroIconBtn("Go back", goBack, <ChevronLeft size={20} color="#FFFFFF" />)}
+          {heroTitle}
+          {refreshBtn}
+        </View>
+      ) : (
+        <>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            {heroIconBtn("Go back", goBack, <ChevronLeft size={20} color="#FFFFFF" />)}
+            <View style={{ flex: 1 }} />
+            {refreshBtn}
+          </View>
+          <View style={{ marginTop: 16 }}>{heroTitle}</View>
+        </>
+      )}
+      {wide ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: 14, marginTop: 22 }}>
+          <View>{heroCap(isRange ? "DATE RANGE" : "DATE")}{dateBox}</View>
+          <View>{heroCap("QUICK SELECT")}{quickSwitch}</View>
+          <View>{heroCap("MONTH")}{monthPick}</View>
+          {backBtns}
+        </View>
+      ) : (
+        <View style={{ marginTop: 18, gap: 10 }}>
+          {dateBox}
+          {quickSwitch}
+          {monthPick}
+          {backBtns}
+        </View>
+      )}
+    </LinearGradient>
+  );
+
+  return (
+    <View nativeID="paycore-themed" style={{ flex: 1, backgroundColor: bt.canvas }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: wide ? bt.canvas : bt.primaryDark }} edges={wide ? [] : ["top"]}>
       {/* ------------------------------ Scrolling page ------------------------------ */}
       <ScrollView
         style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: 130 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#5B4FD1"]} />}
+        contentContainerStyle={{ flexGrow: 1, backgroundColor: bt.canvas, paddingBottom: wide ? 40 : tabSpace.contentPadding }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[themeColor.primary]} />}
       >
+        {!wide ? hero : null}
         <View style={CONTENT}>
-          {isWebDesktop && !selected && staffLoaded && isToday ? (
-            <View style={{ flexDirection: "row", gap: 12, paddingHorizontal: 32, marginTop: 20 }}>
-              {[
-                { label: "Tracked today", value: shownStaff.length, dot: ui.color.primary },
-                { label: "Tracking OK", value: kpi.ok, dot: "#1FAE5C" },
-                { label: "Delayed / stopped", value: kpi.delayed + kpi.stopped, dot: kpi.stopped ? ui.color.danger : "#D08A0C" },
-              ].map((k) => (
-                <WebCard key={k.label} style={{ width: 220, padding: 14 }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: k.dot }} />
-                    <Txt variant="label">{k.label}</Txt>
-                  </View>
-                  <Txt variant="title" style={{ marginTop: 4 }}>{k.value}</Txt>
-                </WebCard>
-              ))}
-            </View>
-          ) : null}
-          {/* Filters: date, search, staff */}
-          <View className="px-4 web:lg:px-8 mt-3 web:lg:mt-5">
-            <Card className="p-3">
-              <View className="flex-row flex-wrap items-center" style={{ gap: 8 }}>
-                {/* Dates: From - To (one day = From and To the same). Arrows step a single day. */}
-                <View className="flex-row items-center">
-                  {!isRange && (
-                    <TouchableOpacity
-                      onPress={() => shiftDay(-1)}
-                      className="w-8 h-11 rounded-xl bg-brand-canvas border border-brand-border items-center justify-center active:bg-brand-cardTint mr-1.5"
-                    >
-                      <ChevronLeft size={15} color="#1F1B3D" />
-                    </TouchableOpacity>
-                  )}
+          {wide ? <View className="px-8 mt-5">{hero}</View> : null}
 
-                  {(["from", "to"] as const).map((which) => {
-                    const value = which === "from" ? selectedDate : toDate;
-                    const label = which === "from" ? "From" : "To";
-                    return (
-                      <React.Fragment key={which}>
-                        {which === "to" && <Text className="text-[11px] font-black text-brand-muted mx-1">–</Text>}
-                        {Platform.OS === "web" ? (
-                          <View className="h-11 rounded-xl bg-brand-canvas border border-brand-border justify-center px-2.5">
-                            <Text className="text-[8px] font-black text-brand-muted uppercase tracking-wider">{label}</Text>
-                            <input
-                              type="date"
-                              aria-label={`${label} date`}
-                              value={toYmd(value)}
-                              max={toYmd(new Date())}
-                              onChange={(e) => {
-                                const d = parseYmd(e.target.value);
-                                if (d) (which === "from" ? setFrom : setTo)(d);
-                              }}
-                              style={{
-                                backgroundColor: "transparent",
-                                border: "none",
-                                outline: "none",
-                                fontFamily: "inherit",
-                                fontSize: 12,
-                                fontWeight: 800,
-                                color: "#1F1B3D",
-                                width: 112,
-                                cursor: "pointer",
-                                padding: 0,
-                              }}
-                            />
-                          </View>
-                        ) : (
-                          <TouchableOpacity
-                            onPress={() => openDatePicker(which)}
-                            activeOpacity={0.8}
-                            className="h-11 rounded-xl bg-brand-canvas border border-brand-border justify-center px-2.5"
-                          >
-                            <Text className="text-[8px] font-black text-brand-muted uppercase tracking-wider">{label}</Text>
-                            <View className="flex-row items-center">
-                              <CalendarDays size={12} color="#5B4FD1" />
-                              <Text className="text-xs font-black text-brand-dark ml-1">{fmtDateShort(value)}</Text>
-                            </View>
-                          </TouchableOpacity>
-                        )}
-                      </React.Fragment>
-                    );
-                  })}
+          {/* Floating card over the header: search, departments, staff */}
+          <View className="px-4 web:lg:px-8" style={{ zIndex: 10 }}>
+            <View style={[{ marginTop: wide ? -66 : -60, marginHorizontal: wide ? 18 : 0, backgroundColor: bt.card, borderRadius: RADIUS.card, overflow: "hidden" }, fin.float]}>
+              {Platform.OS === "ios" && pickerFor && (
+                <DateTimePicker
+                  value={pickerFor === "from" ? selectedDate : toDate}
+                  mode="date"
+                  display="inline"
+                  maximumDate={new Date()}
+                  onValueChange={(_event: any, d?: Date) => {
+                    const which = pickerFor;
+                    setPickerFor(null);
+                    if (d) (which === "from" ? setFrom : setTo)(d);
+                  }}
+                  onDismiss={() => setPickerFor(null)}
+                />
+              )}
 
-                  {!isRange && (
-                    <TouchableOpacity
-                      onPress={() => shiftDay(1)}
-                      disabled={isToday}
-                      style={{ opacity: isToday ? 0.35 : 1 }}
-                      className="w-8 h-11 rounded-xl bg-brand-canvas border border-brand-border items-center justify-center active:bg-brand-cardTint ml-1.5"
-                    >
-                      <ChevronRight size={15} color="#1F1B3D" />
-                    </TouchableOpacity>
-                  )}
-
-                  {!isToday && (
-                    <TouchableOpacity
-                      onPress={() => {
-                        setPrevRange(null);
-                        setDay(new Date());
-                      }}
-                      accessibilityLabel="Back to today"
-                      className="ml-1.5 w-9 h-11 rounded-xl bg-brand-primary items-center justify-center active:opacity-90"
-                    >
-                      <RotateCcw size={14} color="#FFFFFF" />
-                    </TouchableOpacity>
-                  )}
-                </View>
-
-                {/* Search, on the same line */}
-                <View
-                  className="flex-1 flex-row items-center bg-brand-canvas border border-brand-border rounded-xl px-3 h-11"
-                  style={{ minWidth: 130 }}
-                >
-                  <Search size={15} color="#7A76A6" />
+              {/* Row 1: search + departments */}
+              <View className="px-4 pt-4 pb-3.5">
+                <View className="flex-row items-center px-3.5" style={{ height: 48, borderRadius: 14, borderWidth: 1, borderColor: bt.border, backgroundColor: bt.canvas }}>
+                  <Search size={15} color={C.muted} />
                   <TextInput
                     value={inputValue}
                     onChangeText={(t) => {
@@ -2430,147 +2769,67 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                       }, 150)
                     }
                     selectTextOnFocus
-                    placeholder="Search staff"
-                    placeholderTextColor="#A6A2CE"
+                    placeholder="Search employee by name or ID"
+                    placeholderTextColor={themeColor.low}
                     autoCapitalize="none"
                     autoCorrect={false}
                     spellCheck={false}
                     autoComplete="off"
                     importantForAutofill="no"
                     textContentType="none"
-                    className={`flex-1 ml-2 text-xs text-brand-dark ${selected && !editing ? "font-black" : "font-semibold"}`}
-                    style={Platform.OS === "web" ? ({ outlineStyle: "none", minWidth: 0 } as any) : undefined}
+                    className="flex-1 ml-2.5 text-brand-dark"
+                    style={{ fontFamily: fontFamilyFor(bt.font, selected && !editing ? "700" : "500"), fontWeight: "normal", fontSize: 14, ...(Platform.OS === "web" ? ({ outlineStyle: "none", minWidth: 0 } as any) : null) }}
                   />
                   {selected || query ? (
-                    <TouchableOpacity onPress={clearSearch} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                      <X size={15} color="#7A76A6" />
+                    <TouchableOpacity onPress={clearSearch} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Clear search">
+                      <X size={15} color={C.muted} />
                     </TouchableOpacity>
                   ) : null}
                 </View>
-              </View>
 
-              {/* Whole month (this month ends today: no future dates) */}
-              <View style={{ paddingTop: 10 }}>
-                <MonthFilter
-                  from={selectedDate}
-                  to={toDate}
-                  capToToday
-                  onChange={(f, t) => { setPrevRange(null); setSelectedDate(f); setToDate(t); }}
-                />
-              </View>
-
-              {/* Quick ranges (and the way back after "Open day") */}
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ paddingTop: 10, paddingRight: 4, alignItems: "center" }}
-              >
-                {[
-                  { key: "today", label: "Today", on: isToday, press: () => { setPrevRange(null); setDay(new Date()); } },
-                  {
-                    key: "yesterday",
-                    label: "Yesterday",
-                    on: !isRange && dateStr === toYmd(addDays(new Date(), -1)),
-                    press: () => { setPrevRange(null); setDay(addDays(new Date(), -1)); },
-                  },
-                  {
-                    key: "7",
-                    label: "Last 7 days",
-                    on: toStr === toYmd(new Date()) && dateStr === toYmd(addDays(new Date(), -6)),
-                    press: () => setQuickRange(7),
-                  },
-                  {
-                    key: "30",
-                    label: "Last 30 days",
-                    on: toStr === toYmd(new Date()) && dateStr === toYmd(addDays(new Date(), -29)),
-                    press: () => setQuickRange(30),
-                  },
-                ].map((q) => (
-                  <TouchableOpacity
-                    key={q.key}
-                    onPress={q.press}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: q.on }}
-                    className={`mr-2 px-3 py-1.5 rounded-full border ${q.on ? "bg-brand-cardTint border-brand-primary" : "bg-white border-brand-border"}`}
-                  >
-                    <Text className={`text-xs font-bold ${q.on ? "text-brand-primary" : "text-brand-dark"}`}>{q.label}</Text>
-                  </TouchableOpacity>
-                ))}
-                {prevRange && !isRange ? (
-                  <TouchableOpacity
-                    onPress={backToRange}
-                    className="mr-2 px-3 py-1.5 rounded-full bg-brand-primary flex-row items-center"
-                  >
-                    <ChevronLeft size={13} color="#FFFFFF" />
-                    <Text className="text-xs font-black text-white ml-0.5">
-                      Back to {fmtDateShort(prevRange.from)} – {fmtDateShort(prevRange.to)}
-                    </Text>
-                  </TouchableOpacity>
-                ) : null}
-              </ScrollView>
-
-              {Platform.OS === "ios" && pickerFor && (
-                <DateTimePicker
-                  value={pickerFor === "from" ? selectedDate : toDate}
-                  mode="date"
-                  display="inline"
-                  maximumDate={new Date()}
-                  onValueChange={(_event: any, d?: Date) => {
-                    const which = pickerFor;
-                    setPickerFor(null);
-                    if (d) (which === "from" ? setFrom : setTo)(d);
-                  }}
-                  onDismiss={() => setPickerFor(null)}
-                />
-              )}
-
-              {showSuggestions ? (
-                <View className="mt-2 bg-white border border-brand-border rounded-2xl overflow-hidden">
-                  {suggestions.length === 0 ? (
-                    <Text className="text-xs font-semibold text-brand-muted p-3.5">No employee matches “{query.trim()}”</Text>
-                  ) : (
-                    suggestions.map((u, i) => {
-                      const row = staffMap.get(u.empId);
-                      return (
-                        <TouchableOpacity
-                          key={u.empId}
-                          onPressIn={() => selectEmployee(u.empId, u.name)}
-                          className={`px-3.5 py-2.5 flex-row items-center justify-between active:bg-brand-canvas ${
-                            i > 0 ? "border-t border-[#F1EFFB]" : ""
-                          }`}
-                        >
-                          <View className="flex-1 pr-2">
-                            <Text className="text-xs font-black text-brand-dark" numberOfLines={1}>
-                              {u.name}
-                            </Text>
-                            <Text className="text-[10px] font-semibold text-brand-muted">{u.empId}</Text>
-                          </View>
-                          {!isRange ? (
-                            <Pill
-                              text={row ? `${row.pointCount ?? "•"} pts on this date` : "No data on this date"}
-                              tone={row ? "green" : "slate"}
-                            />
-                          ) : null}
-                        </TouchableOpacity>
-                      );
-                    })
-                  )}
-                </View>
-              ) : isRange ? (
-                <Text className="text-[11px] font-semibold text-brand-muted pt-2.5 px-1">
-                  {selected
-                    ? `Showing ${selectedName}'s locations for ${rangeLabel}. Clear the search to see everyone.`
-                    : `Showing everyone for ${rangeLabel}. Search an employee to see only their locations.`}
-                </Text>
-              ) : (
-                <>
-                {departments.length > 0 && (
+                {showSuggestions ? (
+                  <View className="mt-2 bg-brand-card border border-brand-border rounded-2xl overflow-hidden" style={CARD}>
+                    {suggestions.length === 0 ? (
+                      <Text className="text-xs font-semibold text-brand-muted p-3.5">No employee matches “{query.trim()}”</Text>
+                    ) : (
+                      suggestions.map((u, i) => {
+                        const row = staffMap.get(u.empId);
+                        return (
+                          <TouchableOpacity
+                            key={u.empId}
+                            onPressIn={() => selectEmployee(u.empId, u.name)}
+                            className={`px-3.5 py-2.5 flex-row items-center active:bg-brand-canvas ${i > 0 ? "border-t border-brand-line" : ""}`}
+                          >
+                            <Avatar name={u.name} size={30} tint={row ? toneColor(trackingStatus(row).tone) : undefined} />
+                            <View className="flex-1 px-2.5">
+                              <Text className="text-xs font-bold text-brand-dark" numberOfLines={1}>
+                                {u.name}
+                              </Text>
+                              <Text className="text-[10px] font-semibold text-brand-muted">{u.empId}</Text>
+                            </View>
+                            {!isRange ? (
+                              <Pill text={row ? `${row.pointCount ?? "•"} pts on this date` : "No data on this date"} tone={row ? "green" : "slate"} />
+                            ) : null}
+                          </TouchableOpacity>
+                        );
+                      })
+                    )}
+                  </View>
+                ) : isRange ? (
+                  <Text className="text-[11px] font-semibold text-brand-muted pt-2.5">
+                    {selected
+                      ? `Showing ${selectedName}'s locations for ${rangeLabel}. Clear the search to see everyone.`
+                      : `Showing everyone for ${rangeLabel}. Search an employee to see only their locations.`}
+                  </Text>
+                ) : departments.length > 0 ? (
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={{ paddingTop: 10, paddingRight: 4, alignItems: "center" }}
+                    contentContainerStyle={{ paddingTop: 12, paddingRight: 8, alignItems: "center", gap: 8 }}
                   >
-                    <Text className="text-[11px] font-black text-brand-muted mr-2">Department</Text>
+                    <Text style={{ fontSize: 10, fontWeight: "800", color: C.faint, textTransform: "uppercase", letterSpacing: 0.6, marginRight: 4 }}>
+                      Department
+                    </Text>
                     {[{ name: null as string | null, label: "All", count: staff.length }, ...departments.map((d) => ({ name: d.name as string | null, label: d.name, count: d.count }))].map((d) => {
                       const on = activeDept === d.name;
                       return (
@@ -2579,65 +2838,92 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                           onPress={() => setDeptFilter(d.name)}
                           accessibilityRole="button"
                           accessibilityState={{ selected: on }}
-                          className={`mr-2 px-3 py-1.5 rounded-full border flex-row items-center ${
-                            on ? "bg-brand-cardTint border-brand-primary" : "bg-white border-brand-border"
-                          }`}
+                          style={{ height: 36, paddingLeft: 14, paddingRight: 6, borderRadius: 999, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 8,
+                            backgroundColor: on ? bt.primary : bt.card, borderColor: on ? bt.primary : bt.border }}
                         >
-                          <Text className={`text-xs font-bold ${on ? "text-brand-primary" : "text-brand-dark"}`}>{d.label}</Text>
-                          <Text className={`text-[11px] font-bold ml-1.5 ${on ? "text-brand-primary" : "text-brand-muted"}`}>{d.count}</Text>
+                          <Text style={{ fontSize: 13, fontWeight: on ? "700" : "600", color: on ? "#FFFFFF" : bt.dark }} numberOfLines={1}>{d.label}</Text>
+                          <View style={{ minWidth: 24, height: 24, paddingHorizontal: 7, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: on ? "rgba(255,255,255,0.25)" : bt.cardTint }}>
+                            <Text style={{ fontSize: 11.5, fontWeight: "800", color: on ? "#FFFFFF" : bt.primary }}>{d.count}</Text>
+                          </View>
                         </TouchableOpacity>
                       );
                     })}
                   </ScrollView>
-                )}
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ paddingTop: 10, paddingRight: 4 }}
-                >
-                  <TouchableOpacity
-                    onPress={() => setSelected(null)}
-                    className={`mr-2 px-3.5 py-2 rounded-2xl border justify-center ${
-                      !selected ? "bg-brand-primary border-brand-primary" : "bg-brand-canvas border-brand-border"
-                    }`}
-                  >
-                    <Text className={`text-xs font-black ${!selected ? "text-white" : "text-brand-dark"}`}>All staff</Text>
-                    <Text className={`text-[9px] font-bold ${!selected ? "text-purple-200" : "text-brand-muted"}`}>
-                      {shownStaff.length} with data
-                    </Text>
-                  </TouchableOpacity>
+                ) : null}
+              </View>
 
-                  {chipRows.map((s) => {
-                    const active = selected?.empId === s.empId;
-                    return (
-                      <TouchableOpacity
-                        key={s.empId}
-                        onPress={() => (active ? setSelected(null) : selectEmployee(s.empId, s.userName))}
-                        activeOpacity={0.8}
-                        className={`mr-2 px-3.5 py-2 rounded-2xl border flex-row items-center ${
-                          active ? "bg-brand-primary border-brand-primary" : "bg-brand-canvas border-brand-border"
-                        }`}
-                      >
-                        <View
-                          className={`w-2.5 h-2.5 rounded-full mr-2 ${
-                            staffMap.has(s.empId) ? trackingStatus(s).dot : freshnessDot(s.lastTime)
-                          }`}
-                        />
-                        <View>
-                          <Text className={`text-xs font-black ${active ? "text-white" : "text-brand-dark"}`}>{s.userName}</Text>
-                          <Text className={`text-[9px] font-bold ${active ? "text-purple-200" : "text-brand-muted"}`}>
-                            {s.empId}
-                            {s.pointCount ? `  ·  ${s.pointCount} pts` : ""}
-                          </Text>
-                        </View>
+              {/* Row 3: staff strip (one day only) */}
+              {!isRange && !showSuggestions ? (
+                <View className="pt-3 pb-4 border-t border-brand-line" style={{ backgroundColor: alpha(bt.primary, 0.025) }}>
+                  <View className="flex-row items-center justify-between px-4" style={{ marginBottom: 10 }}>
+                    <Text style={{ fontSize: 10, fontWeight: "800", color: C.faint, textTransform: "uppercase", letterSpacing: 0.6 }}>
+                      Staff on this day · {shownStaff.length}
+                    </Text>
+                    {selected ? (
+                      <TouchableOpacity onPress={() => setSelected(null)}>
+                        <Text style={{ fontSize: 12, fontWeight: "700", color: C.primary }}>View all staff</Text>
                       </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-                </>
-              )}
-            </Card>
+                    ) : null}
+                  </View>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
+                    <TouchableOpacity
+                      onPress={() => setSelected(null)}
+                      style={{ height: 60, paddingLeft: 10, paddingRight: 18, borderRadius: 16, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 11, maxWidth: 260,
+                        backgroundColor: !selected ? bt.primary : bt.card, borderColor: !selected ? bt.primary : bt.border }}
+                    >
+                      <View
+                        style={{ width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: !selected ? "rgba(255,255,255,0.22)" : bt.cardTint }}
+                      >
+                        <Users size={16} color={!selected ? "#FFFFFF" : bt.primary} />
+                      </View>
+                      <View style={{ gap: 2 }}>
+                        <Text style={{ fontSize: 13, fontWeight: "700", color: !selected ? "#FFFFFF" : bt.dark }}>All staff</Text>
+                        <Text style={{ fontSize: 11.5, fontWeight: "600", color: !selected ? "rgba(255,255,255,0.78)" : bt.muted }}>
+                          {shownStaff.length} with data
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+
+                    {chipRows.map((s) => {
+                      const active = selected?.empId === s.empId;
+                      const tint = staffMap.has(s.empId) ? toneColor(trackingStatus(s).tone) : "#94A3B8";
+                      return (
+                        <TouchableOpacity
+                          key={s.empId}
+                          onPress={() => (active ? setSelected(null) : selectEmployee(s.empId, s.userName))}
+                          activeOpacity={0.8}
+                          style={[{ height: 60, paddingLeft: 10, paddingRight: 18, borderRadius: 16, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 11, maxWidth: 260,
+                            backgroundColor: active ? bt.primary : bt.card, borderColor: active ? bt.primary : bt.border },
+                            active ? ({ shadowColor: C.primary, shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 } as any) : null]}
+                        >
+                          <View>
+                            <Avatar name={s.userName} size={36} tint={active ? "#FFFFFF" : tint} />
+                            <View
+                              style={{ position: "absolute", right: -1, bottom: -1, width: 10, height: 10, borderRadius: 5, backgroundColor: tint, borderWidth: 2, borderColor: active ? C.primary : "#FFFFFF" }}
+                            />
+                          </View>
+                          <View style={{ flexShrink: 1, minWidth: 0, gap: 2 }}>
+                            <Text style={{ fontSize: 13, fontWeight: "700", color: active ? "#FFFFFF" : bt.dark }} numberOfLines={1}>
+                              {s.userName}
+                            </Text>
+                            <Text style={{ fontSize: 11.5, fontWeight: "600", color: active ? "rgba(255,255,255,0.78)" : bt.muted }} numberOfLines={1}>
+                              {s.empId}
+                              {s.pointCount ? `  ·  ${s.pointCount} pts` : ""}
+                            </Text>
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              ) : null}
+            </View>
           </View>
+
+          {/* Day at a glance (everyone view, today): tap a card to filter the staff list */}
+          {!selected && staffLoaded && isToday ? (
+            <View className="px-4 web:lg:px-8 mt-4 web:lg:mt-5">{renderKpis()}</View>
+          ) : null}
 
           {/* Selected employee: profile, actions, numbers */}
           {selected && (
@@ -2650,7 +2936,7 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                       {selectedName}
                     </Text>
                     <View className="flex-row items-center mt-0.5">
-                      <Phone size={12} color="#7A76A6" />
+                      <Phone size={12} color={themeColor.muted} />
                       <Text className="text-xs font-bold text-brand-dark ml-1" numberOfLines={1}>
                         {phoneOf(selected.empId) || "No phone number"}
                       </Text>
@@ -2671,13 +2957,13 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                 </View>
 
                 {!isRange && (selectedFresh.reason || selectedFresh.phone) ? (
-                  <View className="mt-3 pt-3 border-t border-[#F1EFFB]">
+                  <View className="mt-3 pt-3 border-t border-brand-line">
                     <StatusLines status={selectedFresh} big />
                   </View>
                 ) : null}
                 {canPing && isToday ? renderPingResults() : null}
                 {isRange && rangeData?.kind === "points" ? (
-                  <Text className="text-[11px] font-bold text-brand-muted mt-3 pt-3 border-t border-[#F1EFFB]">
+                  <Text className="text-[11px] font-bold text-brand-muted mt-3 pt-3 border-t border-brand-line">
                     {rangeData.total} location{rangeData.total === 1 ? "" : "s"}  ·  {rangeLabel}  ·  tap "Open day" for the map
                   </Text>
                 ) : null}
@@ -2686,11 +2972,12 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
               {!isRange && (
               <>
               <View className="flex-row flex-wrap gap-2 mt-2.5">
-                <MiniStat icon={<Clock size={13} color="#5B4FD1" />} label="First ping" value={summary.first} basis={statBasis} />
-                <MiniStat icon={<Clock size={13} color="#5B4FD1" />} label="Last ping" value={summary.last} basis={statBasis} />
-                <MiniStat icon={<Navigation size={13} color="#5B4FD1" />} label="Distance" value={`${summary.km} km`} basis={statBasis} />
+                <MiniStat tone={TINT.ok} icon={<Clock size={12} color={TINT.ok.fg} />} label="First ping" value={t12(summary.first)} basis={statBasis} />
+                <MiniStat tone={TINT.violet} icon={<Clock size={12} color={TINT.violet.fg} />} label="Last ping" value={t12(summary.last)} basis={statBasis} />
+                <MiniStat tone={TINT.teal} icon={<Navigation size={12} color={TINT.teal.fg} />} label="Distance" value={`${summary.km} km`} basis={statBasis} />
                 <MiniStat
-                  icon={<AlertTriangle size={13} color="#5B4FD1" />}
+                  tone={summary.issues ? TINT.delayed : TINT.out}
+                  icon={<AlertTriangle size={12} color={summary.issues ? TINT.delayed.fg : TINT.out.fg} />}
                   label="Remarks"
                   value={String(summary.issues)}
                   sub={summary.issues ? "see timeline" : "none"}
@@ -2703,13 +2990,13 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
                   <Card className="px-4 py-3">
                     {summary.battery !== "—" && (
                       <View className="flex-row items-center">
-                        <Battery size={13} color="#7A76A6" />
+                        <Battery size={13} color={themeColor.muted} />
                         <Text className="text-[11px] font-bold text-brand-muted ml-2">Battery {summary.battery}</Text>
                       </View>
                     )}
                     {summary.stops > 0 && (
                       <View className={`flex-row items-start ${summary.battery !== "—" ? "mt-2" : ""}`}>
-                        <Navigation size={13} color="#7A76A6" style={{ marginTop: 2 }} />
+                        <Navigation size={13} color={themeColor.muted} style={{ marginTop: 2 }} />
                         <Text className="text-[11px] font-bold text-brand-muted ml-2 flex-1">
                           {summary.stops} stop{summary.stops === 1 ? "" : "s"}  ·  {fmtDuration(summary.stoppedMin)} at stops
                           {summary.longest
@@ -2730,17 +3017,19 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
 
           {/* View switch (one day only: a range is a paged list; "Open day" shows its map) */}
           {!isRange && (
-          <View className="mx-4 web:lg:mx-8 mt-4 web:lg:self-start web:lg:w-[320px] flex-row bg-brand-cardTint rounded-2xl p-1">
+          <View className="mx-4 web:lg:mx-8 mt-4 web:lg:self-start web:lg:w-[340px] flex-row p-1" style={[{ backgroundColor: bt.card, borderRadius: 16, borderWidth: 1, borderColor: alpha(bt.hero, 0.06) }, fin.card]}>
             {(["timeline", "map"] as const).map((t) => {
               const active = tab === t;
               const Icon = t === "timeline" ? ListIcon : MapIcon;
+              const fill = t === "timeline" ? C.primary : TEAL; // list = brand purple, map = teal
               return (
                 <TouchableOpacity
                   key={t}
                   onPress={() => setTab(t)}
-                  className={`flex-1 py-2.5 rounded-xl flex-row items-center justify-center ${active ? "bg-brand-primary" : ""}`}
+                  style={active ? ({ backgroundColor: fill, shadowColor: fill, shadowOpacity: 0.25, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 } as any) : undefined}
+                  className="flex-1 py-3 rounded-xl flex-row items-center justify-center"
                 >
-                  <Icon size={14} color={active ? "#FFFFFF" : "#7A76A6"} />
+                  <Icon size={14} color={active ? "#FFFFFF" : themeColor.muted} />
                   <Text className={`text-xs font-black ml-1.5 ${active ? "text-white" : "text-brand-muted"}`}>
                     {t === "timeline" ? (selected ? "Timeline" : "Staff list") : "Map"}
                   </Text>
@@ -2762,5 +3051,6 @@ export default function LiveTrackingScreen({ navigation, route }: any) {
         </View>
       </ScrollView>
     </SafeAreaView>
+    </View>
   );
 }

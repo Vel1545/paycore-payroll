@@ -14,8 +14,10 @@ export function formatINR(value: unknown, decimals: "auto" | "always" | "never" 
 
   const neg = n < 0;
   const abs = Math.abs(n);
-  const rupees = decimals === "never" ? Math.round(abs) : Math.floor(abs + 1e-9);
-  const paise = decimals === "never" ? 0 : Math.round((abs - rupees) * 100) % 100;
+  // round to whole paise first, then split: 99.995 -> ₹100 (not ₹99), 1.999 -> ₹2.00
+  const totalPaise = decimals === "never" ? Math.round(abs) * 100 : Math.round(abs * 100 + 1e-7);
+  const rupees = Math.floor(totalPaise / 100);
+  const paise = totalPaise % 100;
 
   const digits = String(rupees);
   let grouped = digits;

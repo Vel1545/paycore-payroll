@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
-  Text,
-  TouchableOpacity,
+  Pressable,
   TextInput,
   ScrollView,
   Alert,
@@ -13,8 +12,11 @@ import {
   useWindowDimensions
 } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
 import {
-  ChevronLeft, Search, UserPlus, UserCheck, FileText, Download, X, MessageCircle, RefreshCw, Mail
+  ChevronLeft, Search, UserPlus, UserCheck, UserX, FileText, FileCheck, Download, X, RefreshCw, Mail,
+  Link2, FileSpreadsheet, Clock, Hourglass, Phone, Copy, CheckCircle2, Sparkles, Send
 } from "lucide-react-native";
 import * as Clipboard from 'expo-clipboard'; // <-- Added Expo Clipboard import
 import ScreenContainer from "../components/ScreenContainer";
@@ -22,7 +24,11 @@ import { BASE_HOST } from "../constants/config";
 import { withAuthToken } from "../services/apiAuth";
 import { UserSession } from "../services/UserSession";
 import { useResponsive } from "../hooks/useResponsive";
-import { WebPageHeader } from "../components/web/webUi";
+import { useTabBarSpace } from "../hooks/useTabBarSpace";
+import { Text } from "../components/ui/AppText";
+import { alpha, useBrand } from "../theme/brandTheme";
+import { finish, RADIUS } from "../theme/finish";
+import { fontFamilyFor } from "../theme/fonts";
 import BulkImportPanel from "../components/BulkImportPanel";
 import OfferLetterPanel from "../components/OfferLetterPanel";
 import DateField from "../components/DateField";
@@ -52,11 +58,15 @@ interface SubmissionDetail {
 const API_BASE_URL = `${BASE_HOST}/api/admin`;
 const SUBMISSIONS_URL = `${API_BASE_URL}/onboarding/submissions`;
 
-const STATUS_STYLES: Record<SubmissionStatus, { label: string; box: string; text: string }> = {
-  SUBMITTED: { label: "PENDING REVIEW", box: "bg-amber-50 border-amber-200", text: "text-amber-700" },
-  WAITING: { label: "WAITING", box: "bg-sky-50 border-sky-200", text: "text-sky-700" },
-  APPROVED: { label: "APPROVED", box: "bg-emerald-50 border-emerald-200", text: "text-emerald-700" },
-  REJECTED: { label: "REJECTED", box: "bg-rose-50 border-rose-200", text: "text-rose-700" },
+const RED = "#E4453C";
+const GREEN = "#059669";
+const SKY = "#0369A1";
+
+const STATUS_STYLES: Record<SubmissionStatus, { label: string; color: string }> = {
+  SUBMITTED: { label: "PENDING REVIEW", color: "#B45309" },
+  WAITING: { label: "WAITING", color: SKY },
+  APPROVED: { label: "APPROVED", color: GREEN },
+  REJECTED: { label: "REJECTED", color: RED },
 };
 
 const DOCUMENTS = [
@@ -158,6 +168,9 @@ const listRows = (data: Record<string, any>): { title: string; lines: string[] }
 
 export default function AdminOnboardingSubmissions({ navigation, route }: { navigation: any; route?: any }) {
   const { isWebDesktop } = useResponsive();
+  const bt = useBrand();
+  const fin = finish(bt);
+  const tabSpace = useTabBarSpace();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
 
@@ -406,436 +419,526 @@ export default function AdminOnboardingSubmissions({ navigation, route }: { navi
     (c.department || "").toLowerCase().includes(query)
   );
 
-  return (
-    <ScreenContainer scrollable={false} fullWidth={true} webHeader={<WebPageHeader title="Onboarding Management" subtitle="Link generation & completed candidate reviews" onBack={() => (navigation.canGoBack?.() ? navigation.goBack() : navigation.navigate("Home"))} />}>
 
-      {/* Header Bar */}
-      {!isWebDesktop && (
-      <View className="mb-4 flex-row items-center justify-between">
-        <View className="flex-row items-center gap-3">
-          <TouchableOpacity
-            onPress={() => (navigation.canGoBack?.() ? navigation.goBack() : navigation.navigate("Home"))}
-            className="w-10 h-10 bg-white border border-brand-border rounded-xl items-center justify-center shadow-xs"
-          >
-            <ChevronLeft size={20} color="#1F1B3D" />
-          </TouchableOpacity>
-          <View>
-            <Text className="text-xl md:text-2xl font-black text-brand-dark">Onboarding Management</Text>
-            <Text className="text-xs font-bold text-brand-muted">Link generation & completed candidate reviews</Text>
+  // ----------------------------------------------------------------- theme
+  const wide = isWebDesktop;
+  const card = [{ backgroundColor: bt.card, borderWidth: 1, borderColor: alpha(bt.hero, 0.06), borderRadius: RADIUS.card }, fin.card];
+  const glass = { borderWidth: 1, borderColor: "rgba(255,255,255,0.2)", backgroundColor: "rgba(255,255,255,0.10)" };
+  const webOutline = Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null;
+  const inputStyle = [{ height: 50, borderRadius: 14, borderWidth: 1, borderColor: bt.border, backgroundColor: bt.canvas, paddingHorizontal: 14,
+    fontSize: 14, color: bt.dark, fontFamily: fontFamilyFor(bt.font, "600"), fontWeight: "normal" as const }, webOutline];
+  const goBack = () => (navigation.canGoBack?.() ? navigation.goBack() : navigation.navigate("Home"));
+  const count = (s: SubmissionStatus) => completedCandidates.filter((c) => c.status === s).length;
+  const initialsOf = (n?: string | null) => String(n || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+  const statusPill = (s: SubmissionStatus) => {
+    const t = STATUS_STYLES[s] || STATUS_STYLES.SUBMITTED;
+    return (
+      <View style={{ height: 24, paddingHorizontal: 9, borderRadius: 8, justifyContent: "center", backgroundColor: alpha(t.color, 0.12) }}>
+        <Text style={{ fontSize: 10.5, fontWeight: "900", color: t.color, letterSpacing: 0.4 }}>{t.label}</Text>
+      </View>
+    );
+  };
+
+  // ----------------------------------------------------------------- hero
+  const backBtn = (
+    <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Go back"
+      style={(st: any) => [{ width: wide ? 48 : 44, height: wide ? 48 : 44, borderRadius: 15, alignItems: "center", justifyContent: "center" }, glass,
+        st.hovered ? { backgroundColor: "rgba(255,255,255,0.18)" } : null]}>
+      <ChevronLeft size={20} color="#FFFFFF" />
+    </Pressable>
+  );
+  const TABS: [typeof activeTab, string, any][] = [
+    ["generate", "Generate link", Link2],
+    ["completed", wide ? `Submitted forms (${completedCandidates.length})` : `Forms (${completedCandidates.length})`, UserCheck],
+    ["bulk", "Bulk import", FileSpreadsheet],
+  ];
+  const tabs = (
+    <View accessibilityRole="tablist" style={[{ flexDirection: "row", padding: 4, borderRadius: 16, gap: 4 }, glass, wide ? null : { alignSelf: "stretch" }]}>
+      {TABS.map(([key, lbl, Icon]) => {
+        const on = activeTab === key;
+        return (
+          <Pressable key={key} onPress={() => setActiveTab(key)} accessibilityRole="tab" accessibilityState={{ selected: on }}
+            style={(st: any) => ({ flex: wide ? undefined : 1, height: 42, paddingHorizontal: wide ? 16 : 6, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7,
+              backgroundColor: on ? "#FFFFFF" : st.hovered ? "rgba(255,255,255,0.12)" : "transparent" })}>
+            {wide && <Icon size={15} color={on ? bt.primary : "#FFFFFF"} />}
+            <Text style={{ fontSize: 13, fontWeight: "900", color: on ? bt.primary : "#FFFFFF" }} numberOfLines={1}>{lbl}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+  const heroTitle = (
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <Text style={{ fontSize: wide ? 30 : 26, lineHeight: wide ? 36 : 32, fontWeight: "800", letterSpacing: -0.6, color: "#FFFFFF" }} numberOfLines={1}>Onboarding</Text>
+      <Text style={{ fontSize: 13.5, fontWeight: "600", color: "rgba(255,255,255,0.78)", marginTop: 2 }} numberOfLines={2}>
+        Link generation & completed candidate reviews
+      </Text>
+    </View>
+  );
+  const hero = (
+    <LinearGradient colors={fin.heroGradient} locations={[0, 0.55, 1]} start={{ x: 0.15, y: 0 }} end={{ x: 0.85, y: 1 }}
+      style={wide
+        ? { borderRadius: 28, paddingTop: 26, paddingBottom: 92, paddingHorizontal: 26, overflow: "hidden" }
+        : { paddingTop: 14, paddingBottom: 84, paddingHorizontal: 18, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, overflow: "hidden" }}>
+      <LinearGradient pointerEvents="none" colors={[alpha(bt.accent, 0.24), alpha(bt.accent, 0)]} start={{ x: 1, y: 0 }} end={{ x: 0.5, y: 0.8 }}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
+      {wide ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+          {backBtn}
+          {heroTitle}
+          {tabs}
+        </View>
+      ) : (
+        <>
+          <View style={{ flexDirection: "row", alignItems: "center", minHeight: 44 }}>{backBtn}</View>
+          <View style={{ marginTop: 16 }}>{heroTitle}</View>
+          <View style={{ marginTop: 16 }}>{tabs}</View>
+        </>
+      )}
+    </LinearGradient>
+  );
+
+  // ----------------------------------------------------------------- summary
+  const Stat = ({ icon: Icon, color, value, sub }: { icon: any; color: string; value: string; sub: string }) => (
+    <View style={{ flexGrow: 1, flexBasis: wide ? 0 : "40%", minWidth: 0, flexDirection: "row", alignItems: "center", gap: 11 }}>
+      <View style={{ width: wide ? 44 : 38, height: wide ? 44 : 38, borderRadius: 13, backgroundColor: alpha(color, 0.12), alignItems: "center", justifyContent: "center" }}>
+        <Icon size={wide ? 19 : 17} color={color} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: wide ? 17 : 15, fontWeight: "900", color: bt.dark }} numberOfLines={1}>{value}</Text>
+        <Text style={{ fontSize: 11.5, fontWeight: "700", color: bt.muted }} numberOfLines={1}>{sub}</Text>
+      </View>
+    </View>
+  );
+  const summary = (
+    <View style={[card, fin.float, { marginTop: wide ? -64 : -60, padding: wide ? 18 : 16, flexDirection: "row", flexWrap: "wrap", rowGap: 14, columnGap: wide ? 18 : 12 }]}>
+      <Stat icon={Clock} color={STATUS_STYLES.SUBMITTED.color} value={`${count("SUBMITTED")}`} sub="Pending review" />
+      <Stat icon={Hourglass} color={STATUS_STYLES.WAITING.color} value={`${count("WAITING")}`} sub="Waiting" />
+      <Stat icon={UserCheck} color={STATUS_STYLES.APPROVED.color} value={`${count("APPROVED")}`} sub={wide ? "Approved & created" : "Approved"} />
+      <Stat icon={UserX} color={STATUS_STYLES.REJECTED.color} value={`${count("REJECTED")}`} sub="Rejected" />
+    </View>
+  );
+
+  // ----------------------------------------------------------------- generate link
+  const sectionHead = (Icon: any, color: string, title: string, sub?: string) => (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 18 }}>
+      <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: alpha(color, 0.12), alignItems: "center", justifyContent: "center" }}>
+        <Icon size={20} color={color} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: 17, fontWeight: "900", color: bt.dark }}>{title}</Text>
+        {!!sub && <Text style={{ fontSize: 12.5, fontWeight: "600", color: bt.muted, marginTop: 1 }}>{sub}</Text>}
+      </View>
+    </View>
+  );
+  const linkCard = (
+    <View style={[card, { flex: wide ? 1 : undefined, minWidth: 0, padding: wide ? 24 : 18 }]}>
+      {sectionHead(UserPlus, bt.primary, "Candidate onboarding link", "A secure link tied to the candidate's mobile number")}
+      <Text style={{ fontSize: 12, fontWeight: "800", color: bt.muted, marginBottom: 6 }}>
+        Candidate mobile number<Text style={{ fontSize: 12, fontWeight: "900", color: RED }}> *</Text>
+      </Text>
+      <View style={{ justifyContent: "center" }}>
+        <TextInput
+          value={onboardingMobile}
+          onChangeText={setOnboardingMobile}
+          placeholder="Enter 10-digit mobile number"
+          placeholderTextColor={bt.low}
+          keyboardType="phone-pad"
+          maxLength={10}
+          style={[inputStyle, { paddingLeft: 42, fontSize: 15, letterSpacing: 0.5 }]}
+        />
+        <View pointerEvents="none" style={{ position: "absolute", left: 14 }}><Phone size={17} color={bt.muted} /></View>
+      </View>
+      <Text style={{ fontSize: 11.5, fontWeight: "700", color: onboardingMobile.length === 10 ? GREEN : bt.low, marginTop: 6 }}>{onboardingMobile.length}/10 digits</Text>
+
+      <Pressable onPress={handleGenerateOnboardingLink} disabled={generatingLink} accessibilityRole="button" accessibilityLabel="Generate secure onboarding link"
+        style={(st: any) => [{ height: 52, borderRadius: 15, marginTop: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
+          backgroundColor: st.hovered ? bt.primaryDark : bt.primary, opacity: generatingLink ? 0.7 : 1 }, fin.primaryGlow]}>
+        {generatingLink ? <ActivityIndicator color="#FFFFFF" /> : (
+          <>
+            <Link2 size={17} color="#FFFFFF" />
+            <Text style={{ fontSize: 14.5, fontWeight: "900", color: "#FFFFFF" }}>Generate secure link</Text>
+          </>
+        )}
+      </Pressable>
+
+      {generatedOnboardingLink ? (
+        <View style={{ marginTop: 18, padding: 16, borderRadius: 18, backgroundColor: alpha(GREEN, 0.06), borderWidth: 1, borderColor: alpha(GREEN, 0.25), gap: 10 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+            <CheckCircle2 size={16} color={GREEN} />
+            <Text style={{ fontSize: 13, fontWeight: "900", color: GREEN }}>Link ready to share</Text>
+          </View>
+          <TextInput value={generatedOnboardingLink} editable={false}
+            style={[inputStyle, { height: 46, fontSize: 12.5, backgroundColor: bt.card, color: bt.dark }]} />
+          <Pressable onPress={handleCopyLink} accessibilityRole="button" accessibilityLabel="Copy link"
+            style={(st: any) => ({ height: 46, borderRadius: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7,
+              backgroundColor: st.hovered ? "#047857" : GREEN })}>
+            <Copy size={15} color="#FFFFFF" />
+            <Text style={{ fontSize: 13.5, fontWeight: "900", color: "#FFFFFF" }}>Copy link for WhatsApp / Email</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
+  );
+  const howCard = (
+    <View style={[card, { width: wide ? 360 : undefined, padding: wide ? 24 : 18 }]}>
+      {sectionHead(Sparkles, bt.accent, "How it works")}
+      {[
+        ["Enter the candidate's mobile number", Phone],
+        ["Share the link on WhatsApp or email", Send],
+        ["The candidate fills the form and uploads documents", FileText],
+        ["Review it under Submitted forms, then confirm", UserCheck],
+      ].map(([t, Icon]: any, i, arr) => (
+        <View key={i} style={{ flexDirection: "row", gap: 12 }}>
+          <View style={{ alignItems: "center" }}>
+            <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: alpha(bt.primary, 0.1), alignItems: "center", justifyContent: "center" }}>
+              <Icon size={16} color={bt.primary} />
+            </View>
+            {i < arr.length - 1 && <View style={{ width: 2, flex: 1, minHeight: 14, backgroundColor: bt.line, marginVertical: 4 }} />}
+          </View>
+          <View style={{ flex: 1, paddingTop: 7, paddingBottom: i < arr.length - 1 ? 14 : 0 }}>
+            <Text style={{ fontSize: 11, fontWeight: "900", color: bt.muted, textTransform: "uppercase", letterSpacing: 0.6 }}>Step {i + 1}</Text>
+            <Text style={{ fontSize: 13.5, fontWeight: "700", color: bt.dark, marginTop: 1 }}>{t}</Text>
           </View>
         </View>
+      ))}
+    </View>
+  );
+  const generateView = wide
+    ? <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 18 }}>{linkCard}{howCard}</View>
+    : <View style={{ gap: 16 }}>{linkCard}{howCard}</View>;
+
+  // ----------------------------------------------------------------- submitted forms
+  const toolbar = (
+    <View style={[card, { padding: 12, flexDirection: "row", alignItems: "center", gap: 10 }]}>
+      <View style={{ flex: 1, justifyContent: "center" }}>
+        <TextInput
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder={wide ? "Search candidate by name, mobile or department..." : "Search name, mobile, department"}
+          placeholderTextColor={bt.low}
+          style={[inputStyle, { height: 46, paddingLeft: 40 }]}
+        />
+        <View pointerEvents="none" style={{ position: "absolute", left: 14 }}><Search size={16} color={bt.muted} /></View>
       </View>
-      )}
-
-      {/* Segmented Switcher Tabs */}
-      <View className="web:lg:self-start web:lg:w-[640px] flex-row bg-brand-cardTint/70 p-1.5 rounded-2xl border border-brand-border mb-4">
-        <TouchableOpacity
-          onPress={() => setActiveTab("generate")}
-          className={`flex-1 py-2.5 rounded-xl items-center justify-center ${activeTab === "generate" ? "bg-brand-primary shadow-xs" : ""}`}
-        >
-          <Text className={`text-xs font-black ${activeTab === "generate" ? "text-white" : "text-brand-muted"}`}>
-            Generate Link
+      <Pressable onPress={loadSubmissions} disabled={listLoading} accessibilityRole="button" accessibilityLabel="Refresh submitted forms"
+        style={(st: any) => ({ width: 46, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: bt.border,
+          backgroundColor: st.hovered ? bt.canvas : bt.card })}>
+        {listLoading ? <ActivityIndicator size="small" color={bt.primary} /> : <RefreshCw size={16} color={bt.primary} />}
+      </Pressable>
+      <Pressable onPress={handleDownloadExcel} accessibilityRole="button" accessibilityLabel="Download onboarding Excel (all candidates)"
+        style={(st: any) => ({ height: 46, paddingHorizontal: 14, borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 7,
+          backgroundColor: st.hovered ? "#047857" : GREEN })}>
+        <Download size={15} color="#FFFFFF" />
+        <Text style={{ fontSize: 13, fontWeight: "900", color: "#FFFFFF" }}>Excel</Text>
+      </Pressable>
+    </View>
+  );
+  const candidateCard = (c: SubmittedCandidate) => {
+    const role = joinFilled([c.designation, c.department]);
+    const tone = (STATUS_STYLES[c.status] || STATUS_STYLES.SUBMITTED).color;
+    return (
+      <Pressable key={c.id} onPress={() => openCandidate(c)} accessibilityRole="button" accessibilityLabel={`Open ${c.fullName || "candidate"}`}
+        style={(st: any) => [card, { flex: 1, minWidth: 0, padding: 18 }, st.hovered ? { borderColor: alpha(bt.primary, 0.3) } : null]}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: alpha(tone, 0.12), alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ fontSize: 15, fontWeight: "900", color: tone }}>{initialsOf(c.fullName)}</Text>
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: 15.5, fontWeight: "900", color: bt.dark }} numberOfLines={1}>{c.fullName || "Unnamed candidate"}</Text>
+            {role ? <Text style={{ fontSize: 12.5, fontWeight: "700", color: bt.primary, marginTop: 1 }} numberOfLines={1}>{role}</Text> : null}
+          </View>
+        </View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 12 }}>
+          {statusPill(c.status)}
+          {c.empId ? (
+            <View style={{ height: 24, paddingHorizontal: 9, borderRadius: 8, justifyContent: "center", backgroundColor: alpha(GREEN, 0.1) }}>
+              <Text style={{ fontSize: 10.5, fontWeight: "900", color: GREEN }}>ID {c.empId}</Text>
+            </View>
+          ) : null}
+          {c.offerSentAt ? (
+            <View style={{ height: 24, paddingHorizontal: 9, borderRadius: 8, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: alpha(SKY, 0.1) }}>
+              <Mail size={11} color={SKY} />
+              <Text style={{ fontSize: 10.5, fontWeight: "900", color: SKY }}>Offer sent · {c.offerSentAt}</Text>
+            </View>
+          ) : null}
+        </View>
+        <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: bt.line, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 }}>
+            <Phone size={12} color={bt.muted} />
+            <Text style={{ fontSize: 12, fontWeight: "700", color: bt.muted }} numberOfLines={1}>{c.mobileNumber}</Text>
+          </View>
+          <Text style={{ fontSize: 11.5, fontWeight: "700", color: bt.low }} numberOfLines={1}>{c.submissionDate}</Text>
+        </View>
+      </Pressable>
+    );
+  };
+  const PER_ROW = wide ? 3 : 1;
+  const completedView = (
+    <View style={{ gap: 16 }}>
+      {toolbar}
+      {listError ? (
+        <View style={{ padding: 14, borderRadius: 16, backgroundColor: alpha(RED, 0.07), borderWidth: 1, borderColor: alpha(RED, 0.25) }}>
+          <Text style={{ fontSize: 13, fontWeight: "800", color: RED }}>{listError}</Text>
+        </View>
+      ) : null}
+      {!listLoading && !listError && filteredCandidates.length === 0 ? (
+        <View style={[card, { padding: 32, alignItems: "center" }]}>
+          <View style={{ width: 56, height: 56, borderRadius: 18, backgroundColor: alpha(bt.primary, 0.1), alignItems: "center", justifyContent: "center" }}>
+            <UserCheck size={24} color={bt.primary} />
+          </View>
+          <Text style={{ fontSize: 15, fontWeight: "900", color: bt.dark, marginTop: 12 }}>{query ? "No matching candidates" : "No submitted forms yet"}</Text>
+          <Text style={{ fontSize: 12.5, fontWeight: "600", color: bt.muted, marginTop: 4, textAlign: "center" }}>
+            {query ? "Try a different name, mobile number or department." : "Forms appear here after a candidate submits their link."}
           </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => setActiveTab("completed")}
-          className={`flex-1 py-2.5 rounded-xl items-center justify-center ${activeTab === "completed" ? "bg-brand-primary shadow-xs" : ""}`}
-        >
-          <Text className={`text-xs font-black ${activeTab === "completed" ? "text-white" : "text-brand-muted"}`}>
-            Completed User Forms ({completedCandidates.length})
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => setActiveTab("bulk")}
-          className={`flex-1 py-2.5 rounded-xl items-center justify-center ${activeTab === "bulk" ? "bg-brand-primary shadow-xs" : ""}`}
-        >
-          <Text className={`text-xs font-black ${activeTab === "bulk" ? "text-white" : "text-brand-muted"}`}>
-            Bulk Import
-          </Text>
-        </TouchableOpacity>
-      </View>
+        </View>
+      ) : null}
+      {Array.from({ length: Math.ceil(filteredCandidates.length / PER_ROW) }, (_, r) => {
+        const row = filteredCandidates.slice(r * PER_ROW, r * PER_ROW + PER_ROW);
+        return (
+          <View key={r} style={{ flexDirection: "row", gap: 16 }}>
+            {row.map(candidateCard)}
+            {Array.from({ length: PER_ROW - row.length }, (_, k) => <View key={`sp${k}`} style={{ flex: 1, minWidth: 0, padding: 18, borderWidth: 1, borderColor: "transparent" }} />)}
+          </View>
+        );
+      })}
+    </View>
+  );
 
-      {/* TAB 3: BULK IMPORT (Excel into users / user_configs) */}
-      {activeTab === "bulk" && (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 60 }} className="flex-1">
-          <BulkImportPanel isDesktop={isDesktop} />
-        </ScrollView>
-      )}
+  const content = (
+    <View style={{ gap: 18, paddingBottom: 24 }}>
+      {summary}
+      {activeTab === "generate" && generateView}
+      {activeTab === "completed" && completedView}
+      {activeTab === "bulk" && <BulkImportPanel isDesktop={isDesktop} />}
+    </View>
+  );
 
-      {/* TAB 1: GENERATE LINK */}
-      {activeTab === "generate" && (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 60 }} className="flex-1">
-          <View style={{ width: isDesktop ? 600 : "100%", alignSelf: "center" }} className="gap-4">
-            <View className="bg-white border border-brand-border rounded-3xl p-6 md:p-8 shadow-xs gap-5">
+  // ----------------------------------------------------------------- review pop-up
+  const blockTitle = (t: string, right?: React.ReactNode) => (
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
+      <Text style={{ fontSize: 11.5, fontWeight: "900", color: bt.primary, textTransform: "uppercase", letterSpacing: 0.7 }}>{t}</Text>
+      {right}
+    </View>
+  );
+  const block = (children: React.ReactNode, key?: string) => (
+    <View key={key} style={{ padding: 14, borderRadius: 16, backgroundColor: bt.canvas, borderWidth: 1, borderColor: bt.line }}>{children}</View>
+  );
+  const kv = (label: string, value: string, key: string) => (
+    <View key={key} style={{ width: wide ? "50%" : "100%", paddingVertical: 5, paddingRight: 10 }}>
+      <Text style={{ fontSize: 11, fontWeight: "800", color: bt.muted }}>{label}</Text>
+      <Text style={{ fontSize: 13.5, fontWeight: "800", color: bt.dark, marginTop: 1 }}>{value}</Text>
+    </View>
+  );
+  const decisionBtn = (label: string, color: string, onPress: () => void, solid = false) => (
+    <Pressable onPress={onPress} disabled={deciding} accessibilityRole="button"
+      style={(st: any) => ({ flex: solid ? undefined : 1, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center", borderWidth: solid ? 0 : 1,
+        borderColor: alpha(color, 0.3), backgroundColor: solid ? (st.hovered ? alpha(color, 0.9) : color) : alpha(color, st.hovered ? 0.14 : 0.08), opacity: deciding ? 0.6 : 1 })}>
+      {solid && deciding ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ fontSize: 13.5, fontWeight: "900", color: solid ? "#FFFFFF" : color }}>{label}</Text>}
+    </Pressable>
+  );
 
-              <View className="flex-row items-center gap-3 pb-3 border-b border-slate-100">
-                <View className="w-10 h-10 rounded-xl bg-brand-cardTint items-center justify-center">
-                  <UserPlus size={20} color="#5B4FD1" />
-                </View>
-                <View>
-                  <Text style={{ fontSize: isDesktop ? 18 : 16 }} className="font-black text-brand-dark">
-                    Candidate Onboarding Link
-                  </Text>
-                  <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted">
-                    Generate a secure tokenized link bound to the candidate's mobile number
-                  </Text>
+  const modal = (
+    <Modal visible={!!selectedCandidate} transparent animationType="fade" onRequestClose={closeCandidate}>
+      <View nativeID="paycore-themed" style={{ flex: 1, backgroundColor: alpha(bt.heroDeep, 0.5), justifyContent: "center", alignItems: "center", padding: 16 }}>
+        {selectedCandidate && (
+          <View style={[{ width: "100%", maxWidth: wide ? 680 : 520, maxHeight: "90%", backgroundColor: bt.card, borderRadius: 24, borderWidth: 1, borderColor: alpha(bt.hero, 0.08), padding: wide ? 24 : 18, gap: 14 }, fin.float]}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: alpha(bt.primary, 0.1), alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ fontSize: 16, fontWeight: "900", color: bt.primary }}>{initialsOf(selectedCandidate.fullName)}</Text>
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontSize: 18, fontWeight: "900", color: bt.dark }} numberOfLines={1}>{selectedCandidate.fullName || "Unnamed candidate"}</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 3, flexWrap: "wrap" }}>
+                  {statusPill(selectedCandidate.status)}
+                  <Text style={{ fontSize: 12.5, fontWeight: "700", color: bt.primary, flexShrink: 1 }} numberOfLines={1}>{joinFilled([selectedCandidate.designation, selectedCandidate.department])}</Text>
                 </View>
               </View>
+              <Pressable onPress={closeCandidate} accessibilityRole="button" accessibilityLabel="Close"
+                style={(st: any) => ({ width: 34, height: 34, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: st.hovered ? bt.border : bt.canvas })}>
+                <X size={17} color={bt.muted} />
+              </Pressable>
+            </View>
 
-              <View className="gap-2">
-                <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted uppercase">
-                  Candidate Mobile Number*
-                </Text>
-                <TextInput
-                  value={onboardingMobile}
-                  onChangeText={setOnboardingMobile}
-                  placeholder="Enter 10-digit mobile number"
-                  placeholderTextColor="#A6A2CE"
-                  keyboardType="phone-pad"
-                  maxLength={10}
-                  style={{ fontSize: isDesktop ? 14 : 12 }}
-                  className="bg-brand-canvas border border-brand-border rounded-xl p-3.5 font-bold text-brand-dark"
-                />
-              </View>
+            {offerOpen ? (
+              <OfferLetterPanel
+                candidate={selectedCandidate}
+                salaryHint={salaryInput}
+                joiningHint={dojInput || String(detail?.data?.dateOfJoining || "")}
+                onBack={() => setOfferOpen(false)}
+                onSent={loadSubmissions}
+              />
+            ) : (
+            <>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
+              {detailLoading ? <ActivityIndicator size="large" color={bt.primary} style={{ marginVertical: 20 }} /> : null}
 
-              <TouchableOpacity
-                onPress={handleGenerateOnboardingLink}
-                disabled={generatingLink}
-                className="bg-brand-primary py-4 rounded-xl items-center shadow-xs active:opacity-90 mt-2"
-              >
-                {generatingLink ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={{ fontSize: isDesktop ? 13 : 11 }} className="text-white font-black uppercase tracking-wider">
-                    Generate Secure Onboarding Link
-                  </Text>
-                )}
-              </TouchableOpacity>
-
-              {generatedOnboardingLink ? (
-                <View className="bg-brand-cardTint border border-brand-primary/30 rounded-2xl p-4 gap-3 mt-2">
-                  <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="font-bold text-brand-muted uppercase">
-                    Secure Shareable URL
-                  </Text>
-                  <TextInput
-                    value={generatedOnboardingLink}
-                    editable={false}
-                    style={{ fontSize: isDesktop ? 12 : 10 }}
-                    className="bg-white border border-brand-border rounded-xl p-3 font-semibold text-brand-dark"
-                  />
-                  <TouchableOpacity
-                    onPress={handleCopyLink}
-                    className="bg-brand-primary py-3 rounded-xl items-center"
-                  >
-                    <Text style={{ fontSize: isDesktop ? 12 : 10 }} className="text-white font-black uppercase">
-                      Copy Link for WhatsApp / Email
-                    </Text>
-                  </TouchableOpacity>
+              {detailError ? (
+                <View style={{ padding: 14, borderRadius: 16, backgroundColor: alpha(RED, 0.07), borderWidth: 1, borderColor: alpha(RED, 0.25) }}>
+                  <Text style={{ fontSize: 13, fontWeight: "800", color: RED }}>{detailError}</Text>
                 </View>
               ) : null}
 
-            </View>
-
-            {/* NEW: onboarding by WhatsApp message (opens a popup) */}
-            {/* <TouchableOpacity
-              onPress={() => setShowWhatsappPopup(true)}
-              className="bg-white border border-emerald-200 rounded-2xl p-4 flex-row items-center gap-3 shadow-xs active:opacity-90"
-            >
-              <View className="w-10 h-10 rounded-xl bg-emerald-50 items-center justify-center">
-                <MessageCircle size={20} color="#059669" />
-              </View>
-              <View className="flex-1">
-                <Text style={{ fontSize: isDesktop ? 14 : 12 }} className="font-black text-brand-dark">WhatsApp Link / Onboarding via WhatsApp</Text>
-                <Text style={{ fontSize: isDesktop ? 11 : 10 }} className="font-bold text-brand-muted">
-                  Check the number, send a verification message, then the form details as a WhatsApp message
-                </Text>
-              </View>
-            </TouchableOpacity> */}
-          </View>
-        </ScrollView>
-      )}
-
-      {/* TAB 2: COMPLETED USER FORMS & DOCUMENTS */}
-      {activeTab === "completed" && (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 60 }} className="flex-1">
-          <View className="gap-4">
-            <View className="flex-row items-center gap-2 mb-2">
-              <View className="flex-1 bg-white border border-brand-border rounded-2xl px-4 py-3 flex-row items-center shadow-xs">
-                <Search size={18} color="#7A76A6" />
-                <TextInput
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                  placeholder="Search candidate by name, mobile or department..."
-                  placeholderTextColor="#A6A2CE"
-                  className="flex-1 ml-2.5 text-xs font-bold text-brand-dark"
-                />
-              </View>
-              <TouchableOpacity
-                onPress={loadSubmissions}
-                disabled={listLoading}
-                accessibilityLabel="Refresh submitted forms"
-                className="w-11 h-11 bg-white border border-brand-border rounded-2xl items-center justify-center shadow-xs"
-              >
-                {listLoading ? <ActivityIndicator size="small" color="#5B4FD1" /> : <RefreshCw size={16} color="#5B4FD1" />}
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={handleDownloadExcel}
-                accessibilityLabel="Download onboarding Excel (all candidates)"
-                className="h-11 px-3.5 bg-emerald-600 rounded-2xl flex-row items-center justify-center gap-1.5 shadow-xs active:opacity-90"
-              >
-                <Download size={15} color="#FFFFFF" />
-                <Text className="text-[11px] font-black text-white">EXCEL</Text>
-              </TouchableOpacity>
-            </View>
-
-            {listError ? (
-              <View className="bg-rose-50 border border-rose-200 rounded-2xl p-4">
-                <Text className="text-xs font-bold text-rose-700">{listError}</Text>
-              </View>
-            ) : null}
-
-            {!listLoading && !listError && filteredCandidates.length === 0 ? (
-              <View className="bg-white border border-brand-border rounded-3xl p-8 items-center">
-                <Text className="text-sm font-black text-brand-dark">
-                  {query ? "No matching candidates" : "No submitted forms yet"}
-                </Text>
-                <Text className="text-xs font-bold text-brand-muted mt-1 text-center">
-                  {query ? "Try a different name, mobile number or department." : "Forms appear here after a candidate submits their link."}
-                </Text>
-              </View>
-            ) : null}
-
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
-              {filteredCandidates.map((candidate) => {
-                const badge = STATUS_STYLES[candidate.status] || STATUS_STYLES.SUBMITTED;
-                const role = joinFilled([candidate.designation, candidate.department]);
-                return (
-                  <TouchableOpacity
-                    key={candidate.id}
-                    onPress={() => openCandidate(candidate)}
-                    className="bg-white border border-brand-border rounded-3xl p-5 shadow-xs active:opacity-90"
-                    style={{ width: isDesktop ? "32%" : "100%", minHeight: 160 }}
-                  >
-                    <View className="flex-row items-center justify-between mb-3">
-                      <View className="w-10 h-10 rounded-xl bg-brand-cardTint items-center justify-center">
-                        <UserCheck size={20} color="#5B4FD1" />
-                      </View>
-                      <View className={`px-2.5 py-1 rounded-full border ${badge.box}`}>
-                        <Text className={`text-[9px] font-black ${badge.text}`}>{badge.label}</Text>
-                      </View>
-                    </View>
-
-                    <Text className="text-base font-black text-brand-dark" numberOfLines={1}>{candidate.fullName || "Unnamed candidate"}</Text>
-                    {role ? <Text className="text-xs font-bold text-brand-primary mt-0.5">{role}</Text> : null}
-                    {candidate.empId ? <Text className="text-[11px] font-bold text-emerald-700 mt-0.5">Employee ID: {candidate.empId}</Text> : null}
-                    {candidate.offerSentAt ? (
-                      <View style={{ flexDirection: "row", alignItems: "center", marginTop: 4, gap: 4 }}>
-                        <Mail size={12} color="#0369A1" />
-                        <Text className="text-[11px] font-bold text-sky-700">Offer sent · {candidate.offerSentAt}</Text>
-                      </View>
-                    ) : null}
-
-                    <View className="mt-3 pt-3 border-t border-slate-100 flex-row justify-between items-center">
-                      <Text className="text-[11px] font-semibold text-brand-muted">Mobile: {candidate.mobileNumber}</Text>
-                      <Text className="text-[10px] font-bold text-slate-400">{candidate.submissionDate}</Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        </ScrollView>
-      )}
-
-      {/* Candidate Document Review Modal */}
-      <Modal visible={!!selectedCandidate} transparent animationType="fade">
-        <View className="flex-1 bg-black/40 justify-center items-center p-4">
-          {selectedCandidate && (
-            <View className="w-full max-w-lg bg-white border border-brand-border rounded-3xl p-6 shadow-xl gap-5 max-h-[85%]">
-
-              <View className="flex-row items-center justify-between pb-3 border-b border-slate-100">
-                <View>
-                  <Text className="text-lg font-black text-brand-dark">{selectedCandidate.fullName || "Unnamed candidate"}</Text>
-                  <Text className="text-xs font-bold text-brand-primary">{joinFilled([selectedCandidate.designation, selectedCandidate.department])}</Text>
-                </View>
-                <TouchableOpacity onPress={closeCandidate} accessibilityLabel="Close">
-                  <X size={20} color="#7A76A6" />
-                </TouchableOpacity>
-              </View>
-
-              {offerOpen ? (
-                <OfferLetterPanel
-                  candidate={selectedCandidate}
-                  salaryHint={salaryInput}
-                  joiningHint={dojInput || String(detail?.data?.dateOfJoining || "")}
-                  onBack={() => setOfferOpen(false)}
-                  onSent={loadSubmissions}
-                />
-              ) : (
-              <>
-              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14 }}>
-                {detailLoading ? <ActivityIndicator size="large" color="#5B4FD1" /> : null}
-
-                {detailError ? (
-                  <View className="bg-rose-50 border border-rose-200 rounded-2xl p-4">
-                    <Text className="text-xs font-bold text-rose-700">{detailError}</Text>
-                  </View>
-                ) : null}
-
-                {detail ? (
-                  <>
-                    {DETAIL_SECTIONS.map((section) => {
-                      const rows = section.fields.filter(([key]) => fieldText(detail.data[key]));
-                      if (rows.length === 0) return null;
-                      return (
-                        <View key={section.title} className="bg-brand-canvas p-4 rounded-2xl border border-brand-border gap-2">
-                          <Text className="text-[11px] font-black text-brand-dark uppercase">{section.title}</Text>
-                          {rows.map(([key, label]) => (
-                            <Text key={key} className="text-xs font-bold text-brand-muted">
-                              {label}: <Text className="text-brand-dark">{fieldText(detail.data[key])}</Text>
-                            </Text>
-                          ))}
+              {detail ? (
+                <>
+                  {DETAIL_SECTIONS.map((section) => {
+                    const rows = section.fields.filter(([key]) => fieldText(detail.data[key]));
+                    if (rows.length === 0) return null;
+                    return block(
+                      <>
+                        {blockTitle(section.title)}
+                        <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+                          {rows.map(([key, label]) => kv(label, fieldText(detail.data[key]), key))}
                         </View>
-                      );
-                    })}
+                      </>,
+                      section.title,
+                    );
+                  })}
 
-                    {listRows(detail.data).map((group) =>
-                      group.lines.length === 0 ? null : (
-                        <View key={group.title} className="bg-brand-canvas p-4 rounded-2xl border border-brand-border gap-2">
-                          <Text className="text-[11px] font-black text-brand-dark uppercase">{group.title}</Text>
+                  {listRows(detail.data).map((group) =>
+                    group.lines.length === 0 ? null : block(
+                      <>
+                        {blockTitle(group.title)}
+                        <View style={{ gap: 6 }}>
                           {group.lines.map((line, idx) => (
-                            <Text key={idx} className="text-xs font-bold text-brand-dark">{line}</Text>
+                            <Text key={idx} style={{ fontSize: 13, fontWeight: "700", color: bt.dark }}>{line}</Text>
                           ))}
                         </View>
-                      )
-                    )}
+                      </>,
+                      group.title,
+                    )
+                  )}
 
-                    <View className="gap-2">
-                      <View className="flex-row items-center justify-between">
-                        <Text className="text-[11px] font-black text-brand-dark uppercase">Uploaded Documents</Text>
-                        <TouchableOpacity
-                          onPress={handleDownloadAll}
-                          disabled={detail.files.length === 0}
-                          accessibilityLabel="Download all documents and details as ZIP"
-                          className={`px-3 py-1.5 rounded-lg flex-row items-center gap-1 ${detail.files.length ? "bg-brand-primary" : "bg-slate-300"}`}
-                        >
-                          <Download size={12} color="#FFFFFF" />
-                          <Text className="text-[10px] font-black text-white">DOWNLOAD ALL (ZIP)</Text>
-                        </TouchableOpacity>
-                      </View>
-                      <Text className="text-[10px] font-semibold text-brand-muted">
+                  {block(
+                    <>
+                      {blockTitle(`Uploaded documents (${detail.files.length})`,
+                        <Pressable onPress={handleDownloadAll} disabled={detail.files.length === 0} accessibilityRole="button" accessibilityLabel="Download all documents and details as ZIP"
+                          style={(st: any) => ({ height: 32, paddingHorizontal: 11, borderRadius: 10, flexDirection: "row", alignItems: "center", gap: 6,
+                            backgroundColor: detail.files.length ? (st.hovered ? bt.primaryDark : bt.primary) : alpha(bt.muted, 0.3) })}>
+                          <Download size={13} color="#FFFFFF" />
+                          <Text style={{ fontSize: 12, fontWeight: "900", color: "#FFFFFF" }}>All (ZIP)</Text>
+                        </Pressable>
+                      )}
+                      <Text style={{ fontSize: 11.5, fontWeight: "600", color: bt.muted, marginBottom: 8 }}>
                         ZIP = every document below + an Excel with this person's form details.
                       </Text>
-                      {documentsFor(detail.files).map((doc) => {
-                        const provided = detail.files.includes(doc.key);
-                        return (
-                          <View key={doc.key} className="flex-row items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-3 gap-2">
-                            <View className="flex-row items-center gap-2 flex-1">
-                              <FileText size={16} color="#5B4FD1" />
-                              <Text className="text-xs font-bold text-brand-dark flex-1">{doc.label}</Text>
+                      <View style={{ gap: 6 }}>
+                        {documentsFor(detail.files).map((doc) => {
+                          const provided = detail.files.includes(doc.key);
+                          return (
+                            <View key={doc.key} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 12, backgroundColor: bt.card, borderWidth: 1, borderColor: bt.line }}>
+                              <View style={{ width: 30, height: 30, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: provided ? alpha(GREEN, 0.1) : alpha(bt.muted, 0.1) }}>
+                                {provided ? <FileCheck size={15} color={GREEN} /> : <FileText size={15} color={bt.low} />}
+                              </View>
+                              <Text style={{ flex: 1, fontSize: 13, fontWeight: "800", color: provided ? bt.dark : bt.low }} numberOfLines={1}>{doc.label}</Text>
+                              {provided ? (
+                                <Pressable onPress={() => handleOpenDoc(doc.key)} accessibilityRole="button" accessibilityLabel={`View ${doc.label}`}
+                                  style={(st: any) => ({ height: 30, paddingHorizontal: 10, borderRadius: 9, flexDirection: "row", alignItems: "center", gap: 5,
+                                    borderWidth: 1, borderColor: alpha(bt.primary, 0.3), backgroundColor: st.hovered ? alpha(bt.primary, 0.08) : "transparent" })}>
+                                  <Download size={12} color={bt.primary} />
+                                  <Text style={{ fontSize: 11.5, fontWeight: "900", color: bt.primary }}>View</Text>
+                                </Pressable>
+                              ) : (
+                                <Text style={{ fontSize: 11.5, fontWeight: "700", color: bt.low }}>Not provided</Text>
+                              )}
                             </View>
-                            {provided ? (
-                              <TouchableOpacity
-                                onPress={() => handleOpenDoc(doc.key)}
-                                className="bg-brand-cardTint px-3 py-1.5 rounded-lg border border-brand-primary/30 flex-row items-center gap-1"
-                              >
-                                <Download size={12} color="#5B4FD1" />
-                                <Text className="text-[10px] font-black text-brand-primary">VIEW / DOWNLOAD</Text>
-                              </TouchableOpacity>
-                            ) : (
-                              <Text className="text-[10px] font-bold text-slate-400">Not provided</Text>
-                            )}
-                          </View>
-                        );
-                      })}
-                    </View>
-
-                    {detail.decidedBy || detail.adminNote ? (
-                      <View className="bg-brand-canvas p-4 rounded-2xl border border-brand-border gap-2">
-                        <Text className="text-[11px] font-black text-brand-dark uppercase">Last Decision</Text>
-                        {detail.decidedBy ? <Text className="text-xs font-bold text-brand-muted">By: <Text className="text-brand-dark">{detail.decidedBy}</Text></Text> : null}
-                        {detail.adminNote ? <Text className="text-xs font-bold text-brand-muted">Note: <Text className="text-brand-dark">{detail.adminNote}</Text></Text> : null}
+                          );
+                        })}
                       </View>
-                    ) : null}
+                    </>,
+                    "docs",
+                  )}
 
-                    {selectedCandidate.status !== "APPROVED" ? (
-                      <View className="gap-2">
-                        <Text className="text-[11px] font-black text-brand-dark uppercase">Review Decision</Text>
-                        <Text className="text-[10px] font-bold text-brand-muted">Employee ID, date of joining and salary are needed only to confirm.</Text>
+                  {detail.decidedBy || detail.adminNote ? block(
+                    <>
+                      {blockTitle("Last decision")}
+                      {detail.decidedBy ? kv("By", detail.decidedBy, "by") : null}
+                      {detail.adminNote ? kv("Note", detail.adminNote, "note") : null}
+                    </>,
+                    "last",
+                  ) : null}
+
+                  {selectedCandidate.status !== "APPROVED" ? block(
+                    <>
+                      {blockTitle("Review decision")}
+                      <Text style={{ fontSize: 11.5, fontWeight: "600", color: bt.muted, marginBottom: 10 }}>Employee ID, date of joining and salary are needed only to confirm.</Text>
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", marginHorizontal: -5 }}>
                         {[
                           { label: "Employee ID*", value: empIdInput, onChange: setEmpIdInput, placeholder: "F9102" },
                           { label: "Date of Joining*", value: dojInput, onChange: setDojInput, placeholder: "Select joining date", date: true },
                           { label: "Monthly Salary*", value: salaryInput, onChange: setSalaryInput, placeholder: "25000" },
                           { label: "Note (optional)", value: noteInput, onChange: setNoteInput, placeholder: "Reason or remarks" },
-                        ].map((input) => (
-                          <View key={input.label} className="gap-1">
-                            <Text className="text-[10px] font-bold text-brand-muted uppercase">{input.label}</Text>
-                            {input.date ? (
-                              <DateField value={input.value} onChange={input.onChange} placeholder={input.placeholder} title="Date of Joining" />
-                            ) : (
-                              <TextInput
-                                value={input.value}
-                                onChangeText={input.onChange}
-                                placeholder={input.placeholder}
-                                placeholderTextColor="#A6A2CE"
-                                className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-bold text-brand-dark"
-                              />
-                            )}
-                          </View>
-                        ))}
+                        ].map((input) => {
+                          const req = input.label.endsWith("*");
+                          return (
+                            <View key={input.label} style={{ width: wide ? "50%" : "100%", paddingHorizontal: 5, marginBottom: 10 }}>
+                              <Text style={{ fontSize: 12, fontWeight: "800", color: bt.muted, marginBottom: 5 }}>
+                                {req ? input.label.slice(0, -1) : input.label}{req ? <Text style={{ fontSize: 12, fontWeight: "900", color: RED }}> *</Text> : null}
+                              </Text>
+                              {input.date ? (
+                                <DateField value={input.value} onChange={input.onChange} placeholder={input.placeholder} title="Date of Joining"
+                                  boxClassName="" textClassName="text-sm font-semibold text-brand-dark"
+                                  style={{ height: 46, borderRadius: 14, borderWidth: 1, borderColor: bt.border, backgroundColor: bt.card, paddingHorizontal: 14 }} />
+                              ) : (
+                                <TextInput value={input.value} onChangeText={input.onChange} placeholder={input.placeholder} placeholderTextColor={bt.low}
+                                  style={[inputStyle, { height: 46, backgroundColor: bt.card }]} />
+                              )}
+                            </View>
+                          );
+                        })}
                       </View>
-                    ) : null}
-                  </>
-                ) : null}
-              </ScrollView>
-
-              {detail && selectedCandidate.status !== "REJECTED" ? (
-                <TouchableOpacity
-                  onPress={() => setOfferOpen(true)}
-                  disabled={deciding}
-                  className="bg-brand-cardTint border border-brand-primary/30 py-3 rounded-xl items-center justify-center"
-                  style={{ flexDirection: "row", gap: 6 }}
-                >
-                  <Mail size={14} color="#5B4FD1" />
-                  <Text className="text-brand-primary text-xs font-black uppercase">
-                    {selectedCandidate.offerSentAt ? `Offer Letter (sent ${selectedCandidate.offerSentAt})` : "Send Offer Letter"}
-                  </Text>
-                </TouchableOpacity>
+                    </>,
+                    "decide",
+                  ) : null}
+                </>
               ) : null}
+            </ScrollView>
 
-              {detail && selectedCandidate.status !== "APPROVED" ? (
-                <View className="gap-2 pt-2 border-t border-slate-100">
-                  <TouchableOpacity
-                    onPress={() => handleDecision("APPROVED")}
-                    disabled={deciding}
-                    className="bg-emerald-600 py-3.5 rounded-xl items-center shadow-xs"
-                  >
-                    {deciding ? <ActivityIndicator color="#FFFFFF" /> : <Text className="text-white text-xs font-black uppercase">Confirm & Create Employee</Text>}
-                  </TouchableOpacity>
-                  <View className="flex-row gap-2">
-                    <TouchableOpacity
-                      onPress={() => handleDecision("WAITING")}
-                      disabled={deciding}
-                      className="flex-1 bg-sky-50 border border-sky-200 py-3 rounded-xl items-center"
-                    >
-                      <Text className="text-sky-700 text-xs font-black uppercase">Mark Waiting</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => handleDecision("REJECTED")}
-                      disabled={deciding}
-                      className="flex-1 bg-rose-50 border border-rose-200 py-3 rounded-xl items-center"
-                    >
-                      <Text className="text-rose-700 text-xs font-black uppercase">Reject</Text>
-                    </TouchableOpacity>
-                  </View>
+            {detail && selectedCandidate.status !== "REJECTED" ? (
+              <Pressable onPress={() => setOfferOpen(true)} disabled={deciding} accessibilityRole="button"
+                style={(st: any) => ({ height: 46, borderRadius: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7,
+                  borderWidth: 1, borderColor: alpha(bt.primary, 0.3), backgroundColor: st.hovered ? alpha(bt.primary, 0.1) : alpha(bt.primary, 0.05) })}>
+                <Mail size={15} color={bt.primary} />
+                <Text style={{ fontSize: 13.5, fontWeight: "900", color: bt.primary }}>
+                  {selectedCandidate.offerSentAt ? `Offer letter (sent ${selectedCandidate.offerSentAt})` : "Send offer letter"}
+                </Text>
+              </Pressable>
+            ) : null}
+
+            {detail && selectedCandidate.status !== "APPROVED" ? (
+              <View style={{ gap: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: bt.line }}>
+                {decisionBtn("Confirm & create employee", GREEN, () => handleDecision("APPROVED"), true)}
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  {decisionBtn("Mark waiting", SKY, () => handleDecision("WAITING"))}
+                  {decisionBtn("Reject", RED, () => handleDecision("REJECTED"))}
                 </View>
-              ) : null}
-              </>
-              )}
-            </View>
-          )}
-        </View>
-      </Modal>
-    </ScreenContainer>
+              </View>
+            ) : null}
+            </>
+            )}
+          </View>
+        )}
+      </View>
+    </Modal>
+  );
+
+  return (
+    <View nativeID="paycore-themed" style={{ flex: 1, backgroundColor: bt.canvas }}>
+      {wide ? (
+        <ScreenContainer webMaxWidth={1100}>
+          {hero}
+          {content}
+        </ScreenContainer>
+      ) : (
+        <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: bt.primaryDark }}>
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ flexGrow: 1, backgroundColor: bt.canvas, paddingBottom: tabSpace.contentPadding }}>
+            {hero}
+            <View style={{ paddingHorizontal: 16 }}>{content}</View>
+          </ScrollView>
+        </SafeAreaView>
+      )}
+      {modal}
+    </View>
   );
 }

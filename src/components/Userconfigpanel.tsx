@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Alert, Platform } from "react-native";
-import { CheckSquare, Square, Clock } from "lucide-react-native";
+import { CheckSquare, Square, Clock, Briefcase, CalendarDays, Wallet, Pencil } from "lucide-react-native";
 import { BASE_HOST } from "../constants/config";
-import { Btn, Card, Detail, Input, Txt, twoColumn, ui } from "./web/webUi";
+import { Btn, Card, CardHead, DANGER, Detail, Input, Txt, twoColumn } from "./web/themedUi";
+import { useBrand } from "../theme/brandTheme";
 import SelectField from "./SelectField";
 import TimeField from "./TimeField";
+import { WORK_REQUIRED, checkWorkSettings, problemsText } from "../utils/requiredFields";
 
 /**
  * "Work" tab for the Add / Edit User page: shows and edits the employee's user_configs row.
@@ -42,6 +44,8 @@ const GROUPS: { title: string; fields: FieldDef[] }[] = [
     { key: "allocatedPermissionHours", label: "Permission hours", kind: "num" },
   ]},
 ];
+// required fields show "*" in edit mode (list: utils/requiredFields.ts)
+const labelOf = (f: FieldDef, editing: boolean) => (editing && f.key in WORK_REQUIRED ? `${f.label} *` : f.label);
 
 async function call(url: string, init?: RequestInit): Promise<any> {
   const ctrl = new AbortController();
@@ -90,6 +94,7 @@ const time12 = (v: any) => {
 
 export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesign }: Props) {
   const url = `${BASE_HOST}/api/admin/users/${encodeURIComponent(empId)}/config`;
+  const bt = useBrand();
 
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -98,18 +103,25 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
+  // latest request id: an answer for an employee clicked earlier is dropped (never shown or saved under another one)
+  const reqId = useRef(0);
+
   const load = useCallback(async () => {
     if (!empId) return;
+    const my = ++reqId.current;
     setLoading(true);
     setError(null);
     setEditing(false);
     try {
-      setData(await call(`${url}?adminEmpId=${encodeURIComponent(adminEmpId)}`));
+      const d = await call(`${url}?adminEmpId=${encodeURIComponent(adminEmpId)}`);
+      if (my !== reqId.current) return;
+      setData(d);
     } catch (e: any) {
+      if (my !== reqId.current) return;
       setData(null);
       setError(e.message || "Could not load work settings");
     } finally {
-      setLoading(false);
+      if (my === reqId.current) setLoading(false);
     }
   }, [url, empId, adminEmpId]);
 
@@ -133,6 +145,9 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
   };
 
   const save = async () => {
+    // the whole form is checked (not only what changed): an old empty field must be filled too
+    const problems = checkWorkSettings(draft);
+    if (problems.length) { say("Required fields", problemsText(problems)); return; }
     const configFields = changed();
     if (Object.keys(configFields).length === 0) { setEditing(false); return; }
     setBusy(true);
@@ -168,23 +183,23 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
     if (loading) {
       return (
         <Card style={{ padding: 40, alignItems: "center" }}>
-          <ActivityIndicator color={ui.color.primary} />
+          <ActivityIndicator color={bt.primary} />
         </Card>
       );
     }
     if (error) {
       return (
         <Card style={{ padding: 24, alignItems: "center", gap: 12 }}>
-          <Txt variant="body" style={{ color: ui.color.danger, textAlign: "center" }}>{error}</Txt>
+          <Txt variant="body" style={{ color: DANGER, textAlign: "center" }}>{error}</Txt>
           <Btn label="Try again" variant="secondary" onPress={load} />
         </Card>
       );
     }
     if (data && !data.hasConfig) {
       return (
-        <Card style={{ padding: 24, gap: 12, alignItems: "flex-start" }}>
-          <Txt variant="section">Work settings</Txt>
-          <Txt variant="body">{data.name || empId} has no work settings yet (shift, grace time, yearly leave quota).</Txt>
+        <Card style={{ padding: 22, gap: 14, alignItems: "flex-start" }}>
+          <CardHead icon={<Briefcase size={19} color={bt.primary} />} title="Work settings" sub="Shift, attendance rules and yearly leave quota" />
+          <Txt variant="body" style={{ color: bt.muted }}>{data.name || empId} has no work settings yet (shift, grace time, yearly leave quota).</Txt>
           <Btn label="Create work settings" onPress={createRow} busy={busy} />
         </Card>
       );
@@ -203,9 +218,9 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
             accessibilityRole="checkbox"
             accessibilityState={{ checked: on }}
             onPress={() => setDraft(d => ({ ...d, [f.key]: on ? "false" : "true" }))}
-            style={[box, { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40, alignSelf: "flex-end" }]}
+            style={[box, { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46, paddingHorizontal: 14, borderRadius: 13, backgroundColor: bt.canvas, alignSelf: "flex-end" }]}
           >
-            {on ? <CheckSquare size={18} color={ui.color.primary} /> : <Square size={18} color={ui.color.borderStrong} />}
+            {on ? <CheckSquare size={18} color={bt.primary} /> : <Square size={18} color={bt.low} />}
             <Txt variant="strong">{f.label}</Txt>
           </TouchableOpacity>
         );
@@ -215,12 +230,12 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
         const set = (nv: string) => setDraft(d => ({ ...d, [f.key]: nv }));
         return (
           <View key={f.key} style={box}>
-            <Txt variant="label" style={{ marginBottom: 6 }}>{f.label}</Txt>
+            <Txt variant="label" style={{ marginBottom: 7, fontWeight: "700" }}>{labelOf(f, true)}</Txt>
             {f.kind === "select" ? (
               <SelectField value={v} onChange={set} options={optionsWith(f, v)} title={f.label} searchable={false}
-                boxClassName="bg-white border border-[#D9D5F0] rounded-lg px-3 py-2.5" />
+                boxClassName="bg-brand-canvas border border-brand-border rounded-[13px] px-3.5 py-3" />
             ) : (
-              <TimeField value={v} onChange={set} title={f.label} boxClassName="bg-white border border-[#D9D5F0] rounded-lg px-3 py-2.5" />
+              <TimeField value={v} onChange={set} title={f.label} boxClassName="bg-brand-canvas border border-brand-border rounded-[13px] px-3.5 py-3" />
             )}
           </View>
         );
@@ -230,7 +245,7 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
           <Input
             key={f.key}
             style={box}
-            label={f.label}
+            label={labelOf(f, true)}
             value={draft[f.key] ?? ""}
             autoCapitalize="none"
             onChangeText={(v: string) => setDraft(d => ({ ...d, [f.key]: v }))}
@@ -247,35 +262,40 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
     };
 
     return (
-      <Card style={{ padding: 24, gap: 24 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-          <View>
-            <Txt variant="section">Work settings</Txt>
-            <Txt variant="caption">Shift, attendance rules and yearly leave quota</Txt>
-          </View>
-          {editing ? (
+      <Card style={{ padding: 22, gap: 22 }}>
+        <CardHead
+          icon={<Briefcase size={19} color={bt.primary} />}
+          title="Work settings"
+          sub="Shift, attendance rules and yearly leave quota"
+          right={editing ? (
             <View style={{ flexDirection: "row", gap: 10 }}>
               <Btn label="Cancel" variant="secondary" onPress={() => setEditing(false)} disabled={busy} />
               <Btn label="Save changes" onPress={save} busy={busy} />
             </View>
           ) : (
-            <Btn label="Edit settings" variant="secondary" onPress={startEdit} />
+            <Btn label="Edit settings" variant="secondary" onPress={startEdit} icon={<Pencil size={15} color={bt.dark} />} />
           )}
-        </View>
+        />
 
-        {GROUPS.map(g => (
-          <View key={g.title} style={{ gap: 16, paddingTop: 20, borderTopWidth: 1, borderTopColor: ui.color.border }}>
-            <Txt variant="strong">{g.title}</Txt>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 24, rowGap: 18 }}>{g.fields.map(webField)}</View>
+        {GROUPS.map((g, gi) => (
+          <View key={g.title} style={{ gap: 14, paddingTop: 20, borderTopWidth: 1, borderTopColor: bt.border }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              {gi === 0 ? <Clock size={15} color={bt.primary} /> : <CalendarDays size={15} color={bt.primary} />}
+              <Txt variant="strong" style={{ color: bt.primary, fontSize: 12, letterSpacing: 0.7 }}>{g.title.toUpperCase()}</Txt>
+            </View>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>{g.fields.map(webField)}</View>
           </View>
         ))}
 
         {data.balances ? (
-          <View style={{ gap: 16, paddingTop: 20, borderTopWidth: 1, borderTopColor: ui.color.border }}>
-            <Txt variant="strong">Current balances (view only)</Txt>
+          <View style={{ gap: 14, paddingTop: 20, borderTopWidth: 1, borderTopColor: bt.border }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Wallet size={15} color={bt.primary} />
+              <Txt variant="strong" style={{ color: bt.primary, fontSize: 12, letterSpacing: 0.7 }}>CURRENT BALANCES (VIEW ONLY)</Txt>
+            </View>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
               {Object.entries(data.balances).map(([k, v]) => (
-                <View key={k} style={{ minWidth: 130, flexGrow: 1, padding: 12, borderRadius: ui.radius.control, backgroundColor: ui.color.canvas, borderWidth: 1, borderColor: ui.color.border }}>
+                <View key={k} style={{ minWidth: 130, flexGrow: 1, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: bt.cardTint }}>
                   <Txt variant="caption">{k}</Txt>
                   <Txt variant="heading" style={{ marginTop: 2 }}>{v === null || v === undefined ? "-" : String(v)}</Txt>
                 </View>
@@ -342,7 +362,7 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
         const boxCls = "bg-white border border-brand-primary/40 rounded-xl p-3.5";
         return (
           <View key={f.key} style={{ flexBasis: isDesktop ? "48%" : "100%", flexGrow: 1 }}>
-            <Text style={fs(12, 10)} className="font-bold text-brand-muted uppercase mb-1.5">{f.label}</Text>
+            <Text style={fs(12, 10)} className="font-bold text-brand-muted uppercase mb-1.5">{labelOf(f, true)}</Text>
             {f.kind === "select" ? (
               <SelectField value={v} onChange={set} options={optionsWith(f, v)} title={f.label} searchable={false} boxClassName={boxCls} />
             ) : (
@@ -353,7 +373,7 @@ export default function UserConfigPanel({ empId, adminEmpId, isDesktop, webDesig
       }
       return (
         <View key={f.key} style={{ flexBasis: isDesktop ? "48%" : "100%", flexGrow: 1 }}>
-          <Text style={fs(12, 10)} className="font-bold text-brand-muted uppercase mb-1.5">{f.label}</Text>
+          <Text style={fs(12, 10)} className="font-bold text-brand-muted uppercase mb-1.5">{labelOf(f, true)}</Text>
           <TextInput value={draft[f.key] ?? ""} autoCapitalize="none"
             onChangeText={(v: string) => setDraft(d => ({ ...d, [f.key]: v }))}
             keyboardType={f.kind === "num" ? "decimal-pad" : "default"}

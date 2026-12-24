@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
   View,KeyboardAvoidingView,
-  Text,
+  ScrollView,
   TouchableOpacity,
   TextInput,
   Modal,
@@ -12,8 +12,14 @@ import {
 import {
   Upload,
   ChevronDown,
-  ChevronRight,
+  ChevronLeft,
   CheckCircle2,
+  Send,
+  Tag,
+  Sun,
+  Hourglass,
+  Briefcase,
+  IndianRupee,
   Calendar as CalendarIcon,CalendarOff,
   Clock,
   FileText,
@@ -23,7 +29,6 @@ import {
   X,
 } from "lucide-react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
-import WebBackButton from "../components/WebBackButton";
 import * as DocumentPicker from "expo-document-picker";
 import ScreenContainer from "../components/ScreenContainer";
 import WfhCard from "../components/Wfhcard";
@@ -34,6 +39,15 @@ import WeekOffCard from "../components/Weekoffcard";
 import { useResponsive } from "../hooks/useResponsive";
 import { Badge, WebPageHeader } from "../components/web/webUi";
 
+import { SafeAreaView } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
+import { Text } from "../components/ui/AppText";
+import { IconTile, PillButton } from "../components/ui/Finish";
+import { finish, RADIUS } from "../theme/finish";
+import { fontFamilyFor } from "../theme/fonts";
+import { useTabBarSpace } from "../hooks/useTabBarSpace";
+import { alpha, useBrand } from "../theme/brandTheme";
+import { nativeFilePart } from "../utils/uploadPart";
 const API_BASE_URL = `${BASE_HOST}/api/admin/workflow`;
 
 const CURRENT_EMP_ID = UserSession.empId;
@@ -50,6 +64,31 @@ const MAX_CLAIM_BILLS = 5;
 const MAX_BILL_MB = 10;
 const BILL_EXTS = ["pdf", "jpg", "jpeg", "png"];
 
+// ---------------------------------------------------------------------------
+// Form field look (TL finish, follows the company theme)
+// ---------------------------------------------------------------------------
+function FieldLabel({ text }: { text: string }) {
+  const t = useBrand();
+  return (
+    <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.9, textTransform: "uppercase", color: t.low, marginBottom: 7, marginLeft: 2 }} numberOfLines={1}>
+      {text}
+    </Text>
+  );
+}
+
+const fieldBox = (t: ReturnType<typeof useBrand>, off = false) => ({
+  height: 50,
+  borderRadius: 16,
+  backgroundColor: t.canvas,
+  borderWidth: 1,
+  borderColor: alpha(t.hero, 0.07),
+  flexDirection: "row" as const,
+  alignItems: "center" as const,
+  paddingHorizontal: 14,
+  gap: 10,
+  opacity: off ? 0.55 : 1,
+});
+
 interface DatePickerFieldProps {
   label: string;
   value: Date;
@@ -57,30 +96,29 @@ interface DatePickerFieldProps {
 }
 
 function DatePickerField({ label, value, onChange }: DatePickerFieldProps) {
+  const t = useBrand();
   const [showNativePicker, setShowNativePicker] = useState(false);
 
   const formatDateDisplay = (date: Date) => {
-    return date.toLocaleDateString("en-US", {
-      month: "short",
+    return date.toLocaleDateString("en-GB", {
       day: "2-digit",
+      month: "short",
       year: "numeric",
     });
   };
 
-const formatDateIso = (date: Date) => {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-};
+  const formatDateIso = (date: Date) => {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  };
 
   if (Platform.OS === "web") {
     return (
-      <View className="flex-1">
-        <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
-          {label}
-        </Text>
-        <View className="bg-brand-canvas border border-brand-border rounded-xl p-3 flex-row justify-between items-center">
+      <View style={{ flex: 1 }}>
+        <FieldLabel text={label} />
+        <View style={fieldBox(t)}>
           <input
             type="date"
             value={formatDateIso(value)}
@@ -95,9 +133,9 @@ const formatDateIso = (date: Date) => {
               border: "none",
               outline: "none",
               fontFamily: "inherit",
-              fontSize: "12px",
+              fontSize: "14px",
               fontWeight: "700",
-              color: "#1F1B3D",
+              color: t.dark,
               width: "100%",
               cursor: "pointer",
             }}
@@ -108,33 +146,28 @@ const formatDateIso = (date: Date) => {
   }
 
   return (
-    <View className="flex-1">
-      <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
-        {label}
-      </Text>
-      <TouchableOpacity
-        onPress={() => setShowNativePicker(true)}
-        className="bg-brand-canvas border border-brand-border rounded-xl p-3 flex-row justify-between items-center"
-      >
-        <Text className="text-xs font-bold text-brand-dark">{formatDateDisplay(value)}</Text>
-        <CalendarIcon size={15} color="#5B4FD1" />
+    <View style={{ flex: 1 }}>
+      <FieldLabel text={label} />
+      <TouchableOpacity onPress={() => setShowNativePicker(true)} activeOpacity={0.85} style={fieldBox(t)}>
+        <Text style={{ flex: 1, fontSize: 14, fontWeight: "700", color: t.dark }} numberOfLines={1}>{formatDateDisplay(value)}</Text>
+        <CalendarIcon size={16} color={t.muted} />
       </TouchableOpacity>
 
       {showNativePicker && (
-<DateTimePicker
-  value={value}
-  mode="date"
-  display={Platform.OS === "ios" ? "spinner" : "default"}
-  onValueChange={(_event, selectedDate) => {
-    setShowNativePicker(false);
-    if (selectedDate) {
-      onChange(selectedDate);
-    }
-  }}
-  onDismiss={() => {
-    setShowNativePicker(false);
-  }}
-/>
+        <DateTimePicker
+          value={value}
+          mode="date"
+          display={Platform.OS === "ios" ? "spinner" : "default"}
+          onValueChange={(_event, selectedDate) => {
+            setShowNativePicker(false);
+            if (selectedDate) {
+              onChange(selectedDate);
+            }
+          }}
+          onDismiss={() => {
+            setShowNativePicker(false);
+          }}
+        />
       )}
     </View>
   );
@@ -153,13 +186,14 @@ const formatTime12 = (d: Date) => {
 };
 
 function TimePickerField({ label, value, onChange }: TimePickerFieldProps) {
+  const t = useBrand();
   const [showNativePicker, setShowNativePicker] = useState(false);
 
   if (Platform.OS === "web") {
     return (
-      <View className="flex-1">
-        <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">{label}</Text>
-        <View className="bg-brand-canvas border border-brand-border rounded-xl p-3 flex-row justify-between items-center">
+      <View style={{ flex: 1 }}>
+        <FieldLabel text={label} />
+        <View style={fieldBox(t)}>
           <input
             type="time"
             value={`${pad2(value.getHours())}:${pad2(value.getMinutes())}`}
@@ -176,9 +210,9 @@ function TimePickerField({ label, value, onChange }: TimePickerFieldProps) {
               border: "none",
               outline: "none",
               fontFamily: "inherit",
-              fontSize: "12px",
+              fontSize: "14px",
               fontWeight: "700",
-              color: "#1F1B3D",
+              color: t.dark,
               width: "100%",
               cursor: "pointer",
             }}
@@ -189,14 +223,11 @@ function TimePickerField({ label, value, onChange }: TimePickerFieldProps) {
   }
 
   return (
-    <View className="flex-1">
-      <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">{label}</Text>
-      <TouchableOpacity
-        onPress={() => setShowNativePicker(true)}
-        className="bg-brand-canvas border border-brand-border rounded-xl p-3 flex-row justify-between items-center"
-      >
-        <Text className="text-xs font-bold text-brand-dark">{formatTime12(value)}</Text>
-        <Clock size={15} color="#5B4FD1" />
+    <View style={{ flex: 1 }}>
+      <FieldLabel text={label} />
+      <TouchableOpacity onPress={() => setShowNativePicker(true)} activeOpacity={0.85} style={fieldBox(t)}>
+        <Text style={{ flex: 1, fontSize: 14, fontWeight: "700", color: t.dark }} numberOfLines={1}>{formatTime12(value)}</Text>
+        <Clock size={16} color={t.muted} />
       </TouchableOpacity>
 
       {showNativePicker && (
@@ -215,6 +246,7 @@ function TimePickerField({ label, value, onChange }: TimePickerFieldProps) {
     </View>
   );
 }
+
 
 export default function ApplyScreen({ route, navigation }: any) {
   const { isWebDesktop } = useResponsive();
@@ -251,6 +283,31 @@ export default function ApplyScreen({ route, navigation }: any) {
       alive = false;
     };
   }, []);
+  // Real leave balances + the leave categories of the company leave policy (null categories = policy off: own list)
+  type LeaveOpts = {
+    policyOn: boolean;
+    leaveEnabled: boolean;
+    balanceCl?: number; creditedCl?: number;
+    balanceSl?: number; creditedSl?: number;
+    balancePermissionHours?: number; allocatedPermissionHours?: number;
+    categories?: string[] | null;
+  };
+  const [leaveOpts, setLeaveOpts] = useState<LeaveOpts | null>(null);
+  const loadLeaveOpts = React.useCallback(async () => {
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/users/${encodeURIComponent(String(UserSession.empId || ""))}/leave-options`,
+        { cache: "no-store" }
+      );
+      if (res.ok) setLeaveOpts(await res.json());
+    } catch {
+      // offline: the tiles show "-" and the usual categories stay
+    }
+  }, []);
+  useEffect(() => {
+    loadLeaveOpts();
+  }, [loadLeaveOpts]);
+
   // Permission / OD flow switch. The server key permissionpunch.mode decides:
   //   MANUAL (default) = normal request form only, AUTO = Start / End punch instead of the form.
   const [punchMode, setPunchMode] = useState<"MANUAL" | "AUTO">("MANUAL");
@@ -327,13 +384,13 @@ useEffect(() => {
 
   // Expense State
   const [expenseCategory, setExpenseCategory] = useState("Travel & Client Lodging");
-  const [expenseAmount, setExpenseAmount] = useState("320.50");
+  const [expenseAmount, setExpenseAmount] = useState("");
   const [expenseDate, setExpenseDate] = useState<Date>(new Date());
   const [expenseDescription, setExpenseDescription] = useState("");
   const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([]);
 
   // Overtime State
-  const [otProject, setOtProject] = useState("PRJ-8092 • Core Banking Migration");
+  const [otProject, setOtProject] = useState("");
   const [otDate, setOtDate] = useState<Date>(new Date());
   // Overtime: pick start and end time, the hours are worked out automatically
   const [otStart, setOtStart] = useState<Date>(() => {
@@ -350,7 +407,7 @@ useEffect(() => {
   // Advance State
   const [advanceAmount, setAdvanceAmount] = useState("");
   const [advanceType, setAdvanceType] = useState("Salary Advance");
-  const [advanceReason, setAdvanceReason] = useState("Personal Requirements");
+  const [advanceReason, setAdvanceReason] = useState("");
   const [repaymentType, setRepaymentType] = useState("Monthly Deduction");
 
   // Modals & Submission
@@ -366,12 +423,22 @@ useEffect(() => {
   // Neither Permission nor Hourly OD hides the request form.
 // Both require submitting the form first so the admin can approve.
 const autoPunchHere = false;
-  const leaveOptions = [
-    "Annual / Paid Vacation (EL)",
-    "Casual Leave (CL)",
-    "Sick / Medical Leave (SL)",
-    "On Duty / Client Visit (OD)",
-  ];
+  // Company leave policy on: only its categories (CL / SL; EL is taken from SL). Off: the usual list.
+  const leaveOptions: string[] =
+    leaveOpts?.policyOn && Array.isArray(leaveOpts.categories) && leaveOpts.categories.length > 0
+      ? leaveOpts.categories
+      : [
+          "Annual / Paid Vacation (EL)",
+          "Casual Leave (CL)",
+          "Sick / Medical Leave (SL)",
+          "On Duty / Client Visit (OD)",
+        ];
+  // the chosen category is no longer offered (policy switched on): fall back to the first one
+  useEffect(() => {
+    if (!leaveOptions.includes(leaveCategory)) setLeaveCategory(leaveOptions[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leaveOpts]);
+  const fmtBal = (v?: number) => (v == null || isNaN(Number(v)) ? "-" : String(Number(Number(v).toFixed(2))));
 
   const expenseOptions = [
     "Travel & Client Lodging",
@@ -393,7 +460,14 @@ const autoPunchHere = false;
     "Single Bullet Repayment (Next Payroll)",
   ];
 
-  const formatDateIso = (date: Date) => date.toISOString().split("T")[0];
+  // Local calendar date (yyyy-MM-dd). Not toISOString(): that is the UTC date, one day early in IST
+  // for a date picked on the website (local midnight) or a request made between 00:00 and 05:30.
+  const formatDateIso = (date: Date) => {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  };
 
   const formatFileSize = (bytes?: number) => {
     if (!bytes) return "";
@@ -404,8 +478,10 @@ const autoPunchHere = false;
   const calculateLeaveDays = () => {
     if (requestType === "HALF_DAY") return 0.5;
     if (requestType === "PERMISSION" || (requestType === "OD" && odMode === "HOURLY")) return 0;
-    const diffTime = Math.abs(toDate.getTime() - fromDate.getTime());
-    return Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1);
+    // calendar days only: the pickers can carry a time of day (14:00 today -> today = 1 day, not 2)
+    const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const diffDays = Math.round(Math.abs(dayStart(toDate) - dayStart(fromDate)) / (1000 * 60 * 60 * 24));
+    return Math.max(1, diffDays + 1);
   };
 
 const [submittingOt, setSubmittingOt] = useState(false);
@@ -421,6 +497,11 @@ const handleSubmitOvertime = async () => {
     if (!otDate) {
       const msg = "Please select the overtime date.";
       Platform.OS === "web" ? window.alert(msg) : Alert.alert("Missing Date", msg);
+      return;
+    }
+    if (!otProject.trim()) {
+      const msg = "Please enter the project / reason for the overtime.";
+      Platform.OS === "web" ? window.alert(msg) : Alert.alert("Missing Reason", msg);
       return;
     }
 
@@ -449,7 +530,7 @@ const handleSubmitOvertime = async () => {
         overtimeDate: formattedDate,
         hours: hours,
         timeSlot: otSlotText,   // saved in overtime_requests.time_slot
-        reason: `${otProject?.trim() || "Project Overtime Work"} [OT Slot: ${otSlotText} • ${otHoursPicked}h]`,
+        reason: `${otProject.trim()} [OT Slot: ${otSlotText} • ${otHoursPicked}h]`,
       };
 
       const res = await fetch(`${API_BASE_URL}/users/${UserSession.empId}/overtime`, {
@@ -588,6 +669,12 @@ const handleSubmitLeave = async () => {
     Platform.OS === "web" ? window.alert(msg) : Alert.alert("Invalid Time", msg);
     return;
   }
+  // full-day leave / OD: "To" can't be before "From"
+  if (requestType !== "HALF_DAY" && requestType !== "PERMISSION" && !isOdHourly && formatDateIso(toDate) < formatDateIso(fromDate)) {
+    const msg = "The 'To' date is before the 'From' date. Please check the dates.";
+    Platform.OS === "web" ? window.alert(msg) : Alert.alert("Check the dates", msg);
+    return;
+  }
   if (!reason.trim()) {
     const msg = "Please enter a reason or handover note.";
     Platform.OS === "web" ? window.alert(msg) : Alert.alert("Required", msg);
@@ -655,7 +742,11 @@ const handleSubmitLeave = async () => {
       throw new Error(data.error || "Submission failed");
     }
   } catch (err: any) {
-    Alert.alert("Error", err.message || "Could not submit request to server.");
+    // Alert.alert does nothing on the website
+    const msg = err.message || "Could not submit request to server.";
+    // the server refuses a second request for dates that already have one
+    const title = /already applied/i.test(msg) ? "Already applied" : "Error";
+    Platform.OS === "web" ? window.alert(msg) : Alert.alert(title, msg);
   } finally {
     setSubmitting(false);
   }
@@ -688,14 +779,16 @@ const handleSubmitLeave = async () => {
           const blob: Blob = (bill as any).file ?? (await (await fetch(bill.uri)).blob());
           form.append("file", blob, name);
         } else {
-          form.append("file", { uri: bill.uri, name, type: bill.mimeType || "application/octet-stream" } as any);
+          form.append("file", nativeFilePart(bill.uri, name, bill.mimeType));
         }
       }
       const fileName = attachedFiles[0].name || "bill";
 
       let res = await fetch(`${API_BASE_URL}/users/${UserSession.empId}/expense-with-bill`, { method: "POST", body: form });
+      let billsUploaded = true;
       if (res.status === 404 || res.status === 405) {
-        // older server: the claim without the file (as before)
+        // older server: the claim without the files (only the first file's name is sent); the employee is told below
+        billsUploaded = false;
         res = await fetch(`${API_BASE_URL}/users/${UserSession.empId}/expense`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -710,11 +803,15 @@ const handleSubmitLeave = async () => {
       }
 
       if (res.ok) {
-        const msg = attachedFiles.length === 1
-          ? "Expense claim submitted with the bill."
-          : `Expense claim submitted with ${attachedFiles.length} bills.`;
-        Platform.OS === "web" ? window.alert(msg) : Alert.alert("Success", msg);
+        const msg = !billsUploaded
+          ? `Expense claim submitted, but the server could not take the ${attachedFiles.length === 1 ? "bill" : `${attachedFiles.length} bills`}. Please give the ${attachedFiles.length === 1 ? "bill" : "bills"} to HR / accounts.`
+          : attachedFiles.length === 1
+            ? "Expense claim submitted with the bill."
+            : `Expense claim submitted with ${attachedFiles.length} bills.`;
+        const title = billsUploaded ? "Success" : "Submitted without bills";
+        Platform.OS === "web" ? window.alert(msg) : Alert.alert(title, msg);
         setExpenseDescription("");
+        setExpenseAmount("");
         setAttachedFiles([]);
       } else {
         const j = await res.json().catch(() => ({}));
@@ -749,6 +846,11 @@ const handleSubmitAdvance = async () => {
       Platform.OS === "web" ? window.alert(msg) : Alert.alert("Above your limit", msg);
       return;
     }
+    if (!advanceReason.trim()) {
+      const msg = "Please enter the reason for the advance.";
+      Platform.OS === "web" ? window.alert(msg) : Alert.alert("Missing Reason", msg);
+      return;
+    }
 
     try {
       setSubmitting(true);
@@ -763,7 +865,7 @@ const handleSubmitAdvance = async () => {
         },
         body: JSON.stringify({
           amount: cleanAmt,
-          reason: advanceReason?.trim() || "Salary Advance Request",
+          reason: advanceReason.trim(),
           advanceType: advanceType || "Emergency",
           repaymentType: repaymentType || "Full Next Month"
         })
@@ -795,911 +897,750 @@ const handleSubmitAdvance = async () => {
     }
   };
 
-  return (
-     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-    <ScreenContainer webMaxWidth={960} webHeader={<WebPageHeader title="Unified Request" subtitle="Submit leaves, reimbursement claims, overtime or advances" onBack={() => (navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate("Home"))}><Badge label={String(CURRENT_EMP_ID)} /></WebPageHeader>}>
-      {/* 1. Header */}
-      {!isWebDesktop && (
-      <View className="mb-4">
-        <View className="flex-row items-center justify-between">
-          <View className="flex-row items-center">
-            <WebBackButton />
-            <Text className="text-2xl font-black text-brand-dark tracking-tight">
-              Unified Request
-            </Text>
-          </View>
-          <View className="bg-brand-cardTint px-2.5 py-1 rounded-full border border-brand-primary/20">
-            <Text className="text-[10px] font-black text-brand-primary uppercase tracking-wider">
-              {CURRENT_EMP_ID}
-            </Text>
-          </View>
+  // ---------------------------------------------------------------- look (TL finish, company theme)
+  const t = useBrand();
+  const f = finish(t);
+  const { contentPadding } = useTabBarSpace();
+  const goBack = () => (navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate("Home"));
+
+  const GOOD = { bg: "#E4F6EC", fg: "#1B7A4A" };
+  const WAIT = { bg: "#FEF2D9", fg: "#9A6200" };
+  const BAD = { bg: "#FDE9E8", fg: "#C2352C" };
+
+  const card = [{ backgroundColor: t.card, borderRadius: RADIUS.card }, f.card];
+  const inputBox = {
+    minHeight: 50,
+    borderRadius: 16,
+    backgroundColor: t.canvas,
+    borderWidth: 1,
+    borderColor: f.hairline,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    fontSize: 14,
+    fontWeight: "600" as const,
+    color: t.dark,
+    fontFamily: fontFamilyFor(t.font, "600"),
+  };
+  const inputOff = { opacity: 0.55 };
+
+  const sectionTitle = (title: string, right?: string) => (
+    <View className="flex-row items-center justify-between" style={{ paddingHorizontal: 6, marginTop: 22, marginBottom: 12 }}>
+      <Text style={{ fontSize: 20, lineHeight: 26, fontWeight: "800", letterSpacing: -0.4, color: t.dark }}>{title}</Text>
+      {right ? <Text style={{ fontSize: 12.5, fontWeight: "600", color: t.low }}>{right}</Text> : null}
+    </View>
+  );
+
+  const fieldLabel = (text: string) => <FieldLabel text={text} />;
+
+  const selectField = (Icon: any, text: string, onPress: () => void, disabled = false) => (
+    <TouchableOpacity onPress={onPress} disabled={disabled} activeOpacity={0.85} style={fieldBox(t, disabled)}>
+      {Icon ? (
+        <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: t.card, borderWidth: 1, borderColor: f.hairline, alignItems: "center", justifyContent: "center" }}>
+          <Icon size={16} color={t.primary} />
         </View>
-        <Text className="text-xs font-bold text-brand-muted mt-0.5">
-          Submit leaves, reimbursement claims, overtime or advances
-        </Text>
+      ) : null}
+      <Text style={{ flex: 1, fontSize: 14, fontWeight: "700", color: t.dark }} numberOfLines={1}>{text}</Text>
+      <ChevronDown size={16} color={t.muted} />
+    </TouchableOpacity>
+  );
+
+  // short values sit on the right; long ones (hours + time slot) go on their own line below the label
+  const sumStrip = (label: string, value: string, bad = false) => {
+    const fg = bad ? BAD.fg : t.primaryDark;
+    const long = value.length > 20;
+    return (
+      <View
+        className={long ? undefined : "flex-row items-center justify-between"}
+        style={{ gap: long ? 2 : 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: bad ? BAD.bg : t.cardTint }}
+      >
+        <Text style={{ fontSize: 12.5, fontWeight: "700", color: fg }} numberOfLines={1}>{label}</Text>
+        <Text style={{ flexShrink: 1, textAlign: long ? "left" : "right", fontSize: 14, fontWeight: "800", color: fg }}>{value}</Text>
       </View>
-      )}
+    );
+  };
+  const amountStyle = (filled: boolean) =>
+    filled
+      ? { fontSize: 17, fontWeight: "800" as const, color: t.primary, fontFamily: fontFamilyFor(t.font, "800") }
+      : null;
+  const empIdText = String(UserSession.empId || CURRENT_EMP_ID || "");
 
-      {/* 2. Four-Tab Switcher */}
-      <View className="flex-row bg-brand-cardTint/70 p-1.5 rounded-2xl mb-5 border border-brand-border">
-        {[
-          { id: "leave", label: "Leave", icon: CalendarIcon },
-          { id: "expense", label: "Expense", icon: FileText },
-          { id: "overtime", label: "Overtime", icon: Clock },
-          { id: "advance", label: "Advance", icon: Wallet },
-          { id: "wfh", label: "WFH", icon: Home },
-          { id: "weekoff", label: "Week off", icon: CalendarOff },
-        ]
-          .filter((tab) => tab.id !== "wfh" || wfhVisible)
-          .filter((tab) => tab.id !== "weekoff" || weekOffVisible)
-          .map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <TouchableOpacity
-              key={tab.id}
-              onPress={() => setActiveTab(tab.id as any)}
-              className={`flex-1 py-2 rounded-xl items-center justify-center ${
-                isActive ? "bg-brand-primary shadow-xs" : ""
-              }`}
-            >
-              <Icon size={14} color={isActive ? "#FFFFFF" : "#7A76A6"} />
-              <Text
-                numberOfLines={1}
-                className={`text-[10px] font-black mt-1 ${
-                  isActive ? "text-white" : "text-brand-muted"
-                }`}
-              >
-                {tab.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+  const twoChoice = (items: { key: string; title: string; sub: string }[], value: string, onPick: (k: any) => void) => (
+    <View className="flex-row" style={{ gap: 10 }}>
+      {items.map((it) => {
+        const on = value === it.key;
+        return (
+          <TouchableOpacity
+            key={it.key}
+            onPress={() => onPick(it.key)}
+            activeOpacity={0.85}
+            style={{
+              flex: 1, alignItems: "center", paddingVertical: 12, paddingHorizontal: 8, borderRadius: 16,
+              backgroundColor: on ? t.cardTint : t.canvas, borderWidth: on ? 1.5 : 1, borderColor: on ? t.primary : f.hairline,
+            }}
+          >
+            <Text style={{ fontSize: 13.5, fontWeight: "700", color: on ? t.primary : t.dark }}>{it.title}</Text>
+            <Text style={{ fontSize: 11.5, fontWeight: "600", color: t.low, marginTop: 1 }}>{it.sub}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+
+  // bottom sheet on phones, centred card on the website (plain render function: no remount on each render)
+  const sheet = (visible: boolean, onClose: () => void, title: string, sub: string, children: React.ReactNode) => (
+    <Modal visible={visible} transparent animationType={isWebDesktop ? "fade" : "slide"} onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: "rgba(14,18,44,0.55)", justifyContent: isWebDesktop ? "center" : "flex-end", alignItems: "center", paddingHorizontal: isWebDesktop ? 16 : 0 }}>
+        <TouchableOpacity activeOpacity={1} onPress={onClose} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} accessibilityLabel="Close" />
+        <View
+          style={{
+            width: "100%", maxWidth: isWebDesktop ? 440 : undefined, maxHeight: "85%",
+            backgroundColor: t.card, borderRadius: isWebDesktop ? 28 : undefined, borderTopLeftRadius: 30, borderTopRightRadius: 30,
+            paddingTop: isWebDesktop ? 22 : 12, paddingHorizontal: 20, paddingBottom: isWebDesktop ? 22 : 30,
+          }}
+        >
+          {!isWebDesktop ? <View style={{ width: 42, height: 5, borderRadius: 999, backgroundColor: t.border, alignSelf: "center", marginBottom: 14 }} /> : null}
+          <Text style={{ fontSize: 18, fontWeight: "800", color: t.dark }}>{title}</Text>
+          {sub ? <Text style={{ fontSize: 12.5, fontWeight: "600", color: t.low, marginTop: 3 }}>{sub}</Text> : null}
+          <ScrollView showsVerticalScrollIndicator={false} style={{ flexGrow: 0, marginTop: 4 }} contentContainerStyle={{ paddingBottom: 4 }}>
+            {children}
+          </ScrollView>
+        </View>
       </View>
+    </Modal>
+  );
 
-      {/* ========================================================================= */}
-      {/* TAB 1: LEAVE / HALF DAY / PERMISSION                                      */}
-      {/* ========================================================================= */}
-      {activeTab === "leave" && (
-        <View className="mb-4">
-          {/* Balance Cards */}
-          <View className="bg-white border border-brand-border rounded-2xl p-4 mb-4 shadow-xs">
-            <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-2">
-              Available Leave Balances
-            </Text>
-            <View className="flex-row justify-between">
-              <View className="flex-1 bg-[#E7FAEE] rounded-xl p-2.5 items-center mr-2">
-                <Text className="text-sm font-black text-[#1FAE5C]">14/18</Text>
-                <Text className="text-[9.5px] font-bold text-[#1FAE5C] mt-0.5">Earned</Text>
-              </View>
-              <View className="flex-1 bg-[#FEF2D9] rounded-xl p-2.5 items-center mr-2">
-                <Text className="text-sm font-black text-[#D08A0C]">4/8</Text>
-                <Text className="text-[9.5px] font-bold text-[#D08A0C] mt-0.5">Sick</Text>
-              </View>
-              <View className="flex-1 bg-[#FDE9E8] rounded-xl p-2.5 items-center">
-                <Text className="text-sm font-black text-[#E4453C]">6/6</Text>
-                <Text className="text-[9.5px] font-bold text-[#E4453C] mt-0.5">Casual</Text>
-              </View>
-            </View>
-          </View>
+  const choice = (key: string, title: string, selected: boolean, onPress: () => void, Icon?: any, sub?: string) => (
+    <TouchableOpacity
+      key={key}
+      onPress={onPress}
+      activeOpacity={0.85}
+      className="flex-row items-center"
+      style={{
+        gap: 12, padding: Icon ? 14 : 15, borderRadius: 18, marginTop: 10,
+        backgroundColor: selected ? "#F7F8FE" : t.card, borderWidth: selected ? 1.5 : 1, borderColor: selected ? t.primary : f.hairline,
+      }}
+    >
+      {Icon ? <IconTile Icon={Icon} size={44} /> : null}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: 14.5, fontWeight: "700", color: t.dark }}>{title}</Text>
+        {sub ? <Text style={{ fontSize: 12, fontWeight: "600", color: t.low, marginTop: 1 }}>{sub}</Text> : null}
+      </View>
+      <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: selected ? 7 : 2, borderColor: selected ? t.primary : t.border }} />
+    </TouchableOpacity>
+  );
 
-          {/* Form */}
-          <View className="bg-white border border-brand-border rounded-2xl p-4 shadow-xs mb-8">
-            <View className="mb-3">
-              <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
-                Request Type
-              </Text>
-              <TouchableOpacity
-                onPress={() => setShowRequestTypeModal(true)}
-                className="bg-brand-canvas border border-brand-border rounded-xl p-3 flex-row justify-between items-center"
-              >
-                <Text className="text-xs font-bold text-brand-dark">
-                  {requestType === "LEAVE"
-                    ? "Full / Multi-Day Leave"
-                    : requestType === "HALF_DAY"
-                    ? "Half Day Leave"
-                    : requestType === "OD"
-                    ? "On Duty (OD) - Full Day or Hourly"
-                    : "Short Permission (Hourly)"}
-                </Text>
-                <ChevronDown size={16} color="#7A76A6" />
+  // ---------------- request types (float over the header on phones)
+  const TYPES = [
+    { id: "leave", label: "Leave", icon: CalendarIcon },
+    { id: "expense", label: "Expense", icon: FileText },
+    { id: "overtime", label: "Overtime", icon: Clock },
+    { id: "advance", label: "Advance", icon: Wallet },
+    { id: "wfh", label: "WFH", icon: Home },
+    { id: "weekoff", label: "Week off", icon: CalendarOff },
+  ]
+    .filter((tab) => tab.id !== "wfh" || wfhVisible)
+    .filter((tab) => tab.id !== "weekoff" || weekOffVisible);
+
+  const typePicker = (
+    <View style={[{ padding: 6, borderRadius: 30, backgroundColor: "rgba(255,255,255,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.75)" }, f.float]}>
+      <View style={{ backgroundColor: t.card, borderRadius: 24, borderWidth: 1, borderColor: f.hairline, paddingTop: 14, paddingHorizontal: 8, paddingBottom: 12 }}>
+        <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 1.1, textTransform: "uppercase", color: t.low, paddingHorizontal: 8, marginBottom: 10 }}>What do you need?</Text>
+        <View className="flex-row">
+          {TYPES.map((tab) => {
+            const Icon = tab.icon;
+            const on = activeTab === tab.id;
+            return (
+              <TouchableOpacity key={tab.id} onPress={() => setActiveTab(tab.id as any)} activeOpacity={0.85} style={{ flex: 1, alignItems: "center", gap: 6 }} accessibilityState={{ selected: on }}>
+                {on ? (
+                  <LinearGradient colors={[t.primary, t.primaryDark]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={[{ width: 46, height: 46, borderRadius: RADIUS.tile, alignItems: "center", justifyContent: "center" }, f.primaryGlow]}>
+                    <Icon size={20} color="#FFFFFF" />
+                  </LinearGradient>
+                ) : (
+                  <IconTile Icon={Icon} size={46} />
+                )}
+                <Text style={{ fontSize: 11, fontWeight: "700", color: on ? t.dark : t.muted }} numberOfLines={1}>{tab.label}</Text>
               </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+    </View>
+  );
+
+  // ---------------- leave
+  const ratio = (a: any, b: any) => {
+    const x = Number(a), y = Number(b);
+    return y > 0 && isFinite(x) ? Math.max(0, Math.min(1, x / y)) : 0;
+  };
+  const balanceTile = (value: string, total: string, label: string, tone: { bg: string; fg: string }, pct: number) => (
+    <View style={{ flex: 1, minWidth: 0, backgroundColor: tone.bg, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 10 }}>
+      <Text style={{ fontSize: 20, fontWeight: "800", letterSpacing: -0.2, color: tone.fg }} numberOfLines={1}>
+        {value}
+        <Text style={{ fontSize: 12, fontWeight: "700", color: tone.fg, opacity: 0.6 }}>/{total}</Text>
+      </Text>
+      <Text style={{ fontSize: 11.5, fontWeight: "700", color: tone.fg, marginTop: 2 }} numberOfLines={1}>{label}</Text>
+      <View style={{ height: 5, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.7)", marginTop: 9, overflow: "hidden" }}>
+        <View style={{ width: `${pct * 100}%`, height: "100%", borderRadius: 999, backgroundColor: tone.fg }} />
+      </View>
+    </View>
+  );
+
+  const requestTypeLabel =
+    requestType === "LEAVE"
+      ? "Full / multi-day leave"
+      : requestType === "HALF_DAY"
+      ? "Half day leave"
+      : requestType === "OD"
+      ? "On Duty (OD) · full day or hourly"
+      : "Short permission (hourly)";
+  const requestTypeIcon = requestType === "HALF_DAY" ? Sun : requestType === "OD" ? Briefcase : requestType === "PERMISSION" ? Hourglass : CalendarIcon;
+
+  const leaveTab = (
+    <View>
+      {sectionTitle("Your balance", "This year")}
+      <View style={[card, { padding: 14 }]}>
+        <View className="flex-row" style={{ gap: 10 }}>
+          {balanceTile(fmtBal(leaveOpts?.balanceCl), fmtBal(leaveOpts?.creditedCl), "Casual (CL)", BAD, ratio(leaveOpts?.balanceCl, leaveOpts?.creditedCl))}
+          {balanceTile(fmtBal(leaveOpts?.balanceSl), fmtBal(leaveOpts?.creditedSl), "Sick (SL)", WAIT, ratio(leaveOpts?.balanceSl, leaveOpts?.creditedSl))}
+          {balanceTile(fmtBal(leaveOpts?.balancePermissionHours), `${fmtBal(leaveOpts?.allocatedPermissionHours)}h`, "Permission", GOOD, ratio(leaveOpts?.balancePermissionHours, leaveOpts?.allocatedPermissionHours))}
+        </View>
+        {leaveOpts?.policyOn && !leaveOpts.leaveEnabled ? (
+          <Text style={{ fontSize: 12, lineHeight: 17, fontWeight: "700", color: "#B45309", marginTop: 12, paddingHorizontal: 2 }}>
+            Paid leave is not active for you yet. Leave applied now is Loss of Pay until your admin enables it.
+          </Text>
+        ) : null}
+        {!leaveOpts?.policyOn ? (
+          <Text style={{ fontSize: 11.5, fontWeight: "600", color: t.low, marginTop: 12, paddingHorizontal: 2 }}>Earned leave (EL) is taken from your SL balance.</Text>
+        ) : null}
+      </View>
+
+      {sectionTitle("New request")}
+      <View style={[card, { padding: 16, gap: 14 }]}>
+        <View>
+          {fieldLabel("Request type")}
+          {selectField(requestTypeIcon, requestTypeLabel, () => setShowRequestTypeModal(true))}
+        </View>
+
+        {/* category for full or half day leave */}
+        {requestType !== "PERMISSION" && requestType !== "OD" ? (
+          <View>
+            {fieldLabel("Leave category")}
+            {selectField(Tag, leaveCategory, () => setShowLeaveCategoryModal(true))}
+          </View>
+        ) : null}
+
+        {/* On Duty: full day(s) for travel, or hours for a local visit */}
+        {requestType === "OD" ? (
+          <View>
+            {fieldLabel("On duty for")}
+            {twoChoice(
+              [
+                { key: "FULL", title: "Full day(s)", sub: "Travel / multiple places" },
+                { key: "HOURLY", title: "Hourly", sub: "Local visit, 1-2 hrs" },
+              ],
+              odMode,
+              setOdMode
+            )}
+          </View>
+        ) : null}
+
+        {/* punch card for Permission or Hourly OD when the feature is in AUTO mode */}
+        {punchMode === "AUTO" && (requestType === "PERMISSION" || (requestType === "OD" && odMode === "HOURLY")) ? (
+          <Permissionpunchcard kind={requestType} />
+        ) : null}
+
+        {/* full day leave (also full-day OD) */}
+        {requestType === "LEAVE" || (requestType === "OD" && odMode === "FULL") ? (
+          <View style={{ gap: 12 }}>
+            <View className="flex-row" style={{ gap: 10 }}>
+              <DatePickerField label="From date" value={fromDate} onChange={setFromDate} />
+              <DatePickerField label="To date" value={toDate} onChange={setToDate} />
             </View>
+            {sumStrip("Total duration", `${calculateLeaveDays()} working days`)}
+          </View>
+        ) : null}
 
-            {/* Category selection for Full or Half Day Leave */}
-            {requestType !== "PERMISSION" && requestType !== "OD" && (
-              <View className="mb-3">
-                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
-                  Leave Category
-                </Text>
-                <TouchableOpacity
-                  onPress={() => setShowLeaveCategoryModal(true)}
-                  className="bg-brand-canvas border border-brand-border rounded-xl p-3 flex-row justify-between items-center"
-                >
-                  <Text className="text-xs font-bold text-brand-dark">{leaveCategory}</Text>
-                  <ChevronDown size={16} color="#7A76A6" />
-                </TouchableOpacity>
-              </View>
-            )}
+        {/* half day leave */}
+        {requestType === "HALF_DAY" ? (
+          <View style={{ gap: 12 }}>
+            <DatePickerField label="Leave date" value={halfDayDate} onChange={setHalfDayDate} />
+            <View>
+              {fieldLabel("Select session")}
+              {twoChoice(
+                [
+                  { key: "FIRST_HALF", title: "First half", sub: "Morning session" },
+                  { key: "SECOND_HALF", title: "Second half", sub: "Afternoon session" },
+                ],
+                halfDaySession,
+                setHalfDaySession
+              )}
+            </View>
+            {sumStrip("Total duration", "0.5 working day")}
+          </View>
+        ) : null}
 
-            {/* On Duty: choose full day(s) for travel, or hours for a local visit */}
-            {requestType === "OD" && (
-              <View className="mb-3">
-                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
-                  On Duty For
-                </Text>
-                <View className="flex-row">
-                  <TouchableOpacity
-                    onPress={() => setOdMode("FULL")}
-                    className={`flex-1 py-3 px-2 rounded-xl mr-2 border items-center ${
-                      odMode === "FULL" ? "bg-brand-cardTint border-brand-primary" : "bg-brand-canvas border-brand-border"
-                    }`}
-                  >
-                    <Text className={`text-xs font-bold ${odMode === "FULL" ? "text-brand-primary" : "text-brand-dark"}`}>
-                      Full Day(s)
-                    </Text>
-                    <Text className="text-[9.5px] text-brand-muted mt-0.5">Travel / multiple places</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => setOdMode("HOURLY")}
-                    className={`flex-1 py-3 px-2 rounded-xl border items-center ${
-                      odMode === "HOURLY" ? "bg-brand-cardTint border-brand-primary" : "bg-brand-canvas border-brand-border"
-                    }`}
-                  >
-                    <Text className={`text-xs font-bold ${odMode === "HOURLY" ? "text-brand-primary" : "text-brand-dark"}`}>
-                      Hourly
-                    </Text>
-                    <Text className="text-[9.5px] text-brand-muted mt-0.5">Local visit, 1-2 hrs</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
+        {/* hourly OD: start and end time, hours are calculated */}
+        {requestType === "OD" && odMode === "HOURLY" && !autoPunchHere ? (
+          <View style={{ gap: 12 }}>
+            <DatePickerField label="OD date" value={permDate} onChange={setPermDate} />
+            <View className="flex-row" style={{ gap: 10 }}>
+              <TimePickerField label="From time" value={odStart} onChange={setOdStart} />
+              <TimePickerField label="To time" value={odEnd} onChange={setOdEnd} />
+            </View>
+            {odMinutesPicked > 0 && odMinutesPicked <= 720
+              ? sumStrip("OD hours (auto)", `${formatHoursLabel(odMinutesPicked)} · ${odSlotText}`)
+              : sumStrip("OD hours (auto)", "End time must be after start", true)}
+          </View>
+        ) : null}
 
-            {/* Show punch card for Permission or Hourly OD if the feature is in AUTO mode */}
-{punchMode === "AUTO" && (requestType === "PERMISSION" || (requestType === "OD" && odMode === "HOURLY")) && (
-  <View className="mb-4">
-    <Permissionpunchcard kind={requestType} />
-  </View>
-)}
+        {/* permission: start and end time, hours are calculated */}
+        {requestType === "PERMISSION" && !autoPunchHere ? (
+          <View style={{ gap: 12 }}>
+            <DatePickerField label="Permission date" value={permDate} onChange={setPermDate} />
+            <View className="flex-row" style={{ gap: 10 }}>
+              <TimePickerField label="From time" value={permStart} onChange={setPermStart} />
+              <TimePickerField label="To time" value={permEnd} onChange={setPermEnd} />
+            </View>
+            {permValid
+              ? sumStrip("Permission hours (auto)", `${formatHoursLabel(permMinutes)} · ${permSlotText}`)
+              : sumStrip("Permission hours (auto)", permMinutes > PERM_MAX_MIN ? `Max ${PERM_MAX_MIN / 60} hours allowed` : "End time must be after start", true)}
+          </View>
+        ) : null}
 
-            {/* CASE 1: FULL DAY LEAVE (also full-day OD) */}
-            {(requestType === "LEAVE" || (requestType === "OD" && odMode === "FULL")) && (
-              <View className="mb-3">
-                <View className="flex-row mb-2">
-                  <View className="flex-1 mr-2">
-                    <DatePickerField label="From Date" value={fromDate} onChange={setFromDate} />
-                  </View>
-                  <View className="flex-1">
-                    <DatePickerField label="To Date" value={toDate} onChange={setToDate} />
-                  </View>
-                </View>
-                <View className="bg-brand-cardTint rounded-xl p-2.5 flex-row justify-between items-center">
-                  <Text className="text-[11px] font-bold text-brand-muted">Total Duration</Text>
-                  <Text className="text-xs font-black text-brand-primary">
-                    {calculateLeaveDays()} Working Days
-                  </Text>
-                </View>
-              </View>
-            )}
-
-            {/* CASE 2: HALF DAY LEAVE */}
-            {requestType === "HALF_DAY" && (
-              <View className="mb-3">
-                <View className="mb-3">
-                  <DatePickerField
-                    label="Leave Date"
-                    value={halfDayDate}
-                    onChange={setHalfDayDate}
-                  />
-                </View>
-
-                {/* First Half / Second Half Selection */}
-                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
-                  Select Session
-                </Text>
-                <View className="flex-row mb-3">
-                  <TouchableOpacity
-                    onPress={() => setHalfDaySession("FIRST_HALF")}
-                    className={`flex-1 py-3 px-2 rounded-xl mr-2 border items-center ${
-                      halfDaySession === "FIRST_HALF"
-                        ? "bg-brand-cardTint border-brand-primary"
-                        : "bg-brand-canvas border-brand-border"
-                    }`}
-                  >
-                    <Text
-                      className={`text-xs font-bold ${
-                        halfDaySession === "FIRST_HALF" ? "text-brand-primary" : "text-brand-dark"
-                      }`}
-                    >
-                      First Half
-                    </Text>
-                    <Text className="text-[9.5px] text-brand-muted mt-0.5">Morning Session</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    onPress={() => setHalfDaySession("SECOND_HALF")}
-                    className={`flex-1 py-3 px-2 rounded-xl border items-center ${
-                      halfDaySession === "SECOND_HALF"
-                        ? "bg-brand-cardTint border-brand-primary"
-                        : "bg-brand-canvas border-brand-border"
-                    }`}
-                  >
-                    <Text
-                      className={`text-xs font-bold ${
-                        halfDaySession === "SECOND_HALF" ? "text-brand-primary" : "text-brand-dark"
-                      }`}
-                    >
-                      Second Half
-                    </Text>
-                    <Text className="text-[9.5px] text-brand-muted mt-0.5">Afternoon Session</Text>
-                  </TouchableOpacity>
-                </View>
-
-                <View className="bg-brand-cardTint rounded-xl p-2.5 flex-row justify-between items-center">
-                  <Text className="text-[11px] font-bold text-brand-muted">Total Duration</Text>
-                  <Text className="text-xs font-black text-brand-primary">0.5 Working Day</Text>
-                </View>
-              </View>
-            )}
-
-            {/* CASE 3a: HOURLY OD - pick start and end time, hours are calculated */}
-            {requestType === "OD" && odMode === "HOURLY" && !autoPunchHere && (
-              <View className="mb-3">
-                <View className="mb-2">
-                  <DatePickerField label="OD Date" value={permDate} onChange={setPermDate} />
-                </View>
-                <View className="flex-row mb-2">
-                  <View className="flex-1 mr-2">
-                    <TimePickerField label="From Time" value={odStart} onChange={setOdStart} />
-                  </View>
-                  <View className="flex-1">
-                    <TimePickerField label="To Time" value={odEnd} onChange={setOdEnd} />
-                  </View>
-                </View>
-                <View className="bg-brand-cardTint rounded-xl p-2.5 flex-row justify-between items-center">
-                  <Text className="text-[11px] font-bold text-brand-muted">OD Hours (auto)</Text>
-                  <Text
-                    className={`text-xs font-black ${
-                      odMinutesPicked > 0 && odMinutesPicked <= 720 ? "text-brand-primary" : "text-[#E4453C]"
-                    }`}
-                  >
-                    {odMinutesPicked > 0 && odMinutesPicked <= 720
-                      ? `${formatHoursLabel(odMinutesPicked)}  •  ${odSlotText}`
-                      : "End time must be after start"}
-                  </Text>
-                </View>
-              </View>
-            )}
-
-            {/* CASE 3b: PERMISSION - pick start and end time, hours are calculated */}
-            {requestType === "PERMISSION" && !autoPunchHere && (
-              <View className="mb-3">
-                <View className="mb-2">
-                  <DatePickerField label="Permission Date" value={permDate} onChange={setPermDate} />
-                </View>
-                <View className="flex-row mb-2">
-                  <View className="flex-1 mr-2">
-                    <TimePickerField label="From Time" value={permStart} onChange={setPermStart} />
-                  </View>
-                  <View className="flex-1">
-                    <TimePickerField label="To Time" value={permEnd} onChange={setPermEnd} />
-                  </View>
-                </View>
-                <View className="bg-brand-cardTint rounded-xl p-2.5 flex-row justify-between items-center">
-                  <Text className="text-[11px] font-bold text-brand-muted">Permission Hours (auto)</Text>
-                  <Text className={`text-xs font-black ${permValid ? "text-brand-primary" : "text-[#E4453C]"}`}>
-                    {permValid
-                      ? `${formatHoursLabel(permMinutes)}  •  ${permSlotText}`
-                      : permMinutes > PERM_MAX_MIN
-                      ? `Max ${PERM_MAX_MIN / 60} hours allowed`
-                      : "End time must be after start"}
-                  </Text>
-                </View>
-              </View>
-            )}
-
-            {!autoPunchHere && (<>
-            <View className="mb-4">
-              <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
-                Reason / Handover Note
-              </Text>
+        {!autoPunchHere ? (
+          <>
+            <View>
+              {fieldLabel("Reason / handover note")}
               <TextInput
                 value={reason}
                 onChangeText={setReason}
                 multiline
                 numberOfLines={3}
                 placeholder="Provide reason or team handover details..."
-                placeholderTextColor="#A6A2CE"
-                className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-medium text-brand-dark min-h-[75px]"
+                placeholderTextColor={t.low}
+                style={[inputBox, { minHeight: 86, textAlignVertical: "top" }]}
               />
             </View>
+            <PillButton label="Submit leave request" Icon={Send} busy={submitting} onPress={handleSubmitLeave} style={{ marginTop: 2 }} />
+          </>
+        ) : null}
+      </View>
+    </View>
+  );
 
-            <TouchableOpacity
-              onPress={handleSubmitLeave}
-              disabled={submitting}
-              className="bg-brand-primary rounded-xl py-3.5 items-center active:opacity-90 shadow-sm"
-            >
-              {submitting ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Text className="text-white font-black text-xs uppercase tracking-wider">
-                  Submit Leave Request
-                </Text>
-              )}
-            </TouchableOpacity>
-            </>)}
-          </View>
+  // ---------------- expense
+  const expenseTab = (
+    <View>
+      {sectionTitle("New claim")}
+      <View style={[card, { padding: 16, gap: 14 }]}>
+        <View>
+          {fieldLabel("Expense category")}
+          {selectField(Tag, expenseCategory, () => setShowExpenseCategoryModal(true))}
         </View>
-      )}
 
-      {/* ========================================================================= */}
-      {/* TAB 2: EXPENSE                                                            */}
-      {/* ========================================================================= */}
-      {activeTab === "expense" && (
-        <View className="bg-white border border-brand-border rounded-2xl p-4 shadow-xs mb-8">
-          <View className="mb-3">
-            <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
-              Expense Category
-            </Text>
-            <TouchableOpacity
-              onPress={() => setShowExpenseCategoryModal(true)}
-              className="bg-brand-canvas border border-brand-border rounded-xl p-3 flex-row justify-between items-center"
-            >
-              <Text className="text-xs font-bold text-brand-dark">{expenseCategory}</Text>
-              <ChevronDown size={16} color="#7A76A6" />
-            </TouchableOpacity>
-          </View>
-
-          <View className="flex-row mb-3">
-            <View className="flex-1 mr-2">
-              <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
-                Amount (₹)
-              </Text>
-              <TextInput
-                value={expenseAmount}
-                onChangeText={setExpenseAmount}
-                placeholder="e.g. 1,250"
-                placeholderTextColor="#A6A2CE"
-                keyboardType="numeric"
-                className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-sm font-black text-brand-primary"
-              />
-            </View>
-            <View className="flex-1">
-              <DatePickerField label="Expense Date" value={expenseDate} onChange={setExpenseDate} />
-            </View>
-          </View>
-
-          <View className="mb-3">
-            <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
-              Description / Purpose
-            </Text>
+        <View className="flex-row" style={{ gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            {fieldLabel("Amount (₹)")}
             <TextInput
-              value={expenseDescription}
-              onChangeText={setExpenseDescription}
-              placeholder="e.g. Client dinner and team cab fare"
-              placeholderTextColor="#A6A2CE"
-              className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-medium text-brand-dark"
+              value={expenseAmount}
+              onChangeText={setExpenseAmount}
+              placeholder="e.g. 1,250"
+              placeholderTextColor={t.low}
+              keyboardType="numeric"
+              style={[inputBox, amountStyle(!!expenseAmount)]}
             />
           </View>
+          <DatePickerField label="Expense date" value={expenseDate} onChange={setExpenseDate} />
+        </View>
 
-          {/* Attached bills: each can be removed */}
-          {attachedFiles.length > 0 && (
-            <View className="mb-2">
-              {attachedFiles.map((f, i) => (
-                <View
-                  key={`${f.name}-${i}`}
-                  className="flex-row items-center bg-brand-canvas border border-brand-border rounded-xl px-3 py-2 mb-1.5"
-                >
-                  <FileText size={14} color="#5B4FD1" />
-                  <Text className="flex-1 text-xs font-bold text-brand-dark ml-2" numberOfLines={1}>
-                    {i + 1}. {f.name} {formatFileSize(f.size)}
-                  </Text>
-                  <TouchableOpacity
-                    onPress={() => removeAttachedFile(i)}
-                    disabled={submitting}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    accessibilityLabel={`Remove ${f.name}`}
-                  >
-                    <X size={16} color="#94A3B8" />
-                  </TouchableOpacity>
-                </View>
-              ))}
+        <View>
+          {fieldLabel("Description / purpose")}
+          <TextInput
+            value={expenseDescription}
+            onChangeText={setExpenseDescription}
+            placeholder="e.g. Client dinner and team cab fare"
+            placeholderTextColor={t.low}
+            style={inputBox}
+          />
+        </View>
+
+        <View>
+          {fieldLabel("Bills")}
+          {/* attached bills: each can be removed */}
+          {attachedFiles.map((file, i) => (
+            <View
+              key={`${file.name}-${i}`}
+              className="flex-row items-center"
+              style={{ gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: t.canvas, borderWidth: 1, borderColor: f.hairline, marginBottom: 8 }}
+            >
+              <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: t.card, borderWidth: 1, borderColor: f.hairline, alignItems: "center", justifyContent: "center" }}>
+                <FileText size={15} color={t.primary} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontSize: 13, fontWeight: "700", color: t.dark }} numberOfLines={1}>{i + 1}. {file.name}</Text>
+                {file.size ? <Text style={{ fontSize: 11, fontWeight: "600", color: t.low }}>{formatFileSize(file.size)}</Text> : null}
+              </View>
+              <TouchableOpacity
+                onPress={() => removeAttachedFile(i)}
+                disabled={submitting}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityLabel={`Remove ${file.name}`}
+              >
+                <X size={16} color={t.low} />
+              </TouchableOpacity>
             </View>
-          )}
+          ))}
 
-          {attachedFiles.length < MAX_CLAIM_BILLS && (
+          {attachedFiles.length < MAX_CLAIM_BILLS ? (
             <TouchableOpacity
               onPress={handlePickDocument}
               disabled={submitting}
-              className="border-2 border-dashed border-brand-border bg-brand-canvas rounded-xl p-4 items-center justify-center mb-4 active:bg-brand-cardTint"
+              activeOpacity={0.85}
+              style={{ borderWidth: 2, borderStyle: "dashed", borderColor: t.border, borderRadius: 18, backgroundColor: t.canvas, padding: 16, alignItems: "center" }}
             >
-              <Upload size={22} color="#5B4FD1" />
-              <View className="items-center mt-1">
-                <Text className="text-xs font-bold text-brand-dark">
-                  {attachedFiles.length === 0
-                    ? "Upload Bill Receipts / Documents (required)"
-                    : `Add more bills (${attachedFiles.length} of ${MAX_CLAIM_BILLS})`}
-                </Text>
-                <Text className="text-[10px] font-medium text-brand-muted mt-0.5">
-                  PDF, PNG, JPG up to {MAX_BILL_MB}MB each, at most {MAX_CLAIM_BILLS} bills
-                </Text>
-              </View>
+              <IconTile Icon={Upload} size={46} />
+              <Text style={{ fontSize: 13.5, fontWeight: "700", color: t.dark, marginTop: 8, textAlign: "center" }}>
+                {attachedFiles.length === 0
+                  ? "Upload bill receipts / documents (required)"
+                  : `Add more bills (${attachedFiles.length} of ${MAX_CLAIM_BILLS})`}
+              </Text>
+              <Text style={{ fontSize: 11.5, fontWeight: "600", color: t.low, marginTop: 2, textAlign: "center" }}>
+                PDF, PNG, JPG up to {MAX_BILL_MB}MB each, at most {MAX_CLAIM_BILLS} bills
+              </Text>
             </TouchableOpacity>
-          )}
-          {attachedFiles.length >= MAX_CLAIM_BILLS && (
-            <Text className="text-[10px] font-bold text-brand-muted text-center mb-4">
+          ) : (
+            <Text style={{ fontSize: 11.5, fontWeight: "700", color: t.low, textAlign: "center", marginTop: 2 }}>
               {MAX_CLAIM_BILLS} bills attached (the most for one claim).
             </Text>
           )}
-
-          <TouchableOpacity
-            onPress={handleSubmitExpense}
-            disabled={submitting || attachedFiles.length === 0}
-            className={`rounded-xl py-3.5 items-center shadow-sm ${
-              attachedFiles.length > 0 ? "bg-brand-primary active:opacity-90" : "bg-slate-300 opacity-80"
-            }`}
-          >
-            {submitting ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Text className="text-white font-black text-xs uppercase tracking-wider">
-                {attachedFiles.length === 0
-                  ? "Attach Bill to Submit"
-                  : attachedFiles.length === 1
-                  ? "Submit Claim"
-                  : `Submit Claim (${attachedFiles.length} bills)`}
-              </Text>
-            )}
-          </TouchableOpacity>
         </View>
-      )}
 
-      {/* ========================================================================= */}
-      {/* TAB 3: OVERTIME                                                           */}
-      {/* ========================================================================= */}
-    {activeTab === "overtime" && (
-        <View className="bg-white border border-brand-border rounded-2xl p-4 shadow-xs mb-8">
-          <View className="mb-3">
-            <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
-              Project / Cost Center
+        <PillButton
+          label={
+            attachedFiles.length === 0
+              ? "Attach bill to submit"
+              : attachedFiles.length === 1
+              ? "Submit claim"
+              : `Submit claim (${attachedFiles.length} bills)`
+          }
+          Icon={attachedFiles.length === 0 ? Upload : Send}
+          disabled={attachedFiles.length === 0}
+          busy={submitting}
+          onPress={handleSubmitExpense}
+          style={{ marginTop: 2 }}
+        />
+      </View>
+    </View>
+  );
+
+  // ---------------- overtime
+  const overtimeTab = (
+    <View>
+      {sectionTitle("Overtime")}
+      <View style={[card, { padding: 16, gap: 14 }]}>
+        <View>
+          {fieldLabel("Project / cost center")}
+          <TextInput
+            value={otProject}
+            onChangeText={setOtProject}
+            placeholder="e.g. Project Apollo / Production Support"
+            placeholderTextColor={t.low}
+            style={[inputBox, { fontWeight: "700", fontFamily: fontFamilyFor(t.font, "700") }]}
+          />
+        </View>
+        <DatePickerField label="OT date" value={otDate} onChange={setOtDate} />
+        <View className="flex-row" style={{ gap: 10 }}>
+          <TimePickerField label="From time" value={otStart} onChange={setOtStart} />
+          <TimePickerField label="To time" value={otEnd} onChange={setOtEnd} />
+        </View>
+        {otValid
+          ? sumStrip("OT hours (auto)", `${formatHoursLabel(otMinutes)} · ${otSlotText}`)
+          : sumStrip("OT hours (auto)", otMinutes > OT_MAX_MIN ? `Max ${OT_MAX_MIN / 60} hours allowed` : "End time must be after start", true)}
+        <PillButton label="Submit overtime" sub="Sent for approval" Icon={Send} disabled={!otValid} busy={submittingOt} onPress={handleSubmitOvertime} style={{ marginTop: 2 }} />
+      </View>
+    </View>
+  );
+
+  // ---------------- advance
+  const advanceTab = (() => {
+    const today = new Date();
+    const currentDay = today.getDate();
+    // Policy: strictly allowed AFTER the 15th (i.e., day >= 16)
+    const isAdvanceWindowOpen = currentDay > 15;
+
+    return (
+      <View style={{ marginTop: 16 }}>
+        <LinearGradient
+          colors={f.heroGradient}
+          locations={[0, 0.6, 1]}
+          start={{ x: 0.15, y: 0 }}
+          end={{ x: 0.85, y: 1 }}
+          style={[{ borderRadius: RADIUS.card, padding: 20, overflow: "hidden" }, f.heroGlow]}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[alpha(t.accent, 0), alpha(t.accent, 0.26)]}
+            start={{ x: 0.4, y: 0.4 }}
+            end={{ x: 1, y: 1 }}
+            style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+          />
+          <Text style={{ fontSize: 12, fontWeight: "600", color: "rgba(255,255,255,0.75)" }}>Available advance</Text>
+          <Text style={{ fontSize: 34, lineHeight: 42, fontWeight: "800", letterSpacing: -0.6, color: "#FFFFFF", marginTop: 6 }}>
+            {advLimit ? inr(advLimit.available) : advLimitError ? "—" : "..."}
+          </Text>
+          {advLimitError && !advLimit ? (
+            <TouchableOpacity onPress={loadAdvLimit} activeOpacity={0.85} style={{ alignSelf: "flex-start", marginTop: 8, backgroundColor: "rgba(255,255,255,0.16)", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#FFFFFF" }}>Could not load your limit – tap to retry</Text>
+            </TouchableOpacity>
+          ) : (
+            <Text style={{ fontSize: 12, lineHeight: 17, fontWeight: "600", color: "rgba(255,255,255,0.75)", marginTop: 6 }}>
+              {advLimit
+                ? `${advLimit.workedDays} days worked × ${inr(advLimit.perDay)} = ${inr(advLimit.earned)} earned (Sundays excluded)`
+                : "Checking your limit..."}
             </Text>
+          )}
+          {!!advLimit && Number(advLimit.alreadyRequested) > 0 ? (
+            <View style={{ alignSelf: "flex-start", marginTop: 12, backgroundColor: "rgba(255,255,255,0.12)", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 }}>
+              <Text style={{ fontSize: 11, fontWeight: "700", color: "#FFFFFF" }}>Already requested this month: {inr(advLimit.alreadyRequested)}</Text>
+            </View>
+          ) : null}
+        </LinearGradient>
+
+        {/* policy window notice */}
+        <View className="flex-row items-start" style={{ gap: 10, marginTop: 14, paddingVertical: 13, paddingHorizontal: 14, borderRadius: 18, backgroundColor: isAdvanceWindowOpen ? GOOD.bg : WAIT.bg }}>
+          {isAdvanceWindowOpen ? <CheckCircle2 size={17} color={GOOD.fg} style={{ marginTop: 1 }} /> : <AlertCircle size={17} color={WAIT.fg} style={{ marginTop: 1 }} />}
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 12.5, fontWeight: "800", color: isAdvanceWindowOpen ? GOOD.fg : WAIT.fg }}>
+              {isAdvanceWindowOpen ? "Advance window open" : "Advance window closed"}
+            </Text>
+            <Text style={{ fontSize: 12.5, lineHeight: 18, fontWeight: "600", color: isAdvanceWindowOpen ? GOOD.fg : WAIT.fg }}>
+              {isAdvanceWindowOpen
+                ? "Requests are open for this month's salary advance."
+                : `Salary advance requests are only accepted after the 15th of the month. Window opens in ${16 - currentDay} day(s).`}
+            </Text>
+          </View>
+        </View>
+
+        <View style={[card, { padding: 16, gap: 14, marginTop: 14 }]}>
+          <View>
+            {fieldLabel("Advance type")}
+            {selectField(Wallet, advanceType, () => setShowAdvanceTypeModal(true), !isAdvanceWindowOpen)}
+          </View>
+          <View>
+            {fieldLabel("Amount (INR)")}
             <TextInput
-              value={otProject}
-              onChangeText={setOtProject}
-              placeholder="e.g. Project Apollo / Production Support"
-              placeholderTextColor="#A6A2CE"
-              className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-xs font-bold text-brand-dark"
+              value={advanceAmount}
+              onChangeText={(val) => setAdvanceAmount(val.replace(/[^0-9.]/g, ""))}
+              keyboardType="decimal-pad"
+              editable={isAdvanceWindowOpen}
+              placeholder={advLimit ? `Up to ${inr(advLimit.available)}` : "0.00"}
+              placeholderTextColor={t.low}
+              style={[inputBox, amountStyle(!!advanceAmount), !isAdvanceWindowOpen && inputOff]}
             />
           </View>
-
-          <View className="mb-2">
-            <DatePickerField label="OT Date" value={otDate} onChange={setOtDate} />
+          <View>
+            {fieldLabel("Reason")}
+            <TextInput
+              value={advanceReason}
+              onChangeText={setAdvanceReason}
+              editable={isAdvanceWindowOpen}
+              placeholder="Enter purpose of advance"
+              placeholderTextColor={t.low}
+              style={[inputBox, !isAdvanceWindowOpen && inputOff]}
+            />
           </View>
-          <View className="flex-row mb-2">
-            <View className="flex-1 mr-2">
-              <TimePickerField label="From Time" value={otStart} onChange={setOtStart} />
-            </View>
-            <View className="flex-1">
-              <TimePickerField label="To Time" value={otEnd} onChange={setOtEnd} />
-            </View>
+          <View>
+            {fieldLabel("Repayment type")}
+            {selectField(IndianRupee, repaymentType, () => setShowRepaymentTypeModal(true), !isAdvanceWindowOpen)}
           </View>
-          <View className="bg-brand-cardTint rounded-xl p-2.5 flex-row justify-between items-center mb-4">
-            <Text className="text-[11px] font-bold text-brand-muted">OT Hours (auto)</Text>
-            <Text className={`text-xs font-black ${otValid ? "text-brand-primary" : "text-[#E4453C]"}`}>
-              {otValid
-                ? `${formatHoursLabel(otMinutes)}  •  ${otSlotText}`
-                : otMinutes > OT_MAX_MIN
-                ? `Max ${OT_MAX_MIN / 60} hours allowed`
-                : "End time must be after start"}
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            onPress={handleSubmitOvertime}
-            disabled={submittingOt || !otValid}
-            className={`rounded-xl py-3.5 items-center shadow-sm ${
-              submittingOt || !otValid ? "bg-brand-primary/50" : "bg-brand-primary active:opacity-90"
-            }`}
-          >
-            {submittingOt ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Text className="text-white font-black text-xs uppercase tracking-wider">
-                Submit Overtime for Approval
-              </Text>
-            )}
-          </TouchableOpacity>
+          <PillButton
+            label={isAdvanceWindowOpen ? "Submit request" : "Window opens on 16th"}
+            Icon={Send}
+            disabled={!isAdvanceWindowOpen}
+            busy={submitting}
+            onPress={handleSubmitAdvance}
+            style={{ marginTop: 2 }}
+          />
         </View>
+      </View>
+    );
+  })();
+
+  // ---------------- page body (phone and website share it)
+  const body = (
+    <View>
+      {activeTab === "leave" ? leaveTab : null}
+      {activeTab === "expense" ? expenseTab : null}
+      {activeTab === "overtime" ? overtimeTab : null}
+      {activeTab === "advance" ? advanceTab : null}
+      {/* work from home (regular WFH days, or emergency WFH like CL/ML) */}
+      {activeTab === "wfh" && wfhVisible ? (
+        <View style={{ marginTop: 16 }}>
+          <WfhCard empId={String(UserSession.empId || "")} emptyText="Work from home is not available for your schedule." />
+        </View>
+      ) : null}
+      {activeTab === "weekoff" && weekOffVisible ? (
+        <View style={{ marginTop: 16 }}>
+          <WeekOffCard empId={String(UserSession.empId || "")} />
+        </View>
+      ) : null}
+    </View>
+  );
+
+  // ---------------- pick-one sheets
+  const sheets = (
+    <>
+      {sheet(
+        showRequestTypeModal,
+        () => setShowRequestTypeModal(false),
+        "Request type",
+        "What kind of leave do you need?",
+        <>
+          {[
+            { key: "LEAVE", title: "Full / multi-day leave", sub: "One or more whole days", Icon: CalendarIcon },
+            { key: "HALF_DAY", title: "Half day leave", sub: "Morning or afternoon", Icon: Sun },
+            { key: "PERMISSION", title: "Short permission (hourly)", sub: "By the hour", Icon: Hourglass },
+            { key: "OD", title: "On Duty (OD)", sub: "Full day(s) for travel, or by the hour for a local visit", Icon: Briefcase },
+          ].map((o) =>
+            choice(o.key, o.title, requestType === o.key, () => {
+              setRequestType(o.key as any);
+              setShowRequestTypeModal(false);
+            }, o.Icon, o.sub)
+          )}
+        </>
       )}
+      {sheet(
+        showLeaveCategoryModal,
+        () => setShowLeaveCategoryModal(false),
+        "Leave category",
+        "",
+        <>
+          {leaveOptions.map((opt) =>
+            choice(opt, opt, leaveCategory === opt, () => {
+              setLeaveCategory(opt);
+              setShowLeaveCategoryModal(false);
+            })
+          )}
+        </>
+      )}
+      {sheet(
+        showExpenseCategoryModal,
+        () => setShowExpenseCategoryModal(false),
+        "Expense category",
+        "",
+        <>
+          {expenseOptions.map((opt) =>
+            choice(opt, opt, expenseCategory === opt, () => {
+              setExpenseCategory(opt);
+              setShowExpenseCategoryModal(false);
+            })
+          )}
+        </>
+      )}
+      {sheet(
+        showAdvanceTypeModal,
+        () => setShowAdvanceTypeModal(false),
+        "Advance type",
+        "",
+        <>
+          {advanceTypeOptions.map((opt) =>
+            choice(opt, opt, advanceType === opt, () => {
+              setAdvanceType(opt);
+              setShowAdvanceTypeModal(false);
+            })
+          )}
+        </>
+      )}
+      {sheet(
+        showRepaymentTypeModal,
+        () => setShowRepaymentTypeModal(false),
+        "Repayment frequency",
+        "",
+        <>
+          {repaymentOptions.map((opt) =>
+            choice(opt, opt, repaymentType === opt, () => {
+              setRepaymentType(opt);
+              setShowRepaymentTypeModal(false);
+            })
+          )}
+        </>
+      )}
+    </>
+  );
 
-      {/* ========================================================================= */}
-      {/* TAB 4: ADVANCE                                                            */}
-      {/* ========================================================================= */}
-     {activeTab === "advance" && (() => {
-        const today = new Date();
-        const currentDay = today.getDate();
-        // Policy: Strictly allowed AFTER the 15th (i.e., day >= 16)
-        const isAdvanceWindowOpen = currentDay > 15;
+  // ---------------- laptop / PC website: its own top bar, same body
+  if (isWebDesktop) {
+    return (
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <ScreenContainer
+          webMaxWidth={960}
+          webHeader={
+            <WebPageHeader title="Unified Request" subtitle="Submit leaves, reimbursement claims, overtime or advances" onBack={goBack}>
+              <Badge label={empIdText} />
+            </WebPageHeader>
+          }
+        >
+          <View style={{ marginBottom: 6 }}>{typePicker}</View>
+          {body}
+          <View style={{ height: 24 }} />
+          {sheets}
+        </ScreenContainer>
+      </KeyboardAvoidingView>
+    );
+  }
 
-        return (
-          <View className="mb-8">
-            {/* Top Stat Card */}
-            <View className="bg-[#4D96FF] rounded-3xl p-5 shadow-sm relative overflow-hidden mb-4">
-              <View className="absolute -right-6 -bottom-8 w-40 h-40 rounded-full bg-white/10 pointer-events-none" />
-              <View className="absolute right-8 -bottom-12 w-32 h-32 rounded-full bg-white/10 pointer-events-none" />
-
-              <View className="flex-row items-center justify-between">
-                <Text className="text-xs font-semibold text-white/90">Available Advance</Text>
-                <ChevronRight size={16} color="#FFFFFF" />
+  // ---------------- phone: full-width hero header, the request types float over it
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.primaryDark }} edges={["top"]}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          style={{ flex: 1 }}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: contentPadding, backgroundColor: t.canvas }}
+        >
+          <LinearGradient
+            colors={f.heroGradient}
+            locations={[0, 0.55, 1]}
+            start={{ x: 0.15, y: 0 }}
+            end={{ x: 0.85, y: 1 }}
+            style={{ paddingTop: 16, paddingBottom: 96, paddingHorizontal: 20, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: "hidden" }}
+          >
+            <LinearGradient
+              pointerEvents="none"
+              colors={[alpha(t.accent, 0.24), alpha(t.accent, 0)]}
+              start={{ x: 1, y: 0 }}
+              end={{ x: 0.45, y: 0.65 }}
+              style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+            />
+            <View className="flex-row items-center" style={{ gap: 10 }}>
+              <TouchableOpacity
+                onPress={goBack}
+                accessibilityLabel="Back"
+                activeOpacity={0.85}
+                style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.10)", borderWidth: 1, borderColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" }}
+              >
+                <ChevronLeft size={20} color="#FFFFFF" />
+              </TouchableOpacity>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontSize: 21, lineHeight: 27, fontWeight: "800", letterSpacing: -0.4, color: "#FFFFFF" }} numberOfLines={1}>Unified Request</Text>
+                <Text style={{ fontSize: 12.5, fontWeight: "500", color: "rgba(255,255,255,0.72)", marginTop: 1 }} numberOfLines={1}>Leave, claims, overtime or advance</Text>
               </View>
-
-              <Text className="text-3xl font-black text-white tracking-tight mt-2">
-                {advLimit ? inr(advLimit.available) : advLimitError ? "—" : "..."}
-              </Text>
-
-              {advLimitError && !advLimit ? (
-                <TouchableOpacity onPress={loadAdvLimit} className="flex-row items-center mt-2 self-start bg-white/20 rounded-lg px-2.5 py-1">
-                  <Text className="text-xs font-bold text-white">Could not load your limit – tap to retry</Text>
-                </TouchableOpacity>
-              ) : (
-                <View className="flex-row items-center mt-2">
-                  <Text className="text-xs font-semibold text-white/80">
-                    {advLimit
-                      ? `${advLimit.workedDays} days worked × ${inr(advLimit.perDay)} = ${inr(advLimit.earned)} earned (Sundays excluded)`
-                      : "Checking your limit..."}
-                  </Text>
+              {empIdText ? (
+                <View style={{ backgroundColor: "rgba(255,255,255,0.12)", borderWidth: 1, borderColor: "rgba(255,255,255,0.16)", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 }}>
+                  <Text style={{ fontSize: 11, fontWeight: "700", color: "#FFFFFF" }}>{empIdText}</Text>
                 </View>
-              )}
-              {!!advLimit && Number(advLimit.alreadyRequested) > 0 && (
-                <Text className="text-[10px] font-semibold text-white/80 mt-1">
-                  Already requested this month: {inr(advLimit.alreadyRequested)}
-                </Text>
-              )}
+              ) : null}
             </View>
+          </LinearGradient>
 
-            {/* Policy Window Status Notice */}
-            <View
-              className={`border rounded-2xl p-3 mb-3 flex-row items-start gap-2.5 ${
-                isAdvanceWindowOpen
-                  ? "bg-[#E7FAEE] border-[#1FAE5C]/30"
-                  : "bg-[#FEF2D9] border-amber-300"
-              }`}
-            >
-              <AlertCircle
-                size={16}
-                color={isAdvanceWindowOpen ? "#1FAE5C" : "#D97706"}
-                className="mt-0.5"
-              />
-              <View className="flex-1">
-                <Text
-                  className={`text-xs font-black ${
-                    isAdvanceWindowOpen ? "text-[#1FAE5C]" : "text-amber-800"
-                  }`}
-                >
-                  {isAdvanceWindowOpen ? "Advance Window Open" : "Advance Window Closed"}
-                </Text>
-                <Text className="text-[11px] font-semibold text-brand-muted mt-0.5">
-                  {isAdvanceWindowOpen
-                    ? "Requests are open for this month's salary advance."
-                    : `Salary advance requests are only accepted after the 15th of the month. Window opens in ${
-                        16 - currentDay
-                      } day(s).`}
-                </Text>
-              </View>
-            </View>
-
-            {/* Advance Request Form */}
-            <View className="bg-white border border-brand-border rounded-2xl p-4 shadow-xs">
-              <View className="mb-3">
-                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
-                  Advance Type
-                </Text>
-                <TouchableOpacity
-                  onPress={() => setShowAdvanceTypeModal(true)}
-                  disabled={!isAdvanceWindowOpen}
-                  className={`border rounded-xl p-3 flex-row items-center justify-between ${
-                    isAdvanceWindowOpen
-                      ? "bg-brand-canvas border-brand-border"
-                      : "bg-slate-100 border-slate-200 opacity-60"
-                  }`}
-                >
-                  <Text className="text-xs font-bold text-brand-dark">{advanceType}</Text>
-                  <ChevronDown size={16} color="#7A76A6" />
-                </TouchableOpacity>
-              </View>
-
-              <View className="mb-3">
-                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
-                  Amount (INR)
-                </Text>
-                <TextInput
-                  value={advanceAmount}
-                  onChangeText={(val) => setAdvanceAmount(val.replace(/[^0-9.]/g, ""))}
-                  keyboardType="decimal-pad"
-                  editable={isAdvanceWindowOpen}
-                  placeholder={advLimit ? `Up to ${inr(advLimit.available)}` : "0.00"}
-                  placeholderTextColor="#A6A2CE"
-                  className={`border rounded-xl p-3 text-sm font-black ${
-                    isAdvanceWindowOpen
-                      ? "bg-brand-canvas border-brand-border text-brand-primary"
-                      : "bg-slate-100 border-slate-200 text-slate-400"
-                  }`}
-                />
-              </View>
-
-              <View className="mb-3">
-                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
-                  Reason
-                </Text>
-                <TextInput
-                  value={advanceReason}
-                  onChangeText={setAdvanceReason}
-                  editable={isAdvanceWindowOpen}
-                  placeholder="Enter purpose of advance"
-                  placeholderTextColor="#A6A2CE"
-                  className={`border rounded-xl p-3 text-xs font-medium ${
-                    isAdvanceWindowOpen
-                      ? "bg-brand-canvas border-brand-border text-brand-dark"
-                      : "bg-slate-100 border-slate-200 text-slate-400"
-                  }`}
-                />
-              </View>
-
-              <View className="mb-4">
-                <Text className="text-[10px] font-bold text-brand-muted uppercase tracking-wider mb-1.5">
-                  Repayment Type
-                </Text>
-                <TouchableOpacity
-                  onPress={() => setShowRepaymentTypeModal(true)}
-                  disabled={!isAdvanceWindowOpen}
-                  className={`border rounded-xl p-3 flex-row items-center justify-between ${
-                    isAdvanceWindowOpen
-                      ? "bg-brand-canvas border-brand-border"
-                      : "bg-slate-100 border-slate-200 opacity-60"
-                  }`}
-                >
-                  <Text className="text-xs font-bold text-brand-dark">{repaymentType}</Text>
-                  <ChevronDown size={16} color="#7A76A6" />
-                </TouchableOpacity>
-              </View>
-
-              <TouchableOpacity
-                onPress={handleSubmitAdvance}
-                disabled={submitting || !isAdvanceWindowOpen}
-                className={`rounded-xl py-3.5 items-center shadow-sm ${
-                  isAdvanceWindowOpen
-                    ? "bg-brand-primary active:opacity-90"
-                    : "bg-slate-300 opacity-80"
-                }`}
-              >
-                {submitting ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text className="text-white font-black text-xs uppercase tracking-wider">
-                    {isAdvanceWindowOpen ? "Submit Request" : "Window Opens on 16th"}
-                  </Text>
-                )}
-              </TouchableOpacity>
-            </View>
+          <View style={{ paddingHorizontal: 16, marginTop: -72 }}>
+            {typePicker}
+            {body}
           </View>
-        );
-      })()}
-
-      {/* ========================================================================= */}
-      {/* TAB 6: WORK FROM HOME (regular WFH days, or emergency WFH like CL/ML)      */}
-      {/* ========================================================================= */}
-      {activeTab === "wfh" && wfhVisible && (
-        <WfhCard
-          empId={String(UserSession.empId || "")}
-          emptyText="Work from home is not available for your schedule."
-        />
-      )}
-
-      {activeTab === "weekoff" && weekOffVisible && (
-  <WeekOffCard empId={String(UserSession.empId || "")} />
-)}
-
-      {/* ========================================================================= */}
-      {/* MODALS                                                                    */}
-      {/* ========================================================================= */}
-      <Modal visible={showRequestTypeModal} transparent animationType="fade">
-        <TouchableOpacity
-          activeOpacity={1}
-          onPress={() => setShowRequestTypeModal(false)}
-          className="flex-1 bg-black/40 justify-center items-center p-4"
-        >
-          <View className="w-full max-w-sm bg-white rounded-2xl p-4 shadow-xl border border-brand-border">
-            <Text className="text-xs font-black text-brand-dark uppercase tracking-wider mb-2">
-              Select Request Type
-            </Text>
-            <TouchableOpacity
-              onPress={() => {
-                setRequestType("LEAVE");
-                setShowRequestTypeModal(false);
-              }}
-              className={`p-3 rounded-xl border mb-2 ${
-                requestType === "LEAVE"
-                  ? "bg-brand-cardTint border-brand-primary"
-                  : "bg-brand-canvas border-brand-border"
-              }`}
-            >
-              <Text className="text-xs font-bold text-brand-dark">Full / Multi-Day Leave</Text>
-            </TouchableOpacity>
-
-            {/* Half Day Option */}
-            <TouchableOpacity
-              onPress={() => {
-                setRequestType("HALF_DAY");
-                setShowRequestTypeModal(false);
-              }}
-              className={`p-3 rounded-xl border mb-2 ${
-                requestType === "HALF_DAY"
-                  ? "bg-brand-cardTint border-brand-primary"
-                  : "bg-brand-canvas border-brand-border"
-              }`}
-            >
-              <Text className="text-xs font-bold text-brand-dark">Half Day Leave</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => {
-                setRequestType("PERMISSION");
-                setShowRequestTypeModal(false);
-              }}
-              className={`p-3 rounded-xl border mb-2 ${
-                requestType === "PERMISSION"
-                  ? "bg-brand-cardTint border-brand-primary"
-                  : "bg-brand-canvas border-brand-border"
-              }`}
-            >
-              <Text className="text-xs font-bold text-brand-dark">Short Permission (Hourly)</Text>
-            </TouchableOpacity>
-
-            {/* On Duty: full day(s) or hourly */}
-            <TouchableOpacity
-              onPress={() => {
-                setRequestType("OD");
-                setShowRequestTypeModal(false);
-              }}
-              className={`p-3 rounded-xl border ${
-                requestType === "OD"
-                  ? "bg-brand-cardTint border-brand-primary"
-                  : "bg-brand-canvas border-brand-border"
-              }`}
-            >
-              <Text className="text-xs font-bold text-brand-dark">On Duty (OD)</Text>
-              <Text className="text-[9.5px] text-brand-muted mt-0.5">
-                Full day(s) for travel, or by the hour for a local visit
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
-      </Modal>
-
-      <Modal visible={showLeaveCategoryModal} transparent animationType="fade">
-        <TouchableOpacity
-          activeOpacity={1}
-          onPress={() => setShowLeaveCategoryModal(false)}
-          className="flex-1 bg-black/40 justify-center items-center p-4"
-        >
-          <View className="w-full max-w-sm bg-white rounded-2xl p-4 shadow-xl border border-brand-border">
-            <Text className="text-xs font-black text-brand-dark uppercase tracking-wider mb-2">
-              Select Category
-            </Text>
-            {leaveOptions.map((opt) => (
-              <TouchableOpacity
-                key={opt}
-                onPress={() => {
-                  setLeaveCategory(opt);
-                  setShowLeaveCategoryModal(false);
-                }}
-                className={`p-3 rounded-xl border flex-row items-center justify-between mb-2 ${
-                  leaveCategory === opt
-                    ? "bg-brand-cardTint border-brand-primary"
-                    : "bg-brand-canvas border-brand-border"
-                }`}
-              >
-                <Text className="text-xs font-bold text-brand-dark">{opt}</Text>
-                {leaveCategory === opt && <CheckCircle2 size={15} color="#5B4FD1" />}
-              </TouchableOpacity>
-            ))}
-          </View>
-        </TouchableOpacity>
-      </Modal>
-
-      <Modal visible={showExpenseCategoryModal} transparent animationType="fade">
-        <TouchableOpacity
-          activeOpacity={1}
-          onPress={() => setShowExpenseCategoryModal(false)}
-          className="flex-1 bg-black/40 justify-center items-center p-4"
-        >
-          <View className="w-full max-w-sm bg-white rounded-2xl p-4 shadow-xl border border-brand-border">
-            <Text className="text-xs font-black text-brand-dark uppercase tracking-wider mb-2">
-              Select Expense Category
-            </Text>
-            {expenseOptions.map((opt) => (
-              <TouchableOpacity
-                key={opt}
-                onPress={() => {
-                  setExpenseCategory(opt);
-                  setShowExpenseCategoryModal(false);
-                }}
-                className={`p-3 rounded-xl border flex-row items-center justify-between mb-2 ${
-                  expenseCategory === opt
-                    ? "bg-brand-cardTint border-brand-primary"
-                    : "bg-brand-canvas border-brand-border"
-                }`}
-              >
-                <Text className="text-xs font-bold text-brand-dark">{opt}</Text>
-                {expenseCategory === opt && <CheckCircle2 size={15} color="#5B4FD1" />}
-              </TouchableOpacity>
-            ))}
-          </View>
-        </TouchableOpacity>
-      </Modal>
-
-      <Modal visible={showAdvanceTypeModal} transparent animationType="fade">
-        <TouchableOpacity
-          activeOpacity={1}
-          onPress={() => setShowAdvanceTypeModal(false)}
-          className="flex-1 bg-black/40 justify-center items-center p-4"
-        >
-          <View className="w-full max-w-sm bg-white rounded-2xl p-4 shadow-xl border border-brand-border">
-            <Text className="text-xs font-black text-brand-dark uppercase tracking-wider mb-2">
-              Select Advance Type
-            </Text>
-            {advanceTypeOptions.map((opt) => (
-              <TouchableOpacity
-                key={opt}
-                onPress={() => {
-                  setAdvanceType(opt);
-                  setShowAdvanceTypeModal(false);
-                }}
-                className={`p-3 rounded-xl border flex-row items-center justify-between mb-2 ${
-                  advanceType === opt
-                    ? "bg-brand-cardTint border-brand-primary"
-                    : "bg-brand-canvas border-brand-border"
-                }`}
-              >
-                <Text className="text-xs font-bold text-brand-dark">{opt}</Text>
-                {advanceType === opt && <CheckCircle2 size={15} color="#5B4FD1" />}
-              </TouchableOpacity>
-            ))}
-          </View>
-        </TouchableOpacity>
-      </Modal>
-
-      <Modal visible={showRepaymentTypeModal} transparent animationType="fade">
-        <TouchableOpacity
-          activeOpacity={1}
-          onPress={() => setShowRepaymentTypeModal(false)}
-          className="flex-1 bg-black/40 justify-center items-center p-4"
-        >
-          <View className="w-full max-w-sm bg-white rounded-2xl p-4 shadow-xl border border-brand-border">
-            <Text className="text-xs font-black text-brand-dark uppercase tracking-wider mb-2">
-              Select Repayment Frequency
-            </Text>
-            {repaymentOptions.map((opt) => (
-              <TouchableOpacity
-                key={opt}
-                onPress={() => {
-                  setRepaymentType(opt);
-                  setShowRepaymentTypeModal(false);
-                }}
-                className={`p-3 rounded-xl border flex-row items-center justify-between mb-2 ${
-                  repaymentType === opt
-                    ? "bg-brand-cardTint border-brand-primary"
-                    : "bg-brand-canvas border-brand-border"
-                }`}
-              >
-                <Text className="text-xs font-bold text-brand-dark">{opt}</Text>
-                {repaymentType === opt && <CheckCircle2 size={15} color="#5B4FD1" />}
-              </TouchableOpacity>
-            ))}
-          </View>
-        </TouchableOpacity>
-      </Modal>
-    </ScreenContainer>
-    </KeyboardAvoidingView>
+        </ScrollView>
+      </KeyboardAvoidingView>
+      {sheets}
+    </SafeAreaView>
   );
 }

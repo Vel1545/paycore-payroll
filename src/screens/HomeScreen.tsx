@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo,useCallback } from "react";
 import { 
   View, 
-  Text, 
   TouchableOpacity, 
   Image, 
   ScrollView, 
@@ -15,7 +14,7 @@ import NotificationBell from "../components/Notificationbell";
 import BirthdayTodayCard from "../components/BirthdayTodayCard";
 import {
   Bell, LogOut, ChevronRight, ArrowUpRight,
-  Clock, Calendar as CalendarIcon, Fingerprint,
+  Clock, Calendar as CalendarIcon, Fingerprint, LogIn,
   User, Users, Cake, Scale, MessageSquare, Receipt,
   ShieldUser, ChevronLeft, AlertCircle, Sparkles,
   ShieldCheck, Mail, FileText, IndianRupee
@@ -24,9 +23,15 @@ import { clearActiveSessionOnly } from "../utils/authStorage";
 import { LinearGradient } from "expo-linear-gradient";
 import { UserSession } from "../services/UserSession";
 import { BASE_HOST } from "../constants/config";
-import { can } from "../services/Access";
+import { can, useAccessVersion } from "../services/Access";
 import { useChatUnread } from "../utils/Usechatunread";
-import { useResponsive } from "../hooks/useResponsive";
+import { useResponsive, PAGE_MAX_WIDTH } from "../hooks/useResponsive";
+import { useTabBarSpace } from "../hooks/useTabBarSpace";
+import { useHomeTheme, type HomeTheme } from "../theme/homeTheme";
+import { finish, RADIUS, type Finish } from "../theme/finish";
+import { alpha } from "../theme/brandTheme";
+import { Text } from "../components/ui/AppText";
+import { IconTile, PillButton, RowChevron } from "../components/ui/Finish";
 
 interface HomeScreenProps {
   navigation: any;
@@ -45,10 +50,12 @@ export default function HomeScreen({ navigation, userSession, onLogout }: HomeSc
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
   const { isWebDesktop } = useResponsive();
+  const { contentPadding } = useTabBarSpace();   // room under the last card for the floating tab bar
 
   const isAdmin = userSession?.isAdmin ?? false;
   const empId = userSession?.empId || UserSession.empId || "EMP1042";
   // role-based pages (role comes from UserSession): super admin = admin pages only, sales head = live tracking only
+  useAccessVersion(); // re-render when roles / modules change while the app is open
   const allow = (f: Parameters<typeof can>[0]) => can(f, isAdmin);
   const showUserHome = allow("HOME");
   const { total: chatUnread } = useChatUnread(empId, showUserHome);   // number on the Chats icon
@@ -243,721 +250,718 @@ const handleLogoutPress = async () => {
   }
 };
 
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#F4F6F9" }} edges={["top"]}>
-      <ScrollView refreshControl={
-    <RefreshControl refreshing={isPullRefreshing} onRefresh={onPullRefresh} colors={["#5B4FD1"]} tintColor="#5B4FD1" />
+
+  // ---------------------------------------------------------------- look (TL finish, company theme)
+  const t = useHomeTheme();
+  const f = finish(t);
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const idDigits = empId.replace(/[^0-9]/g, "");
+  // names saved in capitals ("ADMIN PERSON") are shown as "Admin Person"; mixed-case names stay as typed
+  const rawName = String(UserSession.name || "").trim();
+  const displayName = !rawName
+    ? "Employee"
+    : rawName === rawName.toUpperCase()
+    ? rawName.toLowerCase().replace(/(^|[\s.'-])(\p{L})/gu, (_m, sep, ch) => sep + ch.toUpperCase())
+    : rawName;
+
+  // status chip on the attendance card, from the same summary as before
+  const dayState = todaySummary.isCheckedOut
+    ? { text: "Checked out", bg: t.cardTint, fg: t.primaryDark }
+    : todaySummary.hasCheckedIn
+    ? { text: "Working", bg: "#E4F6EC", fg: "#1B7A4A" }
+    : { text: "Not checked in", bg: t.accentSoft, fg: t.accentText };
+  const punchLabel = todaySummary.isCheckedOut ? "View attendance" : todaySummary.hasCheckedIn ? "Punch out" : "Punch in";
+  const punchVariant = todaySummary.isCheckedOut ? "soft" : todaySummary.hasCheckedIn ? "deep" : "accent";
+
+  // "03h 48m" -> big 03 h 48 m; anything else is shown as it comes
+  const worked = /(\d+)\s*h\D*?(\d+)\s*m/i.exec(String(todaySummary.totalHours || ""));
+  const shiftText = `${todaySummary.shiftStart ? todaySummary.shiftStart : "9.30 AM"} – ${todaySummary.shiftEnd ? todaySummary.shiftEnd : "6.30 PM"}`;
+
+  const cardWidth = isDesktop ? "23.5%" : "48%";
+  const card = [{ backgroundColor: t.card, borderRadius: RADIUS.card }, f.card];
+
+  // team / admin pages: same checks and pages as before
+  const teamRows = [
+    isAdmin && allow("LEAVE_APPROVALS")
+      ? { key: "hub", title: "Admin Hub", sub: "Command Center", Icon: ShieldCheck, go: () => navigation.navigate("AdminHub") }
+      : null,
+    allow("LIVE_TRACKING") && !allow("LEAVE_APPROVALS")
+      ? { key: "live", title: "Live Tracking", sub: "Team locations", Icon: Users, go: () => navigation.navigate("LiveTracking") }
+      : null,
+    allow("MONTHLY_ATTENDANCE") && !allow("LEAVE_APPROVALS")
+      ? { key: "month", title: "Monthly Attendance", sub: "Team, day by day", Icon: CalendarIcon, go: () => navigation.navigate("MonthlyAttendance") }
+      : null,
+  ].filter(Boolean) as { key: string; title: string; sub: string; Icon: any; go: () => void }[];
+
+  const isViewingToday =
+    selectedDayNumber === today.getDate() &&
+    currentDate.getMonth() === today.getMonth() &&
+    currentDate.getFullYear() === today.getFullYear();
+
+  const eyebrow = { fontSize: 11, fontWeight: "700" as const, letterSpacing: 1.2, textTransform: "uppercase" as const, color: t.low };
+
+  // Website (laptop/PC) gets its own arrangement of the same cards; the phone layout is unchanged.
+  const wide = isWebDesktop;
+
+  // ---- 1. HEADER (phone: full-width band; website: rounded card with a margin)
+  const header = (
+    <LinearGradient
+      colors={f.heroGradient}
+      locations={[0, 0.55, 1]}
+      start={{ x: 0.15, y: 0 }}
+      end={{ x: 0.85, y: 1 }}
+      style={
+        wide
+          ? {
+              marginTop: 20, marginHorizontal: 28, borderRadius: 28,
+              paddingTop: 24, paddingHorizontal: 28, paddingBottom: allow("ATTENDANCE") ? 112 : 28,
+              overflow: "hidden",
+            }
+          : {
+              paddingTop: 16,
+              paddingBottom: allow("ATTENDANCE") ? 112 : 28,
+              paddingHorizontal: 20,
+              borderBottomLeftRadius: 32,
+              borderBottomRightRadius: 32,
+              overflow: "hidden",
+            }
+      }
+    >
+      {/* soft accent glow in the top-right corner */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={[alpha(t.accent, 0.24), alpha(t.accent, 0)]}
+        start={{ x: 1, y: 0 }}
+        end={{ x: 0.45, y: 0.65 }}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+      />
+      <View className={wide ? "w-full flex-row items-center" : "max-w-6xl mx-auto w-full flex-row items-center"} style={{ gap: wide ? 16 : 12 }}>
+        <View style={[{ borderRadius: wide ? 20 : 19 }, f.accentGlow]}>
+          <LinearGradient
+            colors={f.accentGradient}
+            start={{ x: 0.2, y: 0 }}
+            end={{ x: 0.8, y: 1 }}
+            style={{ width: wide ? 60 : 54, height: wide ? 60 : 54, borderRadius: wide ? 20 : 19, overflow: "hidden", alignItems: "center", justifyContent: "center" }}
+          >
+            {!photoFailed ? (
+              <Image
+                source={{ uri: `${BASE_HOST}/api/profile/${encodeURIComponent(empId)}/photo?v=${photoV}` }}
+                onError={() => setPhotoFailed(true)}
+                style={{ width: "100%", height: "100%" }}
+                resizeMode="cover"
+              />
+            ) : (
+              <Text style={{ fontSize: wide ? 19 : 17, fontWeight: "800", color: t.onAccent }}>{initials}</Text>
+            )}
+          </LinearGradient>
+        </View>
+
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: wide ? 13.5 : 13, fontWeight: "500", color: "rgba(255,255,255,0.72)" }}>{greeting}</Text>
+          <Text
+            style={{ fontSize: wide ? 26 : 20, lineHeight: wide ? 32 : 26, fontWeight: "800", letterSpacing: wide ? -0.5 : -0.4, color: "#FFFFFF", marginTop: 2 }}
+            numberOfLines={1}
+          >
+            {displayName}
+          </Text>
+          {/* designation and ID side by side; the ID moves to the next line when there is no room */}
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 4, marginTop: 4 }}>
+            <Text
+              style={{ flexShrink: 1, fontSize: wide ? 11.5 : 11, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase", color: t.accentLight }}
+              numberOfLines={1}
+            >
+              {UserSession.designation ? UserSession.designation : "Employee"}
+            </Text>
+            {idDigits ? (
+              <View style={{ backgroundColor: "rgba(255,255,255,0.12)", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
+                <Text style={{ fontSize: wide ? 11.5 : 11, fontWeight: "700", letterSpacing: 0.4, color: "#FFFFFF" }}>ID #{idDigits}</Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+
+        <TouchableOpacity
+          onPress={() => (isAdmin ? navigation.navigate("Approvals") : null)}
+          activeOpacity={0.85}
+          className="relative"
+        >
+          <NotificationBell navigation={navigation} empId={empId} isAdmin={isAdmin} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          testID="home-logout"
+          accessibilityLabel="Log out"
+          onPress={handleLogoutPress}
+          activeOpacity={0.85}
+          style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.10)", borderWidth: 1, borderColor: "rgba(255,255,255,0.16)" }}
+          className="items-center justify-center"
+        >
+          <LogOut size={19} color="#FFFFFF" />
+        </TouchableOpacity>
+      </View>
+    </LinearGradient>
+  );
+
+  // ---- today's attendance: the pieces (same data on phone and website)
+  const statusChip = (
+    <View className="flex-row items-center" style={{ alignSelf: "flex-start", gap: 7, backgroundColor: dayState.bg, borderRadius: 999, paddingLeft: 11, paddingRight: 13, paddingVertical: 7 }}>
+      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: dayState.fg }} />
+      <Text style={{ fontSize: 12, fontWeight: "700", color: dayState.fg }}>{dayState.text}</Text>
+    </View>
+  );
+  const workedBig = (
+    <View className="flex-row items-end" style={{ gap: 10 }}>
+      {worked ? (
+        <Text style={{ fontSize: 44, lineHeight: 50, fontWeight: "800", letterSpacing: -1.5, color: t.dark, fontVariant: ["tabular-nums"] }} numberOfLines={1}>
+          {worked[1].padStart(2, "0")}
+          <Text style={{ fontSize: 22, fontWeight: "700", letterSpacing: 0, color: t.low }}>h </Text>
+          {worked[2].padStart(2, "0")}
+          <Text style={{ fontSize: 22, fontWeight: "700", letterSpacing: 0, color: t.low }}>m</Text>
+        </Text>
+      ) : (
+        <Text style={{ fontSize: 34, lineHeight: 42, fontWeight: "800", color: t.dark, letterSpacing: -0.5 }} numberOfLines={1} adjustsFontSizeToFit>
+          {todaySummary.totalHours}
+        </Text>
+      )}
+      <Text style={{ fontSize: 13, fontWeight: "600", color: t.low, marginBottom: 8 }}>worked</Text>
+    </View>
+  );
+  const timeTiles = (
+    <View className="flex-row" style={{ gap: 10 }}>
+      {[
+        { v: todaySummary.checkIn, l: "Check-in", Icon: LogIn },
+        { v: todaySummary.checkOut, l: "Check-out", Icon: LogOut },
+      ].map((x) => (
+        <View
+          key={x.l}
+          className="flex-row items-center"
+          style={{ flex: 1, minWidth: 0, gap: 8, backgroundColor: t.canvas, borderWidth: 1, borderColor: f.hairline, borderRadius: RADIUS.inner, paddingVertical: 12, paddingHorizontal: 10 }}
+        >
+          <IconTile Icon={x.Icon} size={32} variant="white" />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <TimeValue t={t} value={x.v} />
+            <Text style={{ fontSize: 12, fontWeight: "600", color: t.low, marginTop: 1 }}>{x.l}</Text>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+  const punchButton = (style?: object, height?: number) => (
+    <PillButton
+      label={punchLabel}
+      Icon={Fingerprint}
+      variant={punchVariant}
+      onPress={() => navigation.navigate("PunchClock")}
+      style={style}
+      height={height}
+    />
+  );
+  const bezel = [
+    { padding: 6, borderRadius: 32, backgroundColor: "rgba(255,255,255,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.75)" },
+    f.float,
+  ];
+
+  // phone: double frame floating over the header
+  const todayCard = allow("ATTENDANCE") ? (
+    <View style={bezel}>
+      <View style={{ backgroundColor: t.card, borderRadius: 26, borderWidth: 1, borderColor: f.hairline, paddingTop: 22, paddingHorizontal: 20, paddingBottom: 20 }}>
+        <View className="flex-row items-center justify-between" style={{ gap: 8, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: f.hairline }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={eyebrow}>Today</Text>
+            <Text style={{ fontSize: 12, fontWeight: "700", letterSpacing: 1, color: t.muted, marginTop: 2 }} numberOfLines={1}>
+              {shiftText}
+            </Text>
+          </View>
+          {statusChip}
+        </View>
+        <View style={{ marginVertical: 18 }}>{workedBig}</View>
+        {timeTiles}
+        {punchButton({ marginTop: 18 })}
+      </View>
+    </View>
+  ) : null;
+
+  // website: one wide strip floating over the header
+  const divider = <View style={{ width: 1, alignSelf: "stretch", backgroundColor: f.hairline, marginHorizontal: 22 }} />;
+  const todayStrip = allow("ATTENDANCE") ? (
+    <View style={[bezel, { marginTop: -88, marginHorizontal: 44 }]}>
+      <View
+        className="flex-row items-center"
+        style={{ backgroundColor: t.card, borderRadius: 26, borderWidth: 1, borderColor: f.hairline, paddingVertical: 22, paddingHorizontal: 24 }}
+      >
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={eyebrow}>Today</Text>
+          <Text style={{ fontSize: 13, fontWeight: "700", letterSpacing: 0.5, color: t.muted, marginTop: 4, marginBottom: 12 }} numberOfLines={1}>
+            {shiftText}
+          </Text>
+          {statusChip}
+        </View>
+        {divider}
+        <View style={{ flex: 1.15, minWidth: 0 }}>{workedBig}</View>
+        {divider}
+        <View style={{ flex: 1.7, minWidth: 0 }}>{timeTiles}</View>
+        {divider}
+        <View style={{ width: 240 }}>{punchButton(undefined, 58)}</View>
+      </View>
+    </View>
+  ) : null;
+
+  // ---- Today's birthdays (hidden when there are none)
+  const birthday = <BirthdayTodayCard empId={empId} onOpen={() => navigation.navigate("Celebrations")} />;
+
+  // ---- 3. SERVICES
+  const services = (
+    <View style={{ gap: 14 }}>
+      <SectionTitle t={t} title="Services" sub="Quick actions" />
+      <View className="flex-row flex-wrap justify-between" style={{ rowGap: 12 }}>
+        {(allow("LEAVE_APPROVALS") || allow("APPLY")) ? (
+          <ServiceCard
+            t={t} f={f} width={cardWidth} Icon={Mail}
+            title="Requests" sub="Manage requests"
+            badge={isAdmin ? "04 Active" : "100"} badgeBg={t.accentSoft} badgeFg={t.accentText}
+            onPress={() => navigation.navigate("Approvals")}
+          />
+        ) : null}
+        {allow("APPLY") ? (
+          <ServiceCard
+            t={t} f={f} width={cardWidth} Icon={CalendarIcon}
+            title="Leaves" sub="Apply & track"
+            badge="12 Left" badgeBg={t.cardTint} badgeFg={t.primaryDark}
+            onPress={() => navigation.navigate("Apply", { tab: "leave" })}
+          />
+        ) : null}
+        {(allow("PAYSLIP") || allow("SALARY_VIEW")) ? (
+          <ServiceCard
+            t={t} f={f} width={cardWidth} Icon={IndianRupee}
+            title="Pay Slip" sub="View & download"
+            badge="Available" badgeBg="#E4F6EC" badgeFg="#1B7A4A"
+            onPress={() => navigation.navigate(isAdmin || allow("SALARY_VIEW") ? "SalaryView" : "MyHub", { initialTab: "payslip" })}
+          />
+        ) : null}
+        {allow("ATTENDANCE") ? (
+          <ServiceCard
+            t={t} f={f} width={cardWidth} Icon={Fingerprint}
+            title="Punch Entry" sub="Time & attendance"
+            badge="In-Office" badgeBg={t.cardTint} badgeFg={t.primaryDark}
+            onPress={() => navigation.navigate("PunchClock")}
+          />
+        ) : null}
+      </View>
+    </View>
+  );
+
+  // ---- Team & admin pages
+  const team = teamRows.length > 0 ? (
+    <View style={{ gap: 10 }}>
+      <Text style={[eyebrow, { paddingHorizontal: 8 }]}>{isAdmin ? "Admin" : "Team"}</Text>
+      {teamRows.map((r) => (
+        <TouchableOpacity
+          key={r.key}
+          onPress={r.go}
+          activeOpacity={0.85}
+          className="flex-row items-center"
+          style={[card, { gap: 14, padding: 16 }]}
+        >
+          <IconTile Icon={r.Icon} variant="dark" />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: 16, fontWeight: "700", letterSpacing: -0.2, color: t.dark }} numberOfLines={1}>{r.title}</Text>
+            <Text style={{ fontSize: 13, fontWeight: "500", color: t.low, marginTop: 2 }} numberOfLines={1}>{r.sub}</Text>
+          </View>
+          <RowChevron />
+        </TouchableOpacity>
+      ))}
+    </View>
+  ) : null;
+
+  // ---- 4. CALENDAR
+  const calendar = allow("ATTENDANCE") ? (
+    <View style={{ gap: 14 }}>
+      <SectionTitle t={t} title="Calendar" sub="Your attendance" />
+      <View style={[card, { padding: wide ? 20 : 16 }]}>
+        <View className="flex-row items-center justify-between" style={{ marginBottom: 12 }}>
+          <View className="flex-row items-center" style={{ gap: 8, flexShrink: 1 }}>
+            <Text style={{ fontSize: 17, fontWeight: "800", letterSpacing: -0.2, color: t.dark }} numberOfLines={1}>
+              {monthNames[currentDate.getMonth()]} {currentDate.getFullYear()}
+            </Text>
+            {currentDate.getMonth() === today.getMonth() && currentDate.getFullYear() === today.getFullYear() ? (
+              <View style={{ backgroundColor: "#E4F6EC", borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
+                <Text style={{ fontSize: 11, fontWeight: "700", color: "#1B7A4A" }}>Live</Text>
+              </View>
+            ) : null}
+          </View>
+          <View className="flex-row" style={{ gap: 8 }}>
+            {[
+              { label: "Previous month", Icon: ChevronLeft, go: handlePrevMonth },
+              { label: "Next month", Icon: ChevronRight, go: handleNextMonth },
+            ].map((b) => (
+              <TouchableOpacity
+                key={b.label}
+                onPress={b.go}
+                accessibilityLabel={b.label}
+                style={{ width: 36, height: 36, borderRadius: 12, borderWidth: 1, borderColor: f.hairline, backgroundColor: t.canvas }}
+                className="items-center justify-center"
+              >
+                <b.Icon size={16} color={t.muted} />
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {/* Day labels */}
+        <View className="flex-row" style={{ paddingBottom: 4 }}>
+          {dayLabels.map((label, idx) => (
+            <View key={label} className="flex-1 items-center" style={{ paddingVertical: 4 }}>
+              <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.4, color: idx === 0 ? "#C2352C" : t.low }}>
+                {isDesktop ? label.toUpperCase() : label[0]}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Matrix */}
+        {isLoading && Object.keys(monthCalendarData).length === 0 ? (
+          <View className="h-56 items-center justify-center">
+            <ActivityIndicator size="small" color={t.primary} />
+          </View>
+        ) : (
+          <View className="flex-row flex-wrap">
+            {calendarCells.map((cell, index) => {
+              const isSunday = cell.dayOfWeek === 0;
+              const isRealToday =
+                cell.isCurrentMonth &&
+                cell.day === today.getDate() &&
+                currentDate.getMonth() === today.getMonth() &&
+                currentDate.getFullYear() === today.getFullYear();
+              const isSelected = cell.isCurrentMonth && selectedDayNumber === cell.day;
+
+              const cellRawRecord = cell.dateString ? monthCalendarData[cell.dateString] : undefined;
+              const cellStatus = typeof cellRawRecord === "string"
+                ? cellRawRecord
+                : cellRawRecord?.status || cellRawRecord?.attendance_status;
+
+              const isPresent = cellStatus === "PRESENT";
+              const isAbsent = cellStatus === "ABSENT";
+              const isLeave = cellStatus === "LEAVE" || cellStatus === "ON_LEAVE";
+              const isHalfDay = cellStatus === "HALF_DAY";
+              const isOff = cellStatus === "OFF";
+              const isHoliday = cellStatus === "HOLIDAY";
+              const isNotJoined = cellStatus === "NOT_JOINED";
+
+              // same status rules as before; status colours stay fixed, the rest follows the theme
+              const box = !cell.isCurrentMonth
+                ? { bg: "transparent", bd: "transparent", fg: "#C3C7DA" }
+                : isSelected
+                ? { bg: t.primary, bd: t.primary, fg: "#FFFFFF" }
+                : isAbsent
+                ? { bg: "#FDE9E8", bd: "#FDE9E8", fg: "#C2352C" }
+                : isLeave
+                ? { bg: "#FEF2D9", bd: "#FEF2D9", fg: "#7A4F00" }
+                : isHoliday
+                ? { bg: "#F1EAFB", bd: "#F1EAFB", fg: "#6B3FA0" }
+                : isRealToday
+                ? { bg: t.cardTint, bd: t.primaryLight, fg: t.primaryDark }
+                : isNotJoined
+                ? { bg: t.canvas, bd: t.canvas, fg: "#B7BBD0" }
+                : isSunday || isOff
+                ? { bg: t.canvas, bd: t.canvas, fg: t.accentText }
+                : { bg: t.canvas, bd: t.canvas, fg: t.dark };
+              const dot = !cell.isCurrentMonth
+                ? null
+                : isPresent ? "#1F9D55"
+                : isAbsent ? "#D93025"
+                : isLeave ? "#B7790B"
+                : isHalfDay ? "#D48A00"
+                : isOff ? t.accent
+                : isHoliday ? "#8E5CC7"
+                : null;
+
+              return (
+                <TouchableOpacity
+                  key={cell.dateString || `cell-${index}`}
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    if (cell.isCurrentMonth) setSelectedDayNumber(cell.day);
+                  }}
+                  style={{ width: "14.285%", padding: 3 }}
+                >
+                  <View
+                    style={[
+                      {
+                        height: wide ? 50 : 42,
+                        borderRadius: wide ? 13 : 12,
+                        borderWidth: 1,
+                        borderColor: box.bd,
+                        backgroundColor: box.bg,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      },
+                      isSelected ? f.primaryGlow : null,
+                    ]}
+                  >
+                    <Text style={{ fontSize: wide ? 14 : 13.5, fontWeight: "600", color: box.fg, fontVariant: ["tabular-nums"] }}>{cell.day}</Text>
+                    <View
+                      style={{
+                        width: 5,
+                        height: 5,
+                        borderRadius: 3,
+                        marginTop: wide ? 4 : 3,
+                        backgroundColor: dot ? (isSelected ? "#FFFFFF" : dot) : "transparent",
+                      }}
+                    />
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
+        {/* Legend */}
+        <View className="flex-row flex-wrap" style={{ marginTop: 12, paddingTop: 12, rowGap: 6, columnGap: wide ? 18 : 16, borderTopWidth: 1, borderTopColor: f.hairline }}>
+          {([
+            ["#1F9D55", "Present"],
+            ["#D48A00", "Half day"],
+            ["#D93025", "Absent"],
+            ["#B7790B", "Leave"],
+            [t.accent, "Week off"],
+            ["#8E5CC7", "Holiday"],
+          ] as const).map(([color, label]) => (
+            <View key={label} className="flex-row items-center" style={{ gap: 6 }}>
+              <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }} />
+              <Text style={{ fontSize: 12, fontWeight: "600", color: t.muted }}>{label}</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Selected day */}
+        <View className="flex-row items-center justify-between" style={{ gap: 8, marginTop: 12 }}>
+          <View className="flex-row items-center" style={{ gap: 6 }}>
+            <Text style={{ fontSize: 13, fontWeight: "600", color: t.dark }}>
+              {selectedDayNumber} {monthNames[currentDate.getMonth()].slice(0, 3)}
+            </Text>
+            {isViewingToday ? (
+              <View style={{ backgroundColor: t.cardTint, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
+                <Text style={{ fontSize: 11, fontWeight: "700", color: t.primaryDark }}>Today</Text>
+              </View>
+            ) : null}
+          </View>
+
+          {selectedStatus === "ABSENT" ? (
+            <View className="flex-row items-center" style={{ gap: 5, backgroundColor: "#FDE9E8", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
+              <AlertCircle size={12} color="#B3261E" />
+              <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#B3261E" }}>Absent • Unpaid</Text>
+            </View>
+          ) : selectedStatus === "LEAVE" || selectedStatus === "ON_LEAVE" ? (
+            <View style={{ flexShrink: 1, backgroundColor: "#FEF2D9", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
+              <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#7A4F00" }} numberOfLines={1}>{leaveBadgeText}</Text>
+            </View>
+          ) : selectedStatus === "HALF_DAY" ? (
+            <View style={{ backgroundColor: "#FEF2D9", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
+              <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#8A5A00" }}>Half Day</Text>
+            </View>
+          ) : selectedStatus === "OFF" || selectedStatus === "HOLIDAY" || selectedStatus === "NOT_JOINED" ? (
+            <View style={{ flexShrink: 1, backgroundColor: selectedStatus === "HOLIDAY" ? "#F1EAFB" : t.accentSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
+              <Text
+                style={{ fontSize: 11.5, fontWeight: "700", color: selectedStatus === "HOLIDAY" ? "#6B3FA0" : selectedStatus === "NOT_JOINED" ? t.muted : t.accentText }}
+                numberOfLines={1}
+              >
+                {selectedStatus === "HOLIDAY" ? `Holiday${selectedNote ? ` • ${selectedNote}` : ""}` : selectedStatus === "NOT_JOINED" ? "Not joined yet" : "Week off"}
+              </Text>
+            </View>
+          ) : (
+            <View style={{ flexShrink: 1, backgroundColor: "#E4F6EC", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
+              <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#1B7A4A" }} numberOfLines={1}>Shift · {shiftText}</Text>
+            </View>
+          )}
+        </View>
+      </View>
+    </View>
+  ) : null;
+
+  // ---- 5. MY HUB + OTHER DETAILS
+  const quickLinks = [
+    { key: "profile", label: isAdmin ? "Admin Profile" : "Profile", Icon: User, go: () => navigation.navigate("Profile") },
+    { key: "celebrations", label: "Celebrations", Icon: Cake, go: () => navigation.navigate("Celebrations") },
+    { key: "policy", label: isAdmin ? "Directory" : "Policy", Icon: Scale, go: () => navigation.navigate("HrPolicy") },
+    { key: "chat", label: "Chats", Icon: MessageSquare, go: () => navigation.navigate("Chat"), badge: chatUnread },
+  ];
+  const unreadBadge = (n: number | undefined, pos: object) =>
+    n && n > 0 ? (
+      <View
+        style={[{ position: "absolute", minWidth: 22, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: t.accent, borderWidth: 2, borderColor: t.card }, pos]}
+        className="items-center justify-center"
+      >
+        <Text style={{ fontSize: 10, fontWeight: "800", color: t.onAccent }}>{n > 99 ? "99+" : n}</Text>
+      </View>
+    ) : null;
+  const myHub = showUserHome ? (
+    <View style={{ gap: 14 }}>
+      <TouchableOpacity
+        onPress={() => navigation.navigate("MyHub", { initialTab: "payslip" })}
+        activeOpacity={0.88}
+        style={[{ borderRadius: RADIUS.card }, f.heroGlow]}
+      >
+        <LinearGradient
+          colors={f.heroGradient}
+          locations={[0, 0.6, 1]}
+          start={{ x: 0.15, y: 0 }}
+          end={{ x: 0.85, y: 1 }}
+          style={{ borderRadius: RADIUS.card, padding: wide ? 18 : 16, flexDirection: "row", alignItems: "center", gap: 14, overflow: "hidden" }}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[alpha(t.accent, 0.22), alpha(t.accent, 0)]}
+            start={{ x: 1, y: 0 }}
+            end={{ x: 0.4, y: 0.9 }}
+            style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+          />
+          <IconTile Icon={Receipt} variant="glass" />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: 17, fontWeight: "800", color: "#FFFFFF" }}>My HUB</Text>
+            <Text style={{ fontSize: 13, fontWeight: "500", color: "rgba(255,255,255,0.75)", marginTop: 2 }} numberOfLines={1}>Check-in · Pay Slip · Form 16</Text>
+          </View>
+          <RowChevron onHero />
+        </LinearGradient>
+      </TouchableOpacity>
+
+      {wide ? (
+        // website: 2 x 2 tiles in the right column
+        <View style={[card, { padding: 10, flexDirection: "row", flexWrap: "wrap", gap: 8 }]}>
+          {quickLinks.map((q) => (
+            <TouchableOpacity
+              key={q.key}
+              onPress={q.go}
+              activeOpacity={0.8}
+              className="flex-row items-center"
+              style={{ flexBasis: "46%", flexGrow: 1, minWidth: 0, gap: 10, paddingVertical: 12, paddingHorizontal: 11, borderRadius: 18, backgroundColor: t.canvas, borderWidth: 1, borderColor: f.hairline }}
+            >
+              <View>
+                <IconTile Icon={q.Icon} size={38} variant="white" />
+                {unreadBadge(q.badge, { top: -7, right: -10 })}
+              </View>
+              <Text style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: "700", color: t.dark }} numberOfLines={2}>{q.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : (
+        <View style={[card, { paddingVertical: 14, paddingHorizontal: 6, flexDirection: "row" }]}>
+          {quickLinks.map((q) => (
+            <TouchableOpacity key={q.key} onPress={q.go} activeOpacity={0.75} className="flex-1 items-center" style={{ paddingVertical: 2, gap: 8 }}>
+              <View>
+                <IconTile Icon={q.Icon} size={48} />
+                {unreadBadge(q.badge, { top: -6, right: -8 })}
+              </View>
+              <Text style={{ fontSize: 12, fontWeight: "600", color: t.muted, textAlign: "center" }} numberOfLines={1}>{q.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+    </View>
+  ) : null;
+
+  // ---------------- WEBSITE (laptop/PC): header, today strip, two columns ----------------
+  if (wide) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: t.canvas }} edges={["top"]}>
+        {/* nativeID: the website's shared stylesheet leaves this page in the company font (webDesktopStyles.web.ts) */}
+        <View nativeID="paycore-themed" style={{ flex: 1 }}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ flexGrow: 1, paddingBottom: 40, backgroundColor: t.canvas }}
+            style={{ flex: 1 }}
+          >
+            <View style={{ width: "100%", maxWidth: PAGE_MAX_WIDTH, alignSelf: "center" }}>
+              {header}
+              {todayStrip}
+              <View className="flex-row items-start" style={{ gap: 22, paddingHorizontal: 44, marginTop: allow("ATTENDANCE") ? 24 : 20 }}>
+                <View style={{ flex: 1, minWidth: 0, gap: 20 }}>
+                  {services}
+                  {calendar}
+                </View>
+                <View style={{ width: 372, gap: 20, marginTop: 40 }}>
+                  {myHub}
+                  {team}
+                  {birthday}
+                </View>
+              </View>
+            </View>
+          </ScrollView>
+        </View>
+      </SafeAreaView>
+    );
   }
-      
-        showsVerticalScrollIndicator={false} 
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: 120 }}
+
+  // ---------------- PHONE (and narrow windows): unchanged order ----------------
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.primaryDark }} edges={["top"]}>
+      <ScrollView
+        refreshControl={
+          <RefreshControl refreshing={isPullRefreshing} onRefresh={onPullRefresh} colors={[t.primary]} tintColor={t.onHero} />
+        }
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: contentPadding, backgroundColor: t.canvas }}
         style={{ flex: 1 }}
       >
-        {/* 1. HERO HEADER */}
-        <LinearGradient
-          colors={["#4F46E5", "#6366F1", "#818CF8"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{
-            paddingTop: isWebDesktop ? 24 : 16,
-            paddingBottom: isWebDesktop ? 76 : 90,
-            paddingHorizontal: isWebDesktop ? 40 : 20,
-            borderBottomLeftRadius: 22,
-            borderBottomRightRadius: 22
-          }}
-          className="relative overflow-hidden shadow-xl"
-        >
-          <View className="absolute -top-10 -right-10 w-52 h-52 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-          <View className="absolute bottom-0 left-10 w-44 h-44 rounded-full bg-indigo-900/20 blur-2xl pointer-events-none" />
+        {header}
 
-          {/* Laptop/PC: name and photo on the left, actions on the right, in one short row */}
-          <View className="max-w-6xl web:lg:max-w-page mx-auto w-full web:lg:flex-row-reverse web:lg:items-center web:lg:justify-between">
-            <View className="flex-row items-center justify-between web:lg:gap-3" style={{ marginBottom: isWebDesktop ? 0 : 8 }}>
-              <TouchableOpacity 
-                onPress={() => (isAdmin ? navigation.navigate("Approvals") : null)}
-                className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 items-center justify-center relative active:opacity-80 shadow-sm"
-              >
-              <NotificationBell navigation={navigation} empId={empId} isAdmin={isAdmin} />
-                {isAdmin ? (
-                  <View className="absolute top-3 right-3 w-2.5 h-2.5 rounded-full bg-rose-400 border border-brand-primary" />
-                ) : null}
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                testID="home-logout"
-                accessibilityLabel="Log out"
-                onPress={handleLogoutPress}
-                className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 items-center justify-center active:opacity-80 shadow-sm"
-              >
-                <LogOut size={18} color="#FFD1D1" />
-              </TouchableOpacity>
-            </View>
-
-            <View className="items-center justify-center web:lg:flex-row web:lg:gap-4" style={{ marginTop: 0, marginBottom: isWebDesktop ? 0 : 16 }}>
-              <View className="relative" style={{ marginBottom: isWebDesktop ? 0 : 12 }}>
-                <View className="w-24 h-24 web:lg:w-16 web:lg:h-16 rounded-full bg-indigo-900/40 border-2 border-white/60 items-center justify-center shadow-xl overflow-hidden">
-                  {!photoFailed ? (
-                    <Image
-                      source={{ uri: `${BASE_HOST}/api/profile/${encodeURIComponent(empId)}/photo?v=${photoV}` }}
-                      onError={() => setPhotoFailed(true)}
-                      className="w-full h-full"
-                      resizeMode="cover"
-                    />
-                  ) : (
-                    <Text className="text-3xl font-black text-white">{initials}</Text>
-                  )}
-                </View>
-                <View className="absolute -inset-1 rounded-full border border-white/30 pointer-events-none" />
-              </View>
-
-              <View>
-                <Text className="text-xl md:text-2xl font-black text-white tracking-tight text-center web:lg:text-left">
-                  {UserSession.name? UserSession.name:"Employee"}
-                </Text>
-                <Text className="text-xs font-bold text-purple-200 uppercase tracking-widest text-center web:lg:text-left" style={{ marginTop: 5 }}>
-                  {UserSession.designation?UserSession.designation:"Employee"}
-                </Text>
-              </View>
-            </View>
-          </View>
-        </LinearGradient>
-
-        {/* 2. BODY CONTENT */}
-        <View className="max-w-6xl web:lg:max-w-page mx-auto w-full px-5 md:px-10">
-          
-          {/* Today Attendance Floating Card (employee / admin only) */}
-          {allow("ATTENDANCE") ? (
-            <View 
-              className="bg-white rounded-[18px] p-5 md:p-6 shadow-2xl border border-slate-100 z-10"
-              style={{ marginTop: -60, marginBottom: 40 }}
-            >
-              <View className="flex-row justify-between items-center mb-4">
-                <View className="flex-row items-center gap-2.5">
-                  <View className="w-9 h-9 rounded-xl bg-brand-cardTint items-center justify-center">
-                    <Clock size={18} color="#5B4FD1" />
-                  </View>
-                  <Text className="text-sm md:text-base font-black text-brand-dark">Today Attendance Status</Text>
-                </View>
-                <View className="bg-brand-cardTint px-3.5 py-1 rounded-full border border-brand-primary/10">
-                  <Text className="text-[10px] font-black text-brand-primary uppercase tracking-wider">
-                    ID #{empId.replace(/[^0-9]/g, "")}
-                  </Text>
-                </View>
-              </View>
-
-              <View className="flex-row justify-between items-stretch gap-2 pt-2">
-                <View className="flex-1 bg-white border border-slate-200 rounded-2xl py-3 px-0.5 items-center justify-center shadow-sm">
-                  <Text className="text-sm md:text-xl font-black text-brand-dark" numberOfLines={1} adjustsFontSizeToFit>
-                    {todaySummary.checkIn}
-                  </Text>
-                  <Text className="text-[9px] font-bold text-brand-muted mt-1 tracking-wide uppercase">
-                    CHECK-IN
-                  </Text>
-                </View>
-
-                <View className="flex-1 bg-white border border-slate-200 rounded-2xl py-3 px-0.5 items-center justify-center shadow-sm">
-                  <Text className="text-sm md:text-xl font-black text-brand-dark" numberOfLines={1} adjustsFontSizeToFit>
-                    {todaySummary.checkOut}
-                  </Text>
-                  <Text className="text-[9px] font-bold text-brand-muted mt-1 tracking-wide uppercase">
-                    CHECK-OUT
-                  </Text>
-                </View>
-
-                <View className="flex-1 bg-emerald-50 border border-emerald-200/90 rounded-2xl py-3 px-0.5 items-center justify-center shadow-sm">
-                  <Text className="text-sm md:text-xl font-black text-emerald-700" numberOfLines={1} adjustsFontSizeToFit>
-                    {todaySummary.totalHours}
-                  </Text>
-                  <Text className="text-[9px] font-bold text-emerald-800 mt-1 tracking-wide uppercase">
-                    TOTAL HOURS
-                  </Text>
-                </View>
-              </View>
-            </View>
-          ) : null}
-
-          {/* 3. 4-CARD SERVICE GRID */}
-          <View className="mb-10" style={allow("ATTENDANCE") ? undefined : { marginTop: -60 }}>
-            <View className="flex-row justify-between items-center mb-3 px-1">
-              <Text className="text-xs md:text-sm font-black text-brand-dark uppercase tracking-wider">
-                Please Choose Services
-              </Text>
-              <Text className="text-xs font-black text-brand-primary uppercase tracking-widest">
-                Quick Actions
-              </Text>
-            </View>
-
-            <View className="flex-row flex-wrap justify-between gap-3">
-              {/* Requests */}
-              {(allow("LEAVE_APPROVALS") || allow("APPLY")) ? (
-                <TouchableOpacity 
-                  onPress={() => navigation.navigate("Approvals")}
-                  activeOpacity={0.85}
-                  className="overflow-hidden rounded-[22px] border border-emerald-100"
-                  style={{ 
-                    minHeight: 150, 
-                    width: isDesktop ? "23.5%" : "48%",
-                    elevation: 3
-                  }}
-                >
-                  <LinearGradient
-                    colors={["#FFFFFF", "#ECFDF5", "#D1FAE5"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={{ minHeight: 150, padding: 16 }}
-                    className="items-start justify-between relative rounded-[22px] overflow-hidden"
-                  >
-                    <View className="absolute -bottom-4 -right-3 items-center justify-center opacity-[0.14] pointer-events-none">
-                      <Mail size={100} color="#059669" />
-                    </View>
-                    <View 
-                      className="items-center justify-center pointer-events-none"
-                      style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#059669" }}
-                    >
-                      <Mail size={20} color="#FFFFFF" />
-                    </View>
-                    <View 
-                      className="absolute bg-emerald-500/15 rounded-full border border-emerald-500/25" 
-                      style={{ top: 14, right: 14, paddingHorizontal: 10, paddingVertical: 4, maxWidth: 84 }}
-                    >
-                      <Text className="text-[9px] font-black text-emerald-700 uppercase tracking-wider text-center" numberOfLines={1}>
-                        {isAdmin ? "04 Active" : "100"}
-                      </Text>
-                    </View>
-                    <View style={{ marginTop: 20 }}>
-                      <Text className="text-base font-black text-brand-dark tracking-wide">Requests</Text>
-                      <Text className="text-[11px] font-semibold text-emerald-700/80" style={{ marginTop: 3 }}>
-                        Manage requests
-                      </Text>
-                    </View>
-                  </LinearGradient>
-                </TouchableOpacity>
-              ) : null}
-
-              {/* Leaves */}
-              {allow("APPLY") ? (
-                <TouchableOpacity 
-                  onPress={() => navigation.navigate("Apply", { tab: "leave" })}
-                  activeOpacity={0.85}
-                  className="overflow-hidden rounded-[22px] border border-rose-100"
-                  style={{ 
-                    minHeight: 150, 
-                    width: isDesktop ? "23.5%" : "48%",
-                    elevation: 3
-                  }}
-                >
-                  <LinearGradient
-                    colors={["#FFFFFF", "#FFF1F2", "#FFE4E6"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={{ minHeight: 150, padding: 16 }}
-                    className="items-start justify-between relative rounded-[22px] overflow-hidden"
-                  >
-                    <View className="absolute -bottom-4 -right-3 items-center justify-center opacity-[0.14] pointer-events-none">
-                      <CalendarIcon size={100} color="#E11D48" />
-                    </View>
-                    <View 
-                      className="items-center justify-center pointer-events-none"
-                      style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#E11D48" }}
-                    >
-                      <CalendarIcon size={20} color="#FFFFFF" />
-                    </View>
-                    <View 
-                      className="absolute bg-rose-500/15 rounded-full border border-rose-500/25" 
-                      style={{ top: 14, right: 14, paddingHorizontal: 10, paddingVertical: 4, maxWidth: 84 }}
-                    >
-                      <Text className="text-[9px] font-black text-rose-700 uppercase tracking-wider text-center" numberOfLines={1}>
-                        12 Left
-                      </Text>
-                    </View>
-                    <View style={{ marginTop: 20 }}>
-                      <Text className="text-base font-black text-brand-dark tracking-wide">Leaves</Text>
-                      <Text className="text-[11px] font-semibold text-rose-700/80" style={{ marginTop: 3 }}>
-                        Apply & track
-                      </Text>
-                    </View>
-                  </LinearGradient>
-                </TouchableOpacity>
-              ) : null}
-
-              {/* Pay Slip */}
-              {(allow("PAYSLIP") || allow("SALARY_VIEW")) ? (
-                <TouchableOpacity 
-                     onPress={() => navigation.navigate(isAdmin || allow("SALARY_VIEW") ? "SalaryView" : "MyHub", { initialTab: "payslip" })}
-                  activeOpacity={0.85}
-                  className="overflow-hidden rounded-[22px] border border-amber-100"
-                  style={{ 
-                    minHeight: 150, 
-                    width: isDesktop ? "23.5%" : "48%",
-                    elevation: 3
-                  }}
-                >
-                  <LinearGradient
-                    colors={["#FFFFFF", "#FFF7E6", "#FEF0CC"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={{ minHeight: 150, padding: 16 }}
-                    className="items-start justify-between relative rounded-[22px] overflow-hidden"
-                  >
-                    <View className="absolute -bottom-4 -right-3 items-center justify-center opacity-[0.14] pointer-events-none">
-                      <IndianRupee size={100} color="#D97706" />
-                    </View>
-                    <View 
-                      className="items-center justify-center pointer-events-none"
-                      style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#D97706" }}
-                    >
-                      <IndianRupee size={20} color="#FFFFFF" />
-                    </View>
-                    <View 
-                      className="absolute bg-amber-500/15 rounded-full border border-amber-500/25" 
-                      style={{ top: 14, right: 14, paddingHorizontal: 10, paddingVertical: 4, maxWidth: 84 }}
-                    >
-                      <Text className="text-[9px] font-black text-amber-700 uppercase tracking-wider text-center" numberOfLines={1}>
-                        Available
-                      </Text>
-                    </View>
-                    <View style={{ marginTop: 20 }}>
-                      <Text className="text-base font-black text-brand-dark tracking-wide">Pay Slip</Text>
-                      <Text className="text-[11px] font-semibold text-amber-700/80" style={{ marginTop: 3 }}>
-                        View & download
-                      </Text>
-                    </View>
-                  </LinearGradient>
-                </TouchableOpacity>
-              ) : null}
-
-              {/* Punch Entry */}
-              {allow("ATTENDANCE") ? (
-                <TouchableOpacity 
-                  onPress={() => navigation.navigate("PunchClock")}
-                  activeOpacity={0.85}
-                  className="overflow-hidden rounded-[22px] border border-indigo-100"
-                  style={{ 
-                    minHeight: 150, 
-                    width: isDesktop ? "23.5%" : "48%",
-                    elevation: 3
-                  }}
-                >
-                  <LinearGradient
-                    colors={["#FFFFFF", "#F5F3FF", "#EDE9FE"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={{ minHeight: 150, padding: 16 }}
-                    className="items-start justify-between relative rounded-[22px] overflow-hidden"
-                  >
-                    <View className="absolute -bottom-4 -right-3 items-center justify-center opacity-[0.14] pointer-events-none">
-                      <Fingerprint size={100} color="#5B4FD1" />
-                    </View>
-                    <View 
-                      className="items-center justify-center pointer-events-none"
-                      style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#5B4FD1" }}
-                    >
-                      <Fingerprint size={20} color="#FFFFFF" />
-                    </View>
-                    <View 
-                      className="absolute bg-indigo-500/15 rounded-full border border-indigo-500/25" 
-                      style={{ top: 14, right: 14, paddingHorizontal: 10, paddingVertical: 4, maxWidth: 84 }}
-                    >
-                      <Text className="text-[9px] font-black text-brand-primary uppercase tracking-wider text-center" numberOfLines={1}>
-                        In-Office
-                      </Text>
-                    </View>
-                    <View style={{ marginTop: 20 }}>
-                      <Text className="text-base font-black text-brand-dark tracking-wide">Punch Entry</Text>
-                      <Text className="text-[11px] font-semibold text-indigo-700/80" style={{ marginTop: 3 }}>
-                        Time & attendance
-                      </Text>
-                    </View>
-                  </LinearGradient>
-                </TouchableOpacity>
-              ) : null}
-
-              {/* Admin Hub */}
-              {isAdmin && allow("LEAVE_APPROVALS") ? (
-                <TouchableOpacity 
-                  onPress={() => navigation.navigate("AdminHub")}
-                  activeOpacity={0.85}
-                  className="overflow-hidden rounded-[22px] border border-indigo-200"
-                  style={{ 
-                    minHeight: 150, 
-                    width: isDesktop ? "23.5%" : "48%",
-                    elevation: 3
-                  }}
-                >
-                  <LinearGradient
-                    colors={["#FFFFFF", "#F5F3FF", "#EDE9FE"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={{ minHeight: 150, padding: 16 }}
-                    className="items-start justify-between relative rounded-[22px] overflow-hidden"
-                  >
-                    <View className="absolute -bottom-4 -right-3 items-center justify-center opacity-[0.14] pointer-events-none">
-                      <ShieldUser size={100} color="#5B4FD1" />
-                    </View>
-                    <View 
-                      className="items-center justify-center pointer-events-none"
-                      style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#5B4FD1" }}
-                    >
-                      <ShieldUser size={20} color="#FFFFFF" />
-                    </View>
-                    <View 
-                      className="absolute bg-indigo-500/15 rounded-full border border-indigo-500/25" 
-                      style={{ top: 14, right: 14, paddingHorizontal: 10, paddingVertical: 4, maxWidth: 84 }}
-                    >
-                      <Text className="text-[9px] font-black text-brand-primary uppercase tracking-wider text-center" numberOfLines={1}>
-                        Secure
-                      </Text>
-                    </View>
-                    <View style={{ marginTop: 20 }}>
-                      <Text className="text-base font-black text-brand-dark tracking-wide">Admin Hub</Text>
-                      <Text className="text-[11px] font-semibold text-indigo-700/80" style={{ marginTop: 3 }}>
-                        Command Center
-                      </Text>
-                    </View>
-                  </LinearGradient>
-                </TouchableOpacity>
-              ) : null}
-
-              {/* Live Tracking: sales head / account head (admins reach it from Admin Hub) */}
-              {allow("LIVE_TRACKING") && !allow("LEAVE_APPROVALS") ? (
-                <TouchableOpacity
-                  onPress={() => navigation.navigate("LiveTracking")}
-                  activeOpacity={0.85}
-                  className="overflow-hidden rounded-[22px] border border-sky-100"
-                  style={{ minHeight: 150, width: isDesktop ? "23.5%" : "48%", elevation: 3 }}
-                >
-                  <LinearGradient
-                    colors={["#FFFFFF", "#F0F9FF", "#E0F2FE"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={{ minHeight: 150, padding: 16 }}
-                    className="items-start justify-between relative rounded-[22px] overflow-hidden"
-                  >
-                    <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#0284C7" }} className="items-center justify-center">
-                      <Users size={20} color="#FFFFFF" />
-                    </View>
-                    <View style={{ marginTop: 20 }}>
-                      <Text className="text-base font-black text-brand-dark tracking-wide">Live Tracking</Text>
-                      <Text className="text-[11px] font-semibold text-sky-700/80" style={{ marginTop: 3 }}>Team locations</Text>
-                    </View>
-                  </LinearGradient>
-                </TouchableOpacity>
-              ) : null}
-
-              {/* Monthly Attendance: people given the page in user_roles without Admin Hub (admins reach it from Admin Hub) */}
-              {allow("MONTHLY_ATTENDANCE") && !allow("LEAVE_APPROVALS") ? (
-                <TouchableOpacity
-                  onPress={() => navigation.navigate("MonthlyAttendance")}
-                  activeOpacity={0.85}
-                  className="overflow-hidden rounded-[22px] border border-cyan-100"
-                  style={{ minHeight: 150, width: isDesktop ? "23.5%" : "48%", elevation: 3 }}
-                >
-                  <LinearGradient
-                    colors={["#FFFFFF", "#ECFEFF", "#CFFAFE"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={{ minHeight: 150, padding: 16 }}
-                    className="items-start justify-between relative rounded-[22px] overflow-hidden"
-                  >
-                    <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#0891B2" }} className="items-center justify-center">
-                      <CalendarIcon size={20} color="#FFFFFF" />
-                    </View>
-                    <View style={{ marginTop: 20 }}>
-                      <Text className="text-base font-black text-brand-dark tracking-wide">Monthly Attendance</Text>
-                      <Text className="text-[11px] font-semibold text-cyan-700/80" style={{ marginTop: 3 }}>Team, day by day</Text>
-                    </View>
-                  </LinearGradient>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-          </View>
-
-          {/* Today's birthdays (hidden when there are none) */}
-          <BirthdayTodayCard empId={empId} onOpen={() => navigation.navigate("Celebrations")} />
-
-          {/* 4. CALENDAR MATRIX */}
-          {allow("ATTENDANCE") ? (
-          <View className="bg-white rounded-[32px] border border-slate-100 shadow-xl overflow-hidden mb-10">
-            {/* Header: Month Selector */}
-            <View className="flex-row items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-              <View className="flex-row items-center gap-3">
-                <Text className="text-base md:text-lg font-black text-brand-dark">
-                  {monthNames[currentDate.getMonth()]} {currentDate.getFullYear()}
-                </Text>
-                {currentDate.getMonth() === today.getMonth() && currentDate.getFullYear() === today.getFullYear() ? (
-                  <View className="bg-emerald-100 px-3 py-0.5 rounded-full">
-                    <Text className="text-[9px] font-black text-emerald-800 uppercase tracking-widest">Live</Text>
-                  </View>
-                ) : null}
-              </View>
-
-              <View className="flex-row items-center gap-1.5 bg-white border border-slate-200 rounded-2xl p-1 shadow-xs">
-                <TouchableOpacity 
-                  onPress={handlePrevMonth}
-                  className="w-8 h-8 rounded-xl items-center justify-center active:bg-slate-100"
-                >
-                  <ChevronLeft size={16} color="#1F1B3D" />
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  onPress={handleNextMonth}
-                  className="w-8 h-8 rounded-xl items-center justify-center active:bg-slate-100"
-                >
-                  <ChevronRight size={16} color="#1F1B3D" />
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Day Labels */}
-            <View className="flex-row border-b border-slate-100 bg-slate-50/30 py-3">
-              {dayLabels.map((label, idx) => {
-                const isSun = idx === 0;
-                return (
-                  <View key={label} className="flex-1 items-center justify-center">
-                    <Text className={`text-[11px] font-black tracking-wider ${isSun ? "text-rose-500" : "text-brand-muted"}`}>
-                      {label}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-
-            {/* Matrix */}
-            {isLoading && Object.keys(monthCalendarData).length === 0 ? (
-              <View className="h-56 items-center justify-center">
-                <ActivityIndicator size="small" color="#5B4FD1" />
-              </View>
-            ) : (
-              <View className="flex-row flex-wrap p-3">
-                {calendarCells.map((cell, index) => {
-                  const isSunday = cell.dayOfWeek === 0;
-
-                  const isRealToday = 
-                    cell.isCurrentMonth &&
-                    cell.day === today.getDate() &&
-                    currentDate.getMonth() === today.getMonth() &&
-                    currentDate.getFullYear() === today.getFullYear();
-
-                  const isSelected = cell.isCurrentMonth && selectedDayNumber === cell.day;
-                  
-                  const cellRawRecord = cell.dateString ? monthCalendarData[cell.dateString] : undefined;
-                  const cellStatus = typeof cellRawRecord === "string" 
-                    ? cellRawRecord 
-                    : cellRawRecord?.status || cellRawRecord?.attendance_status;
-
-                  const isPresent = cellStatus === "PRESENT";
-                  const isAbsent = cellStatus === "ABSENT";
-                  const isLeave = cellStatus === "LEAVE" || cellStatus === "ON_LEAVE";
-                  const isHalfDay = cellStatus === "HALF_DAY";
-                  // display-only statuses from the server: weekly off / holiday / before joining
-                  const isOff = cellStatus === "OFF";
-                  const isHoliday = cellStatus === "HOLIDAY";
-                  const isNotJoined = cellStatus === "NOT_JOINED";
-
-                  return (
-                    <TouchableOpacity
-                      key={cell.dateString || `cell-${index}`}
-                      activeOpacity={0.8}
-                      onPress={() => {
-                        if (cell.isCurrentMonth) {
-                          setSelectedDayNumber(cell.day);
-                        }
-                      }}
-                      style={{ width: "14.285%", height: 54 }}
-                      className="p-1 items-center justify-center relative"
-                    >
-                      <View 
-                        style={isSelected ? { elevation: 3, shadowColor: "#5B4FD1", shadowOpacity: 0.25, shadowRadius: 5 } : undefined}
-                        className={`w-10 h-10 rounded-2xl items-center justify-center ${
-                          isSelected
-                            ? "bg-brand-primary"
-                            : isAbsent
-                            ? "bg-[#FDE9E8] border border-[#E4453C]/40"
-                            : isLeave
-                            ? "bg-[#FEF2D9] border border-[#D08A0C]/40"
-                            : isHoliday
-                            ? "bg-[#F3E8FF] border border-[#9333EA]/30"
-                            : isRealToday
-                            ? "bg-brand-cardTint border border-brand-primary/40"
-                            : "bg-transparent"
-                        }`}
-                      >
-                        <Text
-                          className={`text-xs md:text-sm font-black ${
-                            isSelected
-                              ? "text-white"
-                              : isAbsent
-                              ? "text-[#E4453C]"
-                              : isLeave
-                              ? "text-[#D08A0C]"
-                              : isHoliday
-                              ? "text-[#9333EA]"
-                              : !cell.isCurrentMonth || isNotJoined
-                              ? "text-slate-300"
-                              : isSunday || isOff
-                              ? "text-rose-500"
-                              : "text-brand-dark"
-                          }`}
-                        >
-                          {cell.day}
-                        </Text>
-
-                        {cell.isCurrentMonth && !isSelected ? (
-                          <View className="absolute bottom-1.5 flex-row gap-0.5 items-center">
-                            {isPresent ? <View className="w-1.5 h-1.5 rounded-full bg-[#1FAE5C]" /> : null}
-                            {isAbsent ? <View className="w-1.5 h-1.5 rounded-full bg-[#E4453C]" /> : null}
-                            {isLeave ? <View className="w-1.5 h-1.5 rounded-full bg-[#D08A0C]" /> : null}
-                            {isHalfDay ? <View className="w-1.5 h-1.5 rounded-full bg-amber-500" /> : null}
-                            {isOff ? <View className="w-1.5 h-1.5 rounded-full bg-[#FB7185]" /> : null}
-                            {isHoliday ? <View className="w-1.5 h-1.5 rounded-full bg-[#9333EA]" /> : null}
-                          </View>
-                        ) : null}
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            )}
-
-            {/* Attendance Legend */}
-            <View className="flex-row flex-wrap items-center justify-around px-4 py-3 border-t border-slate-100 bg-slate-50/40" style={{ rowGap: 6 }}>
-              {([
-                ["#1FAE5C", "Present"],
-                ["#F59E0B", "Half day"],
-                ["#E4453C", "Absent"],
-                ["#D08A0C", "Leave"],
-                ["#FB7185", "Week off"],
-                ["#9333EA", "Holiday"],
-              ] as const).map(([color, label]) => (
-                <View key={label} className="flex-row items-center gap-1.5 px-1">
-                  <View className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: color }} />
-                  <Text className="text-[11px] font-bold text-brand-muted">{label}</Text>
-                </View>
-              ))}
-            </View>
-
-            {/* Selected Day Status Footer */}
-            <View className="p-4 bg-white border-t border-slate-100 flex-row justify-between items-center">
-              <View className="flex-row items-center gap-2.5">
-                <CalendarIcon size={16} color="#5B4FD1" />
-                <Text className="text-xs md:text-sm font-bold text-brand-dark">
-                  {monthNames[currentDate.getMonth()]} {selectedDayNumber}, {currentDate.getFullYear()}
-                </Text>
-                {selectedDayNumber === today.getDate() && 
-                 currentDate.getMonth() === today.getMonth() && 
-                 currentDate.getFullYear() === today.getFullYear() ? (
-                  <View className="bg-purple-100 px-2 py-0.5 rounded-md">
-                    <Text className="text-[9px] font-black text-brand-primary">TODAY</Text>
-                  </View>
-                ) : null}
-              </View>
-
-              {selectedStatus === "ABSENT" ? (
-                <View className="bg-[#FDE9E8] border border-[#E4453C]/30 px-3 py-1 rounded-full flex-row items-center gap-1.5">
-                  <AlertCircle size={12} color="#E4453C" />
-                  <Text className="text-[10px] font-black text-[#E4453C] uppercase">
-                    Absent • Unpaid
-                  </Text>
-                </View>
-              ) : selectedStatus === "LEAVE" || selectedStatus === "ON_LEAVE" ? (
-                <View className="bg-[#FEF2D9] border border-[#D08A0C]/30 px-3 py-1 rounded-full">
-                  <Text className="text-[10px] font-black text-[#D08A0C] uppercase">
-                    {leaveBadgeText}
-                  </Text>
-                </View>
-              ) : selectedStatus === "HALF_DAY" ? (
-                <View className="bg-amber-50 border border-amber-300 px-3 py-1 rounded-full">
-                  <Text className="text-[10px] font-black text-amber-700 uppercase">
-                    Half Day
-                  </Text>
-                </View>
-              ) : selectedStatus === "OFF" || selectedStatus === "HOLIDAY" || selectedStatus === "NOT_JOINED" ? (
-                <View className={`px-3 py-1 rounded-full border ${selectedStatus === "HOLIDAY" ? "bg-[#F3E8FF] border-[#9333EA]/30" : "bg-rose-50 border-rose-200"}`}>
-                  <Text className={`text-[10px] font-black uppercase ${selectedStatus === "HOLIDAY" ? "text-[#9333EA]" : selectedStatus === "NOT_JOINED" ? "text-slate-500" : "text-rose-500"}`} numberOfLines={1}>
-                    {selectedStatus === "HOLIDAY" ? `Holiday${selectedNote ? ` • ${selectedNote}` : ""}` : selectedStatus === "NOT_JOINED" ? "Not joined yet" : "Week off"}
-                  </Text>
-                </View>
-              ) : (
-                <View className="bg-[#E7FAEE] border border-[#1FAE5C]/30 px-3 py-1 rounded-full">
-                  <Text className="text-[10px] font-black text-[#1FAE5C] uppercase">
-                    Shift • {todaySummary.shiftStart?todaySummary.shiftStart:"9.30 AM"} - {todaySummary.shiftEnd?todaySummary.shiftEnd:"6.30 PM"}
-                  </Text>
-                </View>
-              )}
-            </View>
-          </View>
-
-          ) : null}
-
-          {/* 5. QUICK MODULES */}
-          {showUserHome ? (
-          <>
-          <Text className="text-xs md:text-sm font-black text-brand-dark uppercase tracking-wider mb-3 px-1">
-            Other Details & Quick Modules
-          </Text>
-
-          <TouchableOpacity
-            onPress={() => navigation.navigate("MyHub", { initialTab: "payslip" })}
-            activeOpacity={0.85}
-            className="bg-white rounded-3xl p-4 md:p-5 shadow-sm border border-slate-100 flex-row items-center justify-between mb-4"
-          >
-            <View className="flex-row items-center gap-4">
-              <View className="w-12 h-12 rounded-2xl bg-brand-cardTint items-center justify-center">
-                <Receipt size={22} color="#5B4FD1" />
-              </View>
-              <View>
-                <Text className="text-sm md:text-base font-black text-brand-dark">My HUB</Text>
-                <Text className="text-xs font-semibold text-brand-muted mt-0.5">Check-in · Pay Slip · Form 16</Text>
-              </View>
-            </View>
-            <ChevronRight size={20} color="#7A76A6" />
-          </TouchableOpacity>
-
-          <View className="bg-white rounded-3xl p-4 md:p-5 shadow-sm border border-slate-100 flex-row justify-between items-center mb-8">
-            <TouchableOpacity onPress={() => navigation.navigate("Profile")} className="items-center flex-1 py-1.5 active:opacity-75">
-              <View className="w-11 h-11 rounded-2xl bg-brand-cardTint items-center justify-center mb-1.5 mx-auto">
-                <User size={20} color="#5B4FD1" />
-              </View>
-              <Text className="text-xs font-bold text-brand-dark text-center">{isAdmin ? "Admin Profile" : "Profile"}</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity onPress={() => navigation.navigate("Celebrations")} className="items-center flex-1 py-1.5 active:opacity-75">
-              <View className="w-11 h-11 rounded-2xl bg-brand-cardTint items-center justify-center mb-1.5 mx-auto">
-                <Cake size={20} color="#5B4FD1" />
-              </View>
-              <Text className="text-xs font-bold text-brand-dark text-center">
-                Celebrations
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity onPress={() => navigation.navigate("HrPolicy")} className="items-center flex-1 py-1.5 active:opacity-75">
-              <View className="w-11 h-11 rounded-2xl bg-brand-cardTint items-center justify-center mb-1.5 mx-auto">
-                <Scale size={20} color="#5B4FD1" />
-              </View>
-              <Text className="text-xs font-bold text-brand-dark text-center">
-                {isAdmin ? "Directory" : "Policy"}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity onPress={() => navigation.navigate("Chat")} className="items-center flex-1 py-1.5 active:opacity-75">
-              <View className="w-11 h-11 rounded-2xl bg-brand-cardTint items-center justify-center mb-1.5 mx-auto">
-                <MessageSquare size={20} color="#5B4FD1" />
-                {chatUnread > 0 ? (
-                  <View
-                    style={{ position: "absolute", top: -6, right: -6, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: "#16A34A", borderWidth: 2, borderColor: "#FFFFFF" }}
-                    className="items-center justify-center"
-                  >
-                    <Text className="text-[10px] font-black text-white">{chatUnread > 99 ? "99+" : chatUnread}</Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text className="text-xs font-bold text-brand-dark text-center">Chats</Text>
-            </TouchableOpacity>
-          </View>
-          </>
-          ) : null}
-
+        {/* 2. BODY */}
+        <View className="max-w-6xl mx-auto w-full px-4 md:px-10" style={{ marginTop: allow("ATTENDANCE") ? -88 : 20, gap: 20 }}>
+          {todayCard}
+          {birthday}
+          {services}
+          {team}
+          {calendar}
+          {myHub}
         </View>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+
+// ---------------------------------------------------------------- small parts (look only)
+/** "10:38 AM" -> 10:38 with a smaller AM, so it fits the half-width box in every company font */
+function TimeValue({ t, value }: { t: HomeTheme; value: string }) {
+  const m = /^(.*?)\s*([AaPp][Mm])$/.exec(String(value ?? ""));
+  return (
+    <Text style={{ fontSize: 16, fontWeight: "700", color: t.dark, fontVariant: ["tabular-nums"] }} numberOfLines={1}>
+      {m ? m[1] : value}
+      {m ? <Text style={{ fontSize: 11, fontWeight: "700", color: t.muted }}> {m[2].toUpperCase()}</Text> : null}
+    </Text>
+  );
+}
+
+function SectionTitle({ t, title, sub }: { t: HomeTheme; title: string; sub: string }) {
+  return (
+    <View className="flex-row items-baseline justify-between" style={{ paddingHorizontal: 6 }}>
+      <Text style={{ fontSize: 20, lineHeight: 26, fontWeight: "800", letterSpacing: -0.4, color: t.dark }}>{title}</Text>
+      <Text style={{ fontSize: 13, fontWeight: "600", color: t.low }}>{sub}</Text>
+    </View>
+  );
+}
+
+function ServiceCard({
+  t, f, width, Icon, title, sub, badge, badgeBg, badgeFg, onPress,
+}: {
+  t: HomeTheme; f: Finish; width: string; Icon: any; title: string; sub: string;
+  badge: string; badgeBg: string; badgeFg: string; onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.85}
+      style={[{ width: width as any, minHeight: 150, backgroundColor: t.card, borderRadius: RADIUS.card, padding: 16, justifyContent: "space-between" }, f.card]}
+    >
+      <View className="flex-row items-start justify-between" style={{ gap: 6 }}>
+        <IconTile Icon={Icon} />
+        <View style={{ flexShrink: 1, backgroundColor: badgeBg, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: "700", color: badgeFg }} numberOfLines={1}>{badge}</Text>
+        </View>
+      </View>
+      <View style={{ paddingTop: 20 }}>
+        <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: "700", letterSpacing: -0.2, color: t.dark }} numberOfLines={1}>{title}</Text>
+        <Text style={{ fontSize: 13, fontWeight: "500", color: t.low, marginTop: 3 }} numberOfLines={1}>{sub}</Text>
+      </View>
+    </TouchableOpacity>
   );
 }

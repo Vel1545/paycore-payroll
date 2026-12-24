@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import {
   View,
-  Text,
   TextInput,
   TouchableOpacity,
   KeyboardAvoidingView,
@@ -27,19 +26,27 @@ import {
   ArrowRight,
   RefreshCw,
   KeyRound,
-  CheckCircle,
+  Check,
   Key,
   Lock,
   Eye,
   EyeOff,
+  Wifi,
+  Info,
+  AlertCircle,
 } from "lucide-react-native";
+import { LinearGradient } from "expo-linear-gradient";
 
 import { UserSession } from "../services/UserSession";
-import { applyCompanyTheme } from "../theme/brandTheme";
+import { setCompanyName as saveCompanyName } from "../services/companyName";
+import { applyCompanyTheme, alpha, useBrand } from "../theme/brandTheme";
+import { finish } from "../theme/finish";
+import { fontFamilyFor } from "../theme/fonts";
+import { Text } from "../components/ui/AppText";
 import { useAuth, UserDetails } from "../context/AuthContext";
 import { BASE_HOST } from "../constants/config";
 import BiometricWatermark from "../components/BiometricWatermark";
-import LoginHero from "../components/LoginHero";
+import LoginHero, { HeroChips } from "../components/LoginHero";
 
 // company name from the last login on this device, shown in the mobile header before sign-in
 const COMPANY_NAME_KEY = "paycore_last_company_name";
@@ -110,6 +117,9 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const isDesktop = width >= 860;
   const { saveUserSession } = useAuth();
   const insets = useSafeAreaInsets();
+  const bt = useBrand();
+  const f = finish(bt);
+  const [focusKey, setFocusKey] = useState<string | null>(null); // which text box has the focus ring
 
   // ---- mobile layout: dark header on top, sign-in sheet below ----
   // Header height is measured ONCE: if it followed the window size, the keyboard (mobile browsers resize the
@@ -197,7 +207,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
     const resolvedName = backendUser.fullName || backendUser.name || "";
     const resolvedEmail = backendUser.email || "";
     const resolvedRole = backendUser.role || "EMPLOYEE";
-    const resolvedDesignation = backendUser.designation || "Femi9 Employee";
+    const resolvedDesignation = backendUser.designation || "Employee";
 
     // 1. Persist the employee ID so future launches auto-login silently
     if (Platform.OS === "web") {
@@ -220,13 +230,16 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
       designation: resolvedDesignation,
       roles: backendUser.roles,         // company-based roles (user_roles); missing on an old server
       features: backendUser.features,   // pages this person may open (services/Access.ts)
+      access: backendUser.access,       // feature -> NONE / VIEW / EDIT (Company Settings > Modules & Access)
+      modules: backendUser.modules,     // company module switches
     });
 
-    // 2b. The company's colours (company_details.theme_config_json); missing on an old server -> unchanged
-    await applyCompanyTheme(backendUser.theme);
+    // 2b. The company's colours (company_details.theme_config_json); no theme -> PayCore default, so the
+    //     previous company's colours never stay on after logging in to another company
+    await applyCompanyTheme(backendUser.theme, { resetWhenMissing: true });
     // 2c. The company's name for the login header next time (sent only by a server that has it)
     if (typeof backendUser.companyName === "string" && backendUser.companyName.trim()) {
-      AsyncStorage.setItem(COMPANY_NAME_KEY, backendUser.companyName.trim()).catch(() => {});
+      saveCompanyName(backendUser.companyName).catch(() => {});
     }
 
     // 3. Save globally into AuthContext
@@ -905,394 +918,490 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
     }
   };
 
-  return (
-    // Phone: the dark header runs up under the status bar (top edge only); the sheet adds the bottom inset itself.
-    <SafeAreaView
-      className={`flex-1 ${isDesktop ? "bg-brand-canvas" : "bg-brand-hero"}`}
-      edges={isDesktop ? undefined : ["top", "left", "right"]}
-    >
-      {!isDesktop && <StatusBar style="light" />}
-      <View className="flex-1 flex-row">
-        {isDesktop && (
-          <View className="w-[45%] h-full bg-brand-hero relative overflow-hidden">
-            <ImageBackground
-              source={{
-                uri: "https://images.unsplash.com/photo-1497366216548-37526070297c?q=80&w=1600&auto=format&fit=crop",
-              }}
-              resizeMode="cover"
-              className="flex-1 justify-between p-10 lg:p-14"
-            >
-              <View className="absolute inset-0 bg-brand-hero/85" />
-              <BiometricWatermark tone="dark" />
-              <View className="relative z-10 flex-row items-center">
-                <View className="w-11 h-11 bg-brand-primary rounded-xl items-center justify-center mr-3.5 shadow-md">
-                  <ShieldCheck size={24} color="#FFFFFF" />
-                </View>
-                <Text className="text-2xl font-black text-white">PayCore Global</Text>
-              </View>
-              <View className="relative z-10 my-auto">
-                <Text className="text-3xl lg:text-4xl font-black text-white leading-tight mb-5">
-                  Streamlined Payroll, Attendance & Culture for Modern Teams.
-                </Text>
-                <View className="space-y-3.5">
-                  <View className="flex-row items-center">
-                    <CheckCircle size={18} color="#34D399" />
-                    <Text className="text-slate-100 text-sm ml-3 font-semibold">
-                      Instant Verified Access
-                    </Text>
-                  </View>
-                </View>
-              </View>
-            </ImageBackground>
-          </View>
-        )}
+  // =====================================================================================================
+  // LOOK (UI only). Every step, check, message, rule and handler above is unchanged.
+  // Phone: theme header (LoginHero) + sign-in sheet. Laptop/PC: brand panel left + floating card right.
+  // Pieces are plain render functions (not inner components) so a text box never loses focus.
+  // =====================================================================================================
+  const WAIT = { bg: "#FEF2D9", fg: "#9A6200" };
+  const BAD = { bg: "#FDE9E8", fg: "#C2352C" };
+  const webOutline = Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null;
+  const blocked = status === "ACCOUNT_LOCKED" || status === "ACCOUNT_INACTIVE";
+  const otpMode = otpSent || status === "OTP_PENDING";
+  const showPwField = pwFlow && statusReady && pwSet && !otpSent && !offline && status !== "ALREADY_VERIFIED"
+    && status !== "ACCOUNT_INACTIVE" && status !== "ACCOUNT_LOCKED";
 
-        <View
-          className={
-            isDesktop
-              ? "w-[55%] h-full bg-brand-canvas items-center px-4 md:px-8 py-8 relative overflow-hidden"
-              : "w-full h-full bg-brand-card"
-          }
+  const titleText = pwFlow && otpSent
+    ? otpPurpose === "DEVICE"
+      ? "Verify new device"
+      : "Set your password"
+    : otpMode
+    ? "Verify security OTP"
+    : "Sign in to workspace";
+
+  const subText = pwFlow && otpSent
+    ? otpPurpose === "DEVICE"
+      ? `Enter the 6-digit OTP for ${empId.toUpperCase()}`
+      : `Enter the OTP for ${empId.toUpperCase()} and choose a password (at least ${minPwLen} characters)`
+    : pwFlow && statusReady && !offline && status !== "ALREADY_VERIFIED"
+        && status !== "ACCOUNT_INACTIVE" && status !== "ACCOUNT_LOCKED"
+    ? pwSet
+      ? "Enter your Employee ID and password"
+      : "First login • Verify with OTP and set your password"
+    : otpMode
+    ? `Enter 6-digit code for ${empId.toUpperCase()}`
+    : offline
+      ? "No connection • Signing you in automatically when you're back online"
+    : status === "ACCOUNT_INACTIVE"
+      ? isCompanyMessage(serverNotice) ? "Company Access Disabled • Contact your administrator" : "Account Inactive • Access Disabled"
+    : status === "ALREADY_VERIFIED"
+      ? "Verified Employee Recognized • Direct Access Ready"
+      : status === "NEW_DEVICE"
+        ? "New Device Detected • Verification Required"
+        : status === "OTP_REQUIRED"
+          ? "Security Re-Verification Required • Please Confirm OTP"
+          : "Enter your Employee ID to continue";
+
+  const submitLabel = offline && !otpMode
+    ? "Retry"
+    : status === "ACCOUNT_INACTIVE"
+    ? isCompanyMessage(serverNotice) ? "Company access disabled" : "Account inactive"
+    : status === "ACCOUNT_LOCKED"
+    ? "Account locked (24 hrs)"
+    : status === "ALREADY_VERIFIED"
+      ? "Sign in"
+      : pwFlow && otpSent
+        ? otpPurpose === "DEVICE" ? "Verify & sign in" : "Set password & sign in"
+      : pwFlow && !statusReady
+        ? "Enter your Employee ID"
+      : pwFlow
+        ? pwSet ? "Sign in" : "Send OTP"
+      : otpMode
+        ? "Authenticate session"
+        : status === "NEW_DEVICE"
+          ? "Verify new device"
+          : status === "OTP_REQUIRED"
+            ? "Re-verify device"
+            : "Send verification code";
+
+  // ---- small pieces
+  const label = (t: string) => (
+    <Text style={{ fontSize: 11, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase", color: bt.muted, marginBottom: 8, marginLeft: 2 }}>
+      {t}
+    </Text>
+  );
+  const inputStyle = {
+    flex: 1, minWidth: 0, height: 52, fontSize: 15, color: bt.dark,
+    fontFamily: fontFamilyFor(bt.font, "700"), fontWeight: "normal" as const, ...(webOutline || {}),
+  };
+  const focusProps = (key: string) => ({
+    onFocus: () => setFocusKey(key),
+    onBlur: () => setFocusKey((k) => (k === key ? null : k)),
+  });
+  const ring = (on: boolean) => (on ? { boxShadow: `0 0 0 4px ${alpha(bt.primary, 0.1)}` } : null);
+  const fieldBox = (key: string, Icon: React.ComponentType<{ size?: number; color?: string }>, input: React.ReactNode, trailing?: React.ReactNode) => {
+    const on = focusKey === key;
+    return (
+      <View
+        style={[
+          {
+            height: 56, borderRadius: 18, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 12, paddingRight: 16,
+            backgroundColor: on ? bt.card : bt.canvas, borderWidth: 1.5, borderColor: on ? bt.primary : bt.border,
+          },
+          ring(on),
+        ]}
+      >
+        <View style={{ width: 32, height: 32, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: bt.card, borderWidth: 1, borderColor: f.hairline }}>
+          <Icon size={16} color={bt.primary} />
+        </View>
+        {input}
+        {trailing}
+      </View>
+    );
+  };
+  const eyeBtn = (
+    <TouchableOpacity onPress={() => setShowPw(!showPw)} hitSlop={8} accessibilityLabel={showPw ? "Hide password" : "Show password"}>
+      {showPw ? <EyeOff size={18} color={bt.muted} /> : <Eye size={18} color={bt.muted} />}
+    </TouchableOpacity>
+  );
+  const notice = (tone: "warn" | "info" | "bad", Icon: React.ComponentType<{ size?: number; color?: string }>, text: string) => {
+    const [bg, fg] = tone === "warn" ? [WAIT.bg, WAIT.fg] : tone === "bad" ? [BAD.bg, BAD.fg] : [bt.cardTint, bt.primaryDark];
+    return (
+      <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start", backgroundColor: bg, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 18 }}>
+        <View style={{ marginTop: 1 }}><Icon size={17} color={fg} /></View>
+        <Text style={{ flex: 1, fontSize: 12.5, lineHeight: 18, fontWeight: "600", color: fg }}>{text}</Text>
+      </View>
+    );
+  };
+  const noticeIsBad = blocked || isInactiveMessage(serverNotice);
+
+  // ---- the form (same on phone and website)
+  const form = (
+    <>
+      <Text style={{ fontSize: isDesktop ? 26 : 24, lineHeight: isDesktop ? 32 : 30, fontWeight: "800", letterSpacing: -0.5, color: bt.dark }}>
+        {titleText}
+      </Text>
+      <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: "600", color: bt.muted, marginTop: 5, marginBottom: 22 }}>{subText}</Text>
+
+      {offline && !otpMode
+        ? notice("warn", Wifi, `${OFFLINE_MESSAGE} Retrying automatically…`)
+        : serverNotice
+          ? notice(noticeIsBad ? "bad" : "info", noticeIsBad ? AlertCircle : Info, serverNotice)
+          : null}
+
+      {activeDevOtp && (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: WAIT.bg, borderRadius: 18, borderWidth: 1.5, borderColor: "rgba(212,138,0,0.35)", paddingHorizontal: 14, paddingVertical: 13, marginBottom: 20 }}>
+          <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" }}>
+            <Key size={18} color="#B45309" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 10.5, fontWeight: "800", letterSpacing: 0.9, textTransform: "uppercase", color: WAIT.fg }}>Active Security OTP</Text>
+            <Text testID="login-dev-otp" style={{ fontSize: 21, fontWeight: "800", letterSpacing: 4, color: "#5C3B00" }}>{activeDevOtp}</Text>
+          </View>
+          <View style={{ backgroundColor: "#FFFFFF", paddingHorizontal: 9, paddingVertical: 5, borderRadius: 999 }}>
+            <Text style={{ fontSize: 11, fontWeight: "700", color: WAIT.fg }}>Valid {otpValidMin}m</Text>
+          </View>
+        </View>
+      )}
+
+      {!otpMode && (
+        <View style={{ marginBottom: 18 }}>
+          {label("Employee ID")}
+          {fieldBox("id", User,
+            <TextInput
+              value={empId}
+              onChangeText={handleEmpIdChange}
+              testID="login-empid"
+              placeholder="e.g. EMP-1042"
+              placeholderTextColor={bt.low}
+              autoCapitalize="characters"
+              style={inputStyle}
+              {...focusProps("id")}
+            />,
+          )}
+        </View>
+      )}
+
+      {/* Password login: the password field (the ID is already recognised and has a password) */}
+      {showPwField && (
+        <View style={{ marginBottom: 22 }}>
+          {label("Password")}
+          {fieldBox("pw", Lock,
+            <TextInput
+              value={password}
+              onChangeText={setPassword}
+              testID="login-password"
+              placeholder="Your password"
+              placeholderTextColor={bt.low}
+              secureTextEntry={!showPw}
+              autoCapitalize="none"
+              autoCorrect={false}
+              onSubmitEditing={handleSubmit}
+              style={inputStyle}
+              {...focusProps("pw")}
+            />,
+            eyeBtn,
+          )}
+          <TouchableOpacity onPress={() => handleRequestOtp("SET")} disabled={loading} style={{ alignSelf: "flex-end", marginTop: 10, paddingVertical: 2 }}>
+            <Text style={{ fontSize: 13, fontWeight: "800", color: bt.primary }}>Forgot password?</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {!pwFlow && status === "NO_RECORD" && !otpSent && !offline && (
+        <TouchableOpacity onPress={() => setIsFirstTime(!isFirstTime)} activeOpacity={0.8} style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 24, paddingVertical: 2 }}>
+          <View style={{ width: 22, height: 22, borderRadius: 7, alignItems: "center", justifyContent: "center", backgroundColor: isFirstTime ? bt.primary : bt.card, borderWidth: isFirstTime ? 0 : 1.6, borderColor: "#C3C8E0" }}>
+            {isFirstTime && <Check size={13} color="#FFFFFF" strokeWidth={3} />}
+          </View>
+          <Text style={{ flex: 1, fontSize: 13.5, fontWeight: "600", color: bt.dark }}>
+            First time logging in? <Text style={{ fontSize: 13.5, fontWeight: "800", color: bt.primary }}>Verify with OTP</Text>
+          </Text>
+        </TouchableOpacity>
+      )}
+
+      {otpMode && (
+        <View style={{ marginBottom: 24 }}>
+          <View style={{ flexDirection: "row", gap: isDesktop ? 9 : 8 }}>
+            {otp.map((digit, index) => {
+              const on = focusKey === `otp${index}`;
+              return (
+                <TextInput
+                  key={index}
+                  testID={`login-otp-${index}`}
+                  ref={(ref) => {
+                    otpInputs.current[index] = ref;
+                  }}
+                  value={digit}
+                  onChangeText={(val) => handleOtpChange(val, index)}
+                  onKeyPress={(e) => handleOtpKeyPress(e, index)}
+                  keyboardType="number-pad"
+                  maxLength={1}
+                  {...focusProps(`otp${index}`)}
+                  style={[
+                    {
+                      flex: 1, minWidth: 0, height: 56, borderRadius: 16, textAlign: "center", fontSize: 22,
+                      fontFamily: fontFamilyFor(bt.font, "800"), fontWeight: "normal",
+                      color: digit ? bt.primary : bt.dark,
+                      backgroundColor: digit || on ? bt.card : bt.canvas,
+                      borderWidth: 1.5, borderColor: digit || on ? bt.primary : bt.border,
+                    },
+                    ring(on),
+                    webOutline,
+                  ]}
+                />
+              );
+            })}
+          </View>
+
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
+            <TouchableOpacity onPress={backToId} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 }}>
+              <KeyRound size={15} color={bt.muted} />
+              <Text style={{ fontSize: 13, fontWeight: "700", color: bt.muted }}>Change ID</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => handleRequestOtp()} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 }}>
+              <RefreshCw size={15} color={bt.primary} />
+              <Text style={{ fontSize: 13, fontWeight: "800", color: bt.primary }}>Resend OTP</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* First login / forgot password: the new password under the OTP (side by side on a wide screen) */}
+          {pwFlow && otpPurpose === "SET" && (
+            <View style={{ marginTop: 18 }}>
+              <View style={{ flexDirection: isDesktop ? "row" : "column", gap: isDesktop ? 12 : 14 }}>
+                {[
+                  { key: "np", label: "New password", value: newPassword, set: setNewPassword, ph: isDesktop ? `${minPwLen}+ characters` : `At least ${minPwLen} characters`, testID: "login-new-password" },
+                  { key: "cp", label: "Type it again", value: confirmPassword, set: setConfirmPassword, ph: isDesktop ? "Same again" : "Same password again", testID: "login-confirm-password" },
+                ].map((fd) => (
+                  <View key={fd.key} style={isDesktop ? { flex: 1, minWidth: 0 } : undefined}>
+                    {label(fd.label)}
+                    {fieldBox(fd.key, Lock,
+                      <TextInput
+                        value={fd.value}
+                        onChangeText={fd.set}
+                        testID={fd.testID}
+                        placeholder={fd.ph}
+                        placeholderTextColor={bt.low}
+                        secureTextEntry={!showPw}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        style={inputStyle}
+                        {...focusProps(fd.key)}
+                      />,
+                      eyeBtn,
+                    )}
+                  </View>
+                ))}
+              </View>
+              {!!confirmPassword && confirmPassword !== newPassword && (
+                <Text style={{ fontSize: 12, fontWeight: "700", color: BAD.fg, marginTop: 10 }}>The two passwords are not the same.</Text>
+              )}
+              <Text style={{ fontSize: 12, lineHeight: 17, fontWeight: "600", color: bt.muted, marginTop: 10 }}>{pwRules}</Text>
+            </View>
+          )}
+        </View>
+      )}
+
+      <TouchableOpacity
+        testID="login-submit"
+        onPress={handleSubmit}
+        disabled={loading || blocked}
+        activeOpacity={0.9}
+        accessibilityRole="button"
+        accessibilityLabel={submitLabel}
+        style={[{ borderRadius: 999, marginTop: 4 }, blocked ? null : f.accentGlow]}
+      >
+        <LinearGradient
+          colors={blocked ? (["#C9CCDB", "#C9CCDB"] as const) : f.accentGradient}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={{ height: 60, borderRadius: 999, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingLeft: 24, paddingRight: 8 }}
         >
+          {loading ? (
+            <View style={{ flex: 1, alignItems: "center" }}><ActivityIndicator color={bt.onAccent} size="small" /></View>
+          ) : (
+            <>
+              <Text style={{ flex: 1, fontSize: 16, fontWeight: "800", color: blocked ? "#FFFFFF" : bt.onAccent }} numberOfLines={1}>{submitLabel}</Text>
+              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.28)", alignItems: "center", justifyContent: "center" }}>
+                {blocked ? <Lock size={18} color="#FFFFFF" /> : <ArrowRight size={18} color={bt.onAccent} />}
+              </View>
+            </>
+          )}
+        </LinearGradient>
+      </TouchableOpacity>
+    </>
+  );
+
+  // ---- weak password (e.g. 123456): set a stronger one before going in
+  const strongerPasswordModal = (
+    <Modal visible={!!forceChange} transparent animationType="fade" onRequestClose={() => {}}>
+      <View nativeID="paycore-themed" style={{ flex: 1, backgroundColor: alpha(bt.heroDeep, 0.55), justifyContent: "center", alignItems: "center", padding: 16 }}>
+        <View style={[{ width: "100%", maxWidth: 460, padding: 7, borderRadius: 34, backgroundColor: "rgba(255,255,255,0.6)" }, f.float]}>
+          <View style={{ backgroundColor: bt.card, borderRadius: 28, padding: 24, borderWidth: 1, borderColor: f.hairline }}>
+            <Text style={{ fontSize: 19, fontWeight: "800", letterSpacing: -0.3, color: bt.dark }}>Set a stronger password</Text>
+            <Text style={{ fontSize: 13, lineHeight: 19, fontWeight: "600", color: bt.muted, marginTop: 4, marginBottom: 16 }}>
+              {forceChange?.reason || "Your password is too easy to guess."} Please choose a new one to continue.
+            </Text>
+            {[
+              { key: "fc1", label: "New password", value: fcNew, set: setFcNew, ph: `At least ${minPwLen} characters` },
+              { key: "fc2", label: "Type it again", value: fcAgain, set: setFcAgain, ph: "Same password again" },
+            ].map((fd) => (
+              <View key={fd.key} style={{ marginBottom: 14 }}>
+                {label(fd.label)}
+                {fieldBox(fd.key, Lock,
+                  <TextInput
+                    value={fd.value}
+                    onChangeText={fd.set}
+                    placeholder={fd.ph}
+                    placeholderTextColor={bt.low}
+                    secureTextEntry={!showPw}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    style={inputStyle}
+                    {...focusProps(fd.key)}
+                  />,
+                  eyeBtn,
+                )}
+              </View>
+            ))}
+            <Text style={{ fontSize: 12, lineHeight: 17, fontWeight: "600", color: bt.muted, marginBottom: 6 }}>{pwRules}</Text>
+            {!!fcMsg && <Text style={{ fontSize: 12, fontWeight: "700", color: BAD.fg, marginBottom: 6 }}>{fcMsg}</Text>}
+            <TouchableOpacity onPress={submitForcedChange} disabled={fcBusy} activeOpacity={0.9} style={[{ borderRadius: 999, marginTop: 10, opacity: fcBusy ? 0.6 : 1 }, f.heroGlow]}>
+              <LinearGradient colors={f.deepGradient} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={{ height: 54, borderRadius: 999, alignItems: "center", justifyContent: "center" }}>
+                {fcBusy ? <ActivityIndicator color="#FFFFFF" size="small" /> : (
+                  <Text style={{ fontSize: 14.5, fontWeight: "800", color: "#FFFFFF" }}>Save password & continue</Text>
+                )}
+              </LinearGradient>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => { setForceChange(null); setPassword(""); }} style={{ alignItems: "center", marginTop: 14 }}>
+              <Text style={{ fontSize: 13, fontWeight: "700", color: bt.muted }}>Cancel (stay signed out)</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+
+  // ---------------- PHONE: theme header + sign-in sheet ----------------
+  if (!isDesktop) {
+    return (
+      // the header runs up under the status bar (top edge only); the sheet adds the bottom inset itself
+      <SafeAreaView style={{ flex: 1, backgroundColor: bt.primaryDark }} edges={["top", "left", "right"]}>
+        <StatusBar style="light" />
+        {/* flex-1 gives the ScrollView a fixed height, so with the keyboard open the sheet scrolls instead of
+            being cut off. "padding" on both platforms (Expo: Android is edge-to-edge and no longer resizes). */}
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+          <ScrollView
+            ref={scrollRef}
+            contentContainerStyle={{ flexGrow: 1, backgroundColor: bt.card }}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            // no rubber-band at the top (it would show a white gap above the header)
+            bounces={false}
+            overScrollMode="never"
+          >
+            <LoginHero height={heroHeight} companyName={companyName} overlap={32} />
+            <View
+              onLayout={(e) => {
+                cardY.current = e.nativeEvent.layout.y;
+              }}
+              style={{
+                flex: 1, backgroundColor: bt.card, borderTopLeftRadius: 32, borderTopRightRadius: 32, marginTop: -32,
+                paddingHorizontal: 24, paddingTop: 30, paddingBottom: 24 + insets.bottom,
+                boxShadow: `0 -10px 30px -18px ${alpha(bt.heroDeep, 0.35)}`,
+              }}
+            >
+              {form}
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+        {strongerPasswordModal}
+      </SafeAreaView>
+    );
+  }
+
+  // ---------------- LAPTOP / PC: brand panel + floating card ----------------
+  const FILL = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 } as const;
+  const brandPanel = (
+    <View style={{ width: "45%", height: "100%", overflow: "hidden" }}>
+      <LinearGradient colors={f.heroGradient} locations={[0, 0.55, 1]} start={{ x: 0.15, y: 0 }} end={{ x: 0.85, y: 1 }} style={{ flex: 1, paddingHorizontal: 52, paddingVertical: 48 }}>
+        {/* decorative layers: today's office photo (very faint), coral glow, fingerprint */}
+        <View pointerEvents="none" style={FILL}>
+          <ImageBackground
+            source={{ uri: "https://images.unsplash.com/photo-1497366216548-37526070297c?q=80&w=1600&auto=format&fit=crop" }}
+            resizeMode="cover"
+            style={FILL}
+            imageStyle={{ opacity: 0.12 }}
+          />
+          <LinearGradient colors={[alpha(bt.accent, 0.3), alpha(bt.accent, 0)]} start={{ x: 1, y: 0 }} end={{ x: 0.45, y: 0.55 }} style={FILL} />
+          <LinearGradient colors={[alpha(bt.primaryLight, 0), alpha(bt.primaryLight, 0.25)]} start={{ x: 0.6, y: 0.4 }} end={{ x: 0, y: 1 }} style={FILL} />
+          <BiometricWatermark tone="dark" opacity={0.08} />
+        </View>
+
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+          <View style={{ width: 52, height: 52, borderRadius: 17, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", boxShadow: "0 16px 30px -12px rgba(0,0,0,0.45)" }}>
+            <ShieldCheck size={26} color={bt.primary} strokeWidth={2} />
+          </View>
+          <View style={{ flexShrink: 1 }}>
+            {companyName ? (
+              <>
+                <Text style={{ fontSize: 12.5, fontWeight: "600", color: "rgba(255,255,255,0.72)" }}>PayCore for</Text>
+                <Text numberOfLines={1} style={{ fontSize: 20, fontWeight: "800", letterSpacing: -0.2, color: "#FFFFFF" }}>{companyName}</Text>
+              </>
+            ) : (
+              <Text style={{ fontSize: 20, fontWeight: "800", letterSpacing: -0.2, color: "#FFFFFF" }}>PayCore Global</Text>
+            )}
+          </View>
+        </View>
+
+        <View style={{ flex: 1, justifyContent: "center" }}>
+          <Text style={{ fontSize: width >= 1200 ? 38 : 32, lineHeight: width >= 1200 ? 46 : 40, fontWeight: "800", letterSpacing: -0.9, color: "#FFFFFF", maxWidth: 480 }}>
+            Streamlined Payroll, Attendance & Culture for{" "}
+            <Text style={{ fontSize: width >= 1200 ? 38 : 32, lineHeight: width >= 1200 ? 46 : 40, fontWeight: "800", letterSpacing: -0.9, color: bt.accentLight }}>Modern Teams.</Text>
+          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 22 }}>
+            <View style={{ width: 26, height: 26, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(52,211,153,0.16)" }}>
+              <Check size={15} color="#34D399" strokeWidth={2.6} />
+            </View>
+            <Text style={{ fontSize: 14, fontWeight: "700", color: "rgba(255,255,255,0.92)" }}>Instant Verified Access</Text>
+          </View>
+          <HeroChips large />
+        </View>
+
+        <Text style={{ fontSize: 12, fontWeight: "600", color: "rgba(255,255,255,0.55)" }}>Attendance, leave and pay in one place.</Text>
+      </LinearGradient>
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: bt.canvas }}>
+      {/* nativeID: the website's shared stylesheet leaves this page in the company font (webDesktopStyles.web.ts) */}
+      <View nativeID="paycore-themed" style={{ flex: 1, flexDirection: "row" }}>
+        {brandPanel}
+        <View style={{ width: "55%", height: "100%", backgroundColor: bt.canvas, alignItems: "center", paddingHorizontal: 32, paddingVertical: 32, position: "relative", overflow: "hidden" }}>
           {/* faint fingerprint watermark behind the card (decorative, takes no touches) */}
-          {isDesktop && <BiometricWatermark tone="light" />}
-          {/* flex-1 gives the ScrollView a fixed height, so with the keyboard open the card scrolls instead of
-              being cut off at the top. "padding" on both platforms (Expo: Android is edge-to-edge and the window no
-              longer resizes for the keyboard); "height" on Android made the screen jump up and down. */}
-          <KeyboardAvoidingView behavior="padding" className={isDesktop ? "flex-1 w-full max-w-xl" : "flex-1 w-full"}>
+          <BiometricWatermark tone="light" opacity={0.05} />
+          <KeyboardAvoidingView behavior="padding" style={{ flex: 1, width: "100%", maxWidth: 500 }}>
             <ScrollView
               ref={scrollRef}
-              contentContainerStyle={isDesktop ? { flexGrow: 1, justifyContent: "center" } : { flexGrow: 1 }}
+              contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingVertical: 12 }}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
-              // phone: no rubber-band at the top (it would show a white gap above the dark header)
-              bounces={isDesktop}
-              overScrollMode="never"
             >
-              {!isDesktop && <LoginHero height={heroHeight} companyName={companyName} overlap={32} />}
               <View
                 onLayout={(e) => {
                   cardY.current = e.nativeEvent.layout.y;
                 }}
-                className={
-                  isDesktop
-                    ? "bg-brand-card border border-brand-border rounded-3xl p-8 md:p-10 shadow-sm"
-                    : "flex-1 bg-brand-card rounded-t-[32px] -mt-8 px-6 pt-8"
-                }
-                style={isDesktop ? undefined : { paddingBottom: 24 + insets.bottom }}
+                style={[{ padding: 7, borderRadius: 34, backgroundColor: "rgba(255,255,255,0.6)", borderWidth: 1, borderColor: "rgba(255,255,255,0.8)" }, f.float]}
               >
-                <Text className="text-2xl font-black text-brand-dark tracking-tight mb-1">
-                  {pwFlow && otpSent
-                    ? otpPurpose === "DEVICE"
-                      ? "Verify New Device"
-                      : "Set Your Password"
-                    : otpSent || status === "OTP_PENDING"
-                    ? "Verify Security OTP"
-                    : "Sign In to Workspace"}
-                </Text>
- <Text className="text-sm font-semibold text-brand-muted mb-6">
-                  {pwFlow && otpSent
-                    ? otpPurpose === "DEVICE"
-                      ? `Enter the 6-digit OTP for ${empId.toUpperCase()}`
-                      : `Enter the OTP for ${empId.toUpperCase()} and choose a password (at least ${minPwLen} characters)`
-                    : pwFlow && statusReady && !offline && status !== "ALREADY_VERIFIED"
-                        && status !== "ACCOUNT_INACTIVE" && status !== "ACCOUNT_LOCKED"
-                    ? pwSet
-                      ? "Enter your Employee ID and password"
-                      : "First login • Verify with OTP and set your password"
-                    : otpSent || status === "OTP_PENDING"
-                    ? `Enter 6-digit code for ${empId.toUpperCase()}`
-                    : offline
-                      ? "No connection • Signing you in automatically when you're back online"
-                    : status === "ACCOUNT_INACTIVE"
-                      ? isCompanyMessage(serverNotice) ? "Company Access Disabled • Contact your administrator" : "Account Inactive • Access Disabled"
-                    : status === "ALREADY_VERIFIED"
-                      ? "Verified Employee Recognized • Direct Access Ready"
-                      : status === "NEW_DEVICE"
-                        ? "New Device Detected • Verification Required"
-                        : status === "OTP_REQUIRED"
-                          ? "Security Re-Verification Required • Please Confirm OTP"
-                          : "Enter your Employee ID to continue"}
-                </Text>
-
-                {offline && !otpSent && status !== "OTP_PENDING" ? (
-                  <View className="bg-amber-50 border border-amber-300 rounded-xl p-3 mb-4">
-                    <Text className="text-[11px] font-bold text-amber-900">
-                      📶 {OFFLINE_MESSAGE} Retrying automatically…
-                    </Text>
-                  </View>
-                ) : serverNotice ? (
-                  <View className="bg-brand-cardTint border border-brand-border rounded-xl p-3 mb-4">
-                    <Text className="text-[11px] font-bold text-brand-dark">
-                      💡 {serverNotice}
-                    </Text>
-                  </View>
-                ) : null}
-
-                {activeDevOtp && (
-                  <View className="bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 mb-5 shadow-xs flex-row items-center justify-between">
-                    <View className="flex-row items-center">
-                      <Key size={20} color="#B45309" />
-                      <View className="ml-3">
-                        <Text className="text-[10px] uppercase font-black text-amber-800 tracking-wider">
-                          Active Security OTP
-                        </Text>
-                        <Text testID="login-dev-otp" className="text-2xl font-black text-amber-950 tracking-widest">
-                          {activeDevOtp}
-                        </Text>
-                      </View>
-                    </View>
-                    <View className="bg-amber-200 px-2.5 py-1 rounded-lg">
-                      <Text className="text-[10px] font-bold text-amber-900">Valid {otpValidMin}m</Text>
-                    </View>
-                  </View>
-                )}
-
-                {!otpSent && status !== "OTP_PENDING" && (
-                  <View className="mb-5">
-                    <Text className="text-xs font-black text-brand-dark uppercase tracking-wider mb-2">
-                      Employee ID
-                    </Text>
-                    <View className="flex-row items-center bg-brand-cardTint border border-brand-border rounded-2xl px-4 py-3.5">
-                      <User size={20} color="#5C4D41" />
-                      <TextInput
-                        value={empId}
-                        onChangeText={handleEmpIdChange}
-                        testID="login-empid"
-                        placeholder="e.g. EMP-1042"
-                        placeholderTextColor="#8C7A6B"
-                        autoCapitalize="characters"
-                        className="flex-1 ml-3 text-sm font-bold text-brand-dark"
-                      />
-                    </View>
-                  </View>
-                )}
-
-                {/* Password login: the password field (the ID is already recognised and has a password) */}
-                {pwFlow && statusReady && pwSet && !otpSent && !offline && status !== "ALREADY_VERIFIED"
-                  && status !== "ACCOUNT_INACTIVE" && status !== "ACCOUNT_LOCKED" && (
-                  <View className="mb-6">
-                    <Text className="text-xs font-black text-brand-dark uppercase tracking-wider mb-2">Password</Text>
-                    <View className="flex-row items-center bg-brand-cardTint border border-brand-border rounded-2xl px-4 py-3.5">
-                      <Lock size={20} color="#5C4D41" />
-                      <TextInput
-                        value={password}
-                        onChangeText={setPassword}
-                        testID="login-password"
-                        placeholder="Your password"
-                        placeholderTextColor="#8C7A6B"
-                        secureTextEntry={!showPw}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        onSubmitEditing={handleSubmit}
-                        className="flex-1 ml-3 text-sm font-bold text-brand-dark"
-                      />
-                      <TouchableOpacity onPress={() => setShowPw(!showPw)} className="pl-2">
-                        {showPw ? <EyeOff size={18} color="#5C4D41" /> : <Eye size={18} color="#5C4D41" />}
-                      </TouchableOpacity>
-                    </View>
-                    <TouchableOpacity onPress={() => handleRequestOtp("SET")} disabled={loading} className="self-end mt-2.5 py-1">
-                      <Text className="text-xs font-extrabold text-brand-primary underline">Forgot password?</Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
-
-                {!pwFlow && status === "NO_RECORD" && !otpSent && !offline && (
-                  <TouchableOpacity
-                    onPress={() => setIsFirstTime(!isFirstTime)}
-                    className="flex-row items-center mb-7 py-1"
-                  >
-                    <View
-                      className={`w-5 h-5 rounded-md border justify-center items-center mr-2.5 ${isFirstTime
-                          ? "bg-brand-hero border-brand-hero"
-                          : "border-slate-400 bg-white"
-                        }`}
-                    >
-                      {isFirstTime && <Text className="text-white text-xs font-black">✓</Text>}
-                    </View>
-                    <Text className="text-xs md:text-sm font-semibold text-brand-dark">
-                      First time logging in?{" "}
-                      <Text className="text-brand-primary font-extrabold underline">
-                        Verify with OTP
-                      </Text>
-                    </Text>
-                  </TouchableOpacity>
-                )}
-
-                {(otpSent || status === "OTP_PENDING") && (
-                  <View className="mb-7">
-                    <View className="flex-row justify-between mb-5">
-                      {otp.map((digit, index) => (
-                        <TextInput
-                          key={index}
-                          testID={`login-otp-${index}`}
-                          ref={(ref) => {
-                            otpInputs.current[index] = ref;
-                          }}
-                          value={digit}
-                          onChangeText={(val) => handleOtpChange(val, index)}
-                          onKeyPress={(e) => handleOtpKeyPress(e, index)}
-                          keyboardType="number-pad"
-                          maxLength={1}
-                          className={`w-12 h-14 text-center text-lg font-black border-2 rounded-2xl bg-brand-cardTint ${digit
-                              ? "border-brand-primary text-brand-primary bg-white"
-                              : "border-brand-border text-brand-dark"
-                            }`}
-                        />
-                      ))}
-                    </View>
-
-                    {/* First login / forgot password: the new password under the OTP */}
-                    {pwFlow && otpPurpose === "SET" && (
-                      <View className="mb-5 gap-3">
-                        {[
-                          { label: "New password", value: newPassword, set: setNewPassword, ph: `At least ${minPwLen} characters` },
-                          { label: "Type it again", value: confirmPassword, set: setConfirmPassword, ph: "Same password again" },
-                        ].map((f) => (
-                          <View key={f.label}>
-                            <Text className="text-xs font-black text-brand-dark uppercase tracking-wider mb-2">{f.label}</Text>
-                            <View className="flex-row items-center bg-brand-cardTint border border-brand-border rounded-2xl px-4 py-3.5">
-                              <Lock size={18} color="#5C4D41" />
-                              <TextInput
-                                value={f.value}
-                                onChangeText={f.set}
-                                testID={f.label === "New password" ? "login-new-password" : "login-confirm-password"}
-                                placeholder={f.ph}
-                                placeholderTextColor="#8C7A6B"
-                                secureTextEntry={!showPw}
-                                autoCapitalize="none"
-                                autoCorrect={false}
-                                className="flex-1 ml-3 text-sm font-bold text-brand-dark"
-                              />
-                              <TouchableOpacity onPress={() => setShowPw(!showPw)} className="pl-2">
-                                {showPw ? <EyeOff size={18} color="#5C4D41" /> : <Eye size={18} color="#5C4D41" />}
-                              </TouchableOpacity>
-                            </View>
-                          </View>
-                        ))}
-                        {!!confirmPassword && confirmPassword !== newPassword && (
-                          <Text className="text-[11px] font-bold text-red-600">The two passwords are not the same.</Text>
-                        )}
-                        <Text className="text-[11px] font-semibold text-brand-muted">{pwRules}</Text>
-                      </View>
-                    )}
-
-                    <View className="flex-row items-center justify-between">
-                      <TouchableOpacity
-                        onPress={backToId}
-                        className="flex-row items-center py-1"
-                      >
-                        <KeyRound size={15} color="#5C4D41" />
-                        <Text className="text-xs text-brand-muted font-bold ml-1.5">
-                          Change ID
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => handleRequestOtp()}
-                        className="flex-row items-center py-1"
-                      >
-                        <RefreshCw size={15} color="#0D9488" />
-                        <Text className="text-xs font-extrabold text-brand-primary ml-1.5">
-                          Resend OTP
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                )}
-
-                <TouchableOpacity
-                  testID="login-submit"
-                  onPress={handleSubmit}
-                  disabled={loading || status === "ACCOUNT_LOCKED" || status === "ACCOUNT_INACTIVE"}
-                  className={`rounded-2xl py-4 flex-row items-center justify-center shadow-sm active:opacity-90 ${status === "ACCOUNT_LOCKED" || status === "ACCOUNT_INACTIVE" ? "bg-gray-400" : "bg-brand-hero"
-                    }`}
-                >
-                  {loading ? (
-                    <ActivityIndicator color="#FFFFFF" size="small" />
-                  ) : (
-                    <>
-                      <Text className="text-white font-black text-sm uppercase tracking-wider mr-2">
-                        {offline && !otpSent && status !== "OTP_PENDING"
-                          ? "RETRY"
-                          : status === "ACCOUNT_INACTIVE"
-                          ? isCompanyMessage(serverNotice) ? "COMPANY ACCESS DISABLED" : "ACCOUNT INACTIVE"
-                          : status === "ACCOUNT_LOCKED"
-                          ? "ACCOUNT LOCKED (24 HRS)"
-                          : status === "ALREADY_VERIFIED"
-                            ? "SIGN IN"
-                            : pwFlow && otpSent
-                              ? otpPurpose === "DEVICE" ? "VERIFY & SIGN IN" : "SET PASSWORD & SIGN IN"
-                            : pwFlow && !statusReady
-                              ? "ENTER YOUR EMPLOYEE ID"
-                            : pwFlow
-                              ? pwSet ? "SIGN IN" : "SEND OTP"
-                            : otpSent || status === "OTP_PENDING"
-                              ? "AUTHENTICATE SESSION"
-                              : status === "NEW_DEVICE"
-                                ? "VERIFY NEW DEVICE"
-                                : status === "OTP_REQUIRED"
-                                  ? "RE-VERIFY DEVICE"
-                                  : "SEND VERIFICATION CODE"}
-                      </Text>
-                      <ArrowRight size={18} color="#FFFFFF" />
-                    </>
-                  )}
-                </TouchableOpacity>
+                <View style={{ backgroundColor: bt.card, borderRadius: 28, paddingHorizontal: 38, paddingTop: 36, paddingBottom: 34, borderWidth: 1, borderColor: f.hairline }}>
+                  {form}
+                </View>
               </View>
             </ScrollView>
           </KeyboardAvoidingView>
         </View>
       </View>
-      {/* weak password (e.g. 123456): set a stronger one before going in */}
-      <Modal visible={!!forceChange} transparent animationType="fade" onRequestClose={() => {}}>
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center", padding: 16 }}>
-          <View className="w-full max-w-md bg-brand-card border border-brand-border rounded-3xl p-6">
-            <Text className="text-lg font-black text-brand-dark mb-1">Set a stronger password</Text>
-            <Text className="text-xs font-semibold text-brand-muted mb-4">
-              {forceChange?.reason || "Your password is too easy to guess."} Please choose a new one to continue.
-            </Text>
-            {[
-              { label: "New password", value: fcNew, set: setFcNew, ph: `At least ${minPwLen} characters` },
-              { label: "Type it again", value: fcAgain, set: setFcAgain, ph: "Same password again" },
-            ].map((f) => (
-              <View key={f.label} className="mb-3">
-                <Text className="text-xs font-black text-brand-dark uppercase tracking-wider mb-2">{f.label}</Text>
-                <View className="flex-row items-center bg-brand-cardTint border border-brand-border rounded-2xl px-4 py-3">
-                  <Lock size={18} color="#5C4D41" />
-                  <TextInput
-                    value={f.value}
-                    onChangeText={f.set}
-                    placeholder={f.ph}
-                    placeholderTextColor="#8C7A6B"
-                    secureTextEntry={!showPw}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    className="flex-1 ml-3 text-sm font-bold text-brand-dark"
-                  />
-                  <TouchableOpacity onPress={() => setShowPw(!showPw)} className="pl-2">
-                    {showPw ? <EyeOff size={18} color="#5C4D41" /> : <Eye size={18} color="#5C4D41" />}
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ))}
-            <Text className="text-[11px] font-semibold text-brand-muted mb-2">{pwRules}</Text>
-            {!!fcMsg && <Text className="text-[11px] font-bold text-red-600 mb-2">{fcMsg}</Text>}
-            <TouchableOpacity
-              onPress={submitForcedChange}
-              disabled={fcBusy}
-              className="rounded-2xl py-3.5 items-center bg-brand-hero mt-1"
-              style={{ opacity: fcBusy ? 0.6 : 1 }}
-            >
-              {fcBusy ? <ActivityIndicator color="#FFFFFF" size="small" /> : (
-                <Text className="text-white font-black text-sm uppercase tracking-wider">Save password & continue</Text>
-              )}
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => { setForceChange(null); setPassword(""); }} className="items-center mt-3">
-              <Text className="text-xs font-bold text-brand-muted">Cancel (stay signed out)</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      {strongerPasswordModal}
     </SafeAreaView>
   );
 }
