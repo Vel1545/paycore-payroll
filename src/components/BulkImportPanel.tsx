@@ -1,13 +1,21 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity, ActivityIndicator, Alert, Platform } from "react-native";
+import { View, Pressable, ActivityIndicator, Alert, Platform } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import { FileSpreadsheet, Download, Upload, ShieldCheck, CheckCircle2, XCircle, AlertTriangle } from "lucide-react-native";
+import { FileSpreadsheet, FileCheck, Download, Upload, ShieldCheck, CheckCircle2, XCircle, AlertTriangle, ListChecks, History } from "lucide-react-native";
+import { Text } from "./ui/AppText";
+import { alpha, useBrand } from "../theme/brandTheme";
+import { finish, RADIUS } from "../theme/finish";
 import { BASE_HOST } from "../constants/config";
 import { authHeaders } from "../services/apiAuth";
+import { nativeFilePart } from "../utils/uploadPart";
 
 const API = `${BASE_HOST}/api/admin/bulk-import`;
+const RED = "#E4453C";
+const GREEN = "#059669";
+const SKY = "#0369A1";
+const AMBER = "#D97706";
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 type Table = "users" | "user_configs";
@@ -45,6 +53,8 @@ const kb = (n?: number) => (n == null ? "" : n < 1024 * 1024 ? `${Math.max(1, Ma
 // Onboarding page > Bulk Import: Excel upload into users and user_configs (the same API Postman used).
 // Check file = every row checked and inserted, then undone (nothing saved). Upload = saved, all rows or none.
 export default function BulkImportPanel({ isDesktop }: { isDesktop?: boolean }) {
+  const bt = useBrand();
+  const fin = finish(bt);
   const [files, setFiles] = useState<Record<Table, Picked | null>>({ users: null, user_configs: null });
   const [busy, setBusy] = useState<string | null>(null); // "users:check" | "users:upload" | "users:template" ...
   const [results, setResults] = useState<Record<Table, Result | null>>({ users: null, user_configs: null });
@@ -82,7 +92,7 @@ export default function BulkImportPanel({ isDesktop }: { isDesktop?: boolean }) 
         const blob: Blob = f.file ?? (await (await fetch(f.uri)).blob());
         form.append("file", blob, f.name);
       } else {
-        form.append("file", { uri: f.uri, name: f.name, type: f.mimeType || XLSX_MIME } as any);
+        form.append("file", nativeFilePart(f.uri, f.name, f.mimeType || XLSX_MIME));
       }
       const res = await fetch(`${API}/upload`, { method: "POST", body: form });
       const j = await res.json().catch(() => ({}));
@@ -165,123 +175,128 @@ export default function BulkImportPanel({ isDesktop }: { isDesktop?: boolean }) 
     }
   };
 
-  return (
-    <View style={{ width: isDesktop ? 760 : "100%", alignSelf: "center" }} className="gap-4">
-      {STEPS.map((s) => {
-        const f = files[s.table];
-        const r = results[s.table];
-        const isBusy = (k: string) => busy === `${s.table}:${k}`;
-        const anyBusy = busy !== null;
-        return (
-          <View key={s.table} className="bg-white border border-brand-border rounded-3xl p-5 gap-3 shadow-xs">
-            <View className="flex-row items-center gap-3 pb-3 border-b border-slate-100">
-              <View className="w-10 h-10 rounded-xl bg-brand-cardTint items-center justify-center">
-                <FileSpreadsheet size={20} color="#5B4FD1" />
-              </View>
-              <View className="flex-1">
-                <Text className="text-[10px] font-black text-brand-primary uppercase tracking-wider">{s.step}</Text>
-                <Text className="text-base font-black text-brand-dark">{s.title}</Text>
-                <Text className="text-[11px] font-semibold text-brand-muted">{s.note}</Text>
-              </View>
-            </View>
 
-            <TouchableOpacity
-              onPress={() => downloadTemplate(s.table)}
-              disabled={anyBusy}
-              className="self-start flex-row items-center border border-brand-primary/30 rounded-xl px-3 py-2 active:opacity-80"
-            >
-              {isBusy("template") ? <ActivityIndicator size="small" color="#5B4FD1" /> : <Download size={13} color="#5B4FD1" />}
-              <Text className="text-[11px] font-black text-brand-primary ml-1.5">Download template</Text>
-            </TouchableOpacity>
-            <Text className="text-[10.5px] font-semibold text-brand-low">Main columns: {s.columns}</Text>
+  // ----------------------------------------------------------------- theme
+  const wide = !!isDesktop;
+  const card = [{ backgroundColor: bt.card, borderWidth: 1, borderColor: alpha(bt.hero, 0.06), borderRadius: RADIUS.card }, fin.card];
+  const anyBusy = busy !== null;
 
-            <TouchableOpacity
-              onPress={() => pick(s.table)}
-              disabled={anyBusy}
-              className="border-2 border-dashed border-[#D4D2FC] rounded-2xl p-4 items-center bg-[#F8F7FF] active:opacity-80"
-            >
-              {f ? (
-                <>
-                  <Text className="text-xs font-black text-brand-dark" numberOfLines={1}>{f.name}</Text>
-                  <Text className="text-[10.5px] font-semibold text-brand-muted mt-0.5">{kb(f.size)} • tap to choose another file</Text>
-                </>
-              ) : (
-                <>
-                  <Upload size={18} color="#5B4FD1" />
-                  <Text className="text-xs font-black text-brand-primary mt-1">Choose Excel file (.xlsx)</Text>
-                </>
-              )}
-            </TouchableOpacity>
+  const stepCard = (s: (typeof STEPS)[number]) => {
+    const f = files[s.table];
+    const r = results[s.table];
+    const isBusy = (k: string) => busy === `${s.table}:${k}`;
+    const ready = !!f && !anyBusy;
+    const done = !!r && r.ok && !r.dryRun;
+    const tone = !r ? bt.primary : !r.ok ? RED : r.dryRun ? SKY : GREEN;
+    return (
+      <View key={s.table} style={[card, { padding: wide ? 22 : 18 }]}>
+        {/* head */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ width: 46, height: 46, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: done ? alpha(GREEN, 0.12) : alpha(bt.primary, 0.1) }}>
+            {done ? <CheckCircle2 size={21} color={GREEN} /> : <FileSpreadsheet size={21} color={bt.primary} />}
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: 11, fontWeight: "900", color: bt.primary, textTransform: "uppercase", letterSpacing: 0.7 }}>{s.step}</Text>
+            <Text style={{ fontSize: 16.5, fontWeight: "900", color: bt.dark }}>{s.title}</Text>
+          </View>
+          <Pressable onPress={() => downloadTemplate(s.table)} disabled={anyBusy} accessibilityRole="button" accessibilityLabel={`Download template for ${s.table}`}
+            style={(st: any) => ({ height: 38, paddingHorizontal: 12, borderRadius: 12, flexDirection: "row", alignItems: "center", gap: 6,
+              borderWidth: 1, borderColor: alpha(bt.primary, 0.3), backgroundColor: st.hovered ? alpha(bt.primary, 0.08) : bt.card, opacity: anyBusy && !isBusy("template") ? 0.6 : 1 })}>
+            {isBusy("template") ? <ActivityIndicator size="small" color={bt.primary} /> : <Download size={14} color={bt.primary} />}
+            <Text style={{ fontSize: 12.5, fontWeight: "900", color: bt.primary }}>{wide ? "Download template" : "Template"}</Text>
+          </Pressable>
+        </View>
+        <Text style={{ fontSize: 13, fontWeight: "600", color: bt.muted, marginTop: 10, lineHeight: 19 }}>{s.note}</Text>
+        <View style={{ marginTop: 10, padding: 10, borderRadius: 12, backgroundColor: bt.canvas }}>
+          <Text style={{ fontSize: 11.5, fontWeight: "600", color: bt.muted, lineHeight: 17 }}>
+            <Text style={{ fontSize: 11.5, fontWeight: "900", color: bt.dark }}>Main columns: </Text>{s.columns}
+          </Text>
+        </View>
 
-            <View className="flex-row gap-2">
-              <TouchableOpacity
-                onPress={() => send(s.table, true)}
-                disabled={!f || anyBusy}
-                className={`flex-1 rounded-xl py-3 flex-row items-center justify-center border ${
-                  f && !anyBusy ? "border-brand-primary bg-white active:opacity-80" : "border-slate-200 bg-slate-50"
-                }`}
-              >
-                {isBusy("check") ? (
-                  <ActivityIndicator size="small" color="#5B4FD1" />
-                ) : (
-                  <>
-                    <ShieldCheck size={14} color={f && !anyBusy ? "#5B4FD1" : "#94A3B8"} />
-                    <Text className={`text-xs font-black uppercase ml-1.5 ${f && !anyBusy ? "text-brand-primary" : "text-slate-400"}`}>
-                      Check file
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => upload(s.table)}
-                disabled={!f || anyBusy}
-                className={`flex-1 rounded-xl py-3 flex-row items-center justify-center ${
-                  f && !anyBusy ? "bg-brand-primary active:opacity-90" : "bg-slate-300"
-                }`}
-              >
-                {isBusy("upload") ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Upload size={14} color="#FFFFFF" />
-                    <Text className="text-xs font-black text-white uppercase ml-1.5">Upload</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            </View>
-
-            {r && (
-              <View
-                className={`rounded-xl p-3 border flex-row ${
-                  r.ok ? (r.dryRun ? "bg-sky-50 border-sky-200" : "bg-emerald-50 border-emerald-200") : "bg-rose-50 border-rose-200"
-                }`}
-              >
-                {r.ok ? (
-                  <CheckCircle2 size={16} color={r.dryRun ? "#0369A1" : "#047857"} />
-                ) : (
-                  <XCircle size={16} color="#BE123C" />
-                )}
-                <View className="flex-1 ml-2">
-                  <Text
-                    className={`text-xs font-bold ${r.ok ? (r.dryRun ? "text-sky-800" : "text-emerald-800") : "text-rose-800"}`}
-                  >
-                    {r.text}
-                  </Text>
-                  {r.warnings.map((w) => (
-                    <View key={w} className="flex-row items-start mt-1.5">
-                      <AlertTriangle size={12} color="#B45309" />
-                      <Text className="text-[11px] font-semibold text-amber-800 ml-1 flex-1">{w}</Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
+        {/* drop zone */}
+        <Pressable onPress={() => pick(s.table)} disabled={anyBusy} accessibilityRole="button" accessibilityLabel={f ? "Choose another file" : "Choose Excel file"}
+          style={(st: any) => ({ marginTop: 14, borderRadius: 18, borderWidth: 2, borderStyle: "dashed", padding: 16,
+            borderColor: f ? alpha(GREEN, 0.45) : alpha(bt.primary, 0.3),
+            backgroundColor: f ? alpha(GREEN, 0.05) : st.hovered ? alpha(bt.primary, 0.07) : alpha(bt.primary, 0.03),
+            flexDirection: "row", alignItems: "center", gap: 12 })}>
+          <View style={{ width: 42, height: 42, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: f ? alpha(GREEN, 0.12) : alpha(bt.primary, 0.1) }}>
+            {f ? <FileCheck size={19} color={GREEN} /> : <Upload size={19} color={bt.primary} />}
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            {f ? (
+              <>
+                <Text style={{ fontSize: 14, fontWeight: "900", color: bt.dark }} numberOfLines={1}>{f.name}</Text>
+                <Text style={{ fontSize: 12, fontWeight: "600", color: bt.muted, marginTop: 1 }}>{kb(f.size)} · tap to choose another file</Text>
+              </>
+            ) : (
+              <>
+                <Text style={{ fontSize: 14, fontWeight: "900", color: bt.primary }}>Choose Excel file (.xlsx)</Text>
+                <Text style={{ fontSize: 12, fontWeight: "600", color: bt.muted, marginTop: 1 }}>Fill the template, then pick it here</Text>
+              </>
             )}
           </View>
-        );
-      })}
+        </Pressable>
 
-      <View className="bg-brand-canvas border border-brand-border rounded-2xl p-4 gap-1">
-        <Text className="text-[11px] font-black text-brand-dark uppercase">Rules</Text>
+        {/* actions */}
+        <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
+          <Pressable onPress={() => send(s.table, true)} disabled={!ready} accessibilityRole="button" accessibilityLabel={`Check file for ${s.table}`}
+            style={(st: any) => ({ flex: 1, height: 48, borderRadius: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderWidth: 1,
+              borderColor: ready ? bt.primary : bt.border, backgroundColor: ready ? (st.hovered ? alpha(bt.primary, 0.08) : bt.card) : bt.canvas })}>
+            {isBusy("check") ? <ActivityIndicator size="small" color={bt.primary} /> : (
+              <>
+                <ShieldCheck size={16} color={ready ? bt.primary : bt.low} />
+                <Text style={{ fontSize: 13.5, fontWeight: "900", color: ready ? bt.primary : bt.low }}>Check file</Text>
+              </>
+            )}
+          </Pressable>
+          <Pressable onPress={() => upload(s.table)} disabled={!ready} accessibilityRole="button" accessibilityLabel={`Upload ${s.table}`}
+            style={(st: any) => [{ flex: 1, height: 48, borderRadius: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7,
+              backgroundColor: ready ? (st.hovered ? bt.primaryDark : bt.primary) : alpha(bt.muted, 0.3) }, ready ? fin.primaryGlow : null]}>
+            {isBusy("upload") ? <ActivityIndicator size="small" color="#FFFFFF" /> : (
+              <>
+                <Upload size={16} color="#FFFFFF" />
+                <Text style={{ fontSize: 13.5, fontWeight: "900", color: "#FFFFFF" }}>Upload</Text>
+              </>
+            )}
+          </Pressable>
+        </View>
+        {!f && !r && (
+          <Text style={{ fontSize: 11.5, fontWeight: "600", color: bt.low, marginTop: 8 }}>
+            Check file runs every row and saves nothing; Upload saves all rows, or none.
+          </Text>
+        )}
+
+        {/* result */}
+        {r && (
+          <View style={{ marginTop: 12, padding: 14, borderRadius: 16, flexDirection: "row", gap: 10, backgroundColor: alpha(tone, 0.07), borderWidth: 1, borderColor: alpha(tone, 0.25) }}>
+            {r.ok ? <CheckCircle2 size={18} color={tone} /> : <XCircle size={18} color={tone} />}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontSize: 11, fontWeight: "900", color: tone, textTransform: "uppercase", letterSpacing: 0.6 }}>
+                {!r.ok ? "Problem found" : r.dryRun ? "Check passed · nothing saved" : "Imported"}
+              </Text>
+              <Text style={{ fontSize: 13, fontWeight: "700", color: bt.dark, marginTop: 2, lineHeight: 19 }}>{r.text}</Text>
+              {r.warnings.map((w) => (
+                <View key={w} style={{ flexDirection: "row", alignItems: "flex-start", gap: 6, marginTop: 6 }}>
+                  <AlertTriangle size={13} color={AMBER} />
+                  <Text style={{ flex: 1, fontSize: 12, fontWeight: "700", color: "#92400E" }}>{w}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+      </View>
+    );
+  };
+
+  const rulesCard = (
+    <View style={[card, { padding: wide ? 20 : 16 }]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 12 }}>
+        <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: alpha(AMBER, 0.12), alignItems: "center", justifyContent: "center" }}>
+          <ListChecks size={18} color={AMBER} />
+        </View>
+        <Text style={{ fontSize: 16, fontWeight: "900", color: bt.dark }}>Rules</Text>
+      </View>
+      <View style={{ gap: 10 }}>
         {[
           "Use the template: row 1 must be the column names, exactly as in the template. Fill the first sheet only.",
           "Red columns in the template are required. An empty cell means no value.",
@@ -289,21 +304,53 @@ export default function BulkImportPanel({ isDesktop }: { isDesktop?: boolean }) 
           "All rows are saved, or none: if one row has a problem nothing is imported, so fix it and upload again.",
           "Existing employees are never changed: a row with an emp_id that already exists stops the import.",
           "No welcome mail is sent for imported employees. Send it from Admin Hub > Policy Acceptance.",
-        ].map((t) => (
-          <Text key={t} className="text-[11px] font-semibold text-brand-muted leading-5">• {t}</Text>
+        ].map((t, i) => (
+          <View key={t} style={{ flexDirection: "row", gap: 10 }}>
+            <View style={{ width: 22, height: 22, borderRadius: 7, backgroundColor: bt.canvas, alignItems: "center", justifyContent: "center", marginTop: 1 }}>
+              <Text style={{ fontSize: 11, fontWeight: "900", color: bt.muted }}>{i + 1}</Text>
+            </View>
+            <Text style={{ flex: 1, fontSize: 12.5, fontWeight: "600", color: bt.muted, lineHeight: 19 }}>{t}</Text>
+          </View>
         ))}
       </View>
+    </View>
+  );
 
-      {log.length > 0 && (
-        <View className="bg-white border border-brand-border rounded-2xl p-4 gap-1.5">
-          <Text className="text-[11px] font-black text-brand-dark uppercase">Uploaded now</Text>
-          {log.map((l, i) => (
-            <Text key={`${l.at}-${i}`} className="text-[11px] font-semibold text-brand-dark">
-              {l.at} • {l.table} • {l.file} • <Text className="font-black text-emerald-700">{l.rows} rows</Text>
-            </Text>
-          ))}
+  const logCard = log.length > 0 ? (
+    <View style={[card, { padding: wide ? 20 : 16 }]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 10 }}>
+        <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: alpha(GREEN, 0.12), alignItems: "center", justifyContent: "center" }}>
+          <History size={18} color={GREEN} />
         </View>
-      )}
+        <Text style={{ fontSize: 16, fontWeight: "900", color: bt.dark }}>Uploaded now</Text>
+      </View>
+      {log.map((l, i) => (
+        <View key={`${l.at}-${i}`} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, borderTopWidth: i ? 1 : 0, borderTopColor: bt.line }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: 13, fontWeight: "800", color: bt.dark }} numberOfLines={1}>{l.file}</Text>
+            <Text style={{ fontSize: 11.5, fontWeight: "600", color: bt.muted }}>{l.at} · {l.table}</Text>
+          </View>
+          <View style={{ height: 24, paddingHorizontal: 9, borderRadius: 8, justifyContent: "center", backgroundColor: alpha(GREEN, 0.1) }}>
+            <Text style={{ fontSize: 11.5, fontWeight: "900", color: GREEN }}>{l.rows} rows</Text>
+          </View>
+        </View>
+      ))}
+    </View>
+  ) : null;
+
+  if (wide) {
+    return (
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 18 }}>
+        <View style={{ flex: 1, minWidth: 0, gap: 18 }}>{STEPS.map(stepCard)}</View>
+        <View style={{ width: 360, gap: 18 }}>{logCard}{rulesCard}</View>
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: 16 }}>
+      {STEPS.map(stepCard)}
+      {logCard}
+      {rulesCard}
     </View>
   );
 }

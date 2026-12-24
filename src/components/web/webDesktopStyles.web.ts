@@ -4,7 +4,9 @@ import { ui } from "./webUi";
 
 const CSS = `
 @media (min-width: 1024px) {
-  div, span, input, textarea, select, button { font-family: ${ui.font} !important; }
+  /* pages already moved to the company theme sit inside #paycore-themed and keep the company font */
+  div:not(#paycore-themed div), span:not(#paycore-themed span), input:not(#paycore-themed input),
+  textarea:not(#paycore-themed textarea), select, button { font-family: ${ui.font} !important; }
 
   /* Text weight: no heavy 900 text */
   .font-black, .font-extrabold { font-weight: 600 !important; }
@@ -32,11 +34,15 @@ const CSS = `
 }
 `;
 
-if (typeof document !== "undefined" && !document.getElementById("paycore-web-desktop")) {
-  const tag = document.createElement("style");
-  tag.id = "paycore-web-desktop";
+if (typeof document !== "undefined") {
+  // reuse the tag but always refresh its rules, so a live reload picks up changes to this file
+  let tag = document.getElementById("paycore-web-desktop");
+  if (!tag) {
+    tag = document.createElement("style");
+    tag.id = "paycore-web-desktop";
+    document.head.appendChild(tag);
+  }
   tag.textContent = CSS;
-  document.head.appendChild(tag);
 }
 
 export {};

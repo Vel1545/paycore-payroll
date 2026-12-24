@@ -81,10 +81,24 @@ async function writeStoredToken(token: string | null): Promise<void> {
     else await AsyncStorage.removeItem(TOKEN_KEY);
     return;
   }
-  // never leave a plain copy behind on the phone
+  if (!token) {
+    // logout: remove both copies
+    await AsyncStorage.removeItem(TOKEN_KEY).catch(() => {});
+    await store.deleteItemAsync(TOKEN_KEY, secureOptions(store));
+    return;
+  }
+  try {
+    await store.setItemAsync(TOKEN_KEY, token, secureOptions(store));
+  } catch {
+    // Secure store refused the write (keystore reset, size limit...). Keep a plain copy so the next (offline)
+    // start still finds a token; readStoredToken moves it to the secure store on a later start.
+    // The older secure token is removed first so it cannot win over the new one.
+    await store.deleteItemAsync(TOKEN_KEY, secureOptions(store)).catch(() => {});
+    await AsyncStorage.setItem(TOKEN_KEY, token);
+    return;
+  }
+  // saved securely: only now drop any plain copy left on the phone
   await AsyncStorage.removeItem(TOKEN_KEY).catch(() => {});
-  if (token) await store.setItemAsync(TOKEN_KEY, token, secureOptions(store));
-  else await store.deleteItemAsync(TOKEN_KEY, secureOptions(store));
 }
 
 export async function loadAuthToken(): Promise<string | null> {
@@ -125,10 +139,11 @@ export function currentAuthToken(): string | null {
 
 const isOurApi = (url: string) => url.startsWith(`${BASE_HOST}/api/`);
 const isAuthApi = (url: string) => url.startsWith(`${BASE_HOST}/api/auth/`);
+const isPlatformApi = (url: string) => url.startsWith(`${BASE_HOST}/api/platform/`);
 
 /** For URLs opened outside fetch (browser download, Linking.openURL, <Image>): adds ?access_token=... */
 export function withAuthToken(url: string): string {
-  if (!url || !memToken || !isOurApi(url) || /[?&]access_token=/.test(url)) return url;
+  if (!url || !memToken || !isOurApi(url) || isPlatformApi(url) || /[?&]access_token=/.test(url)) return url;
   return `${url}${url.includes("?") ? "&" : "?"}access_token=${encodeURIComponent(memToken)}`;
 }
 
@@ -164,6 +179,20 @@ function notifyExpired(reason: string, message?: string) {
   });
 }
 
+// ------------------------------- fresh user details -------------------------------
+// The silent renewal's answer also carries the user's current roles / access / modules:
+// App.tsx applies them, so a change made in Company Settings reaches people who are already logged in.
+type UserListener = (empId: string, user: any) => void;
+const userListeners = new Set<UserListener>();
+
+/** App.tsx: called with the server's user after a silent renewal. Returns an unsubscribe function. */
+export function onUserRefreshed(listener: UserListener): () => void {
+  userListeners.add(listener);
+  return () => {
+    userListeners.delete(listener);
+  };
+}
+
 // ------------------------------- silent renewal -------------------------------
 type RefreshResult = { token: string | null; denied: boolean };
 let refreshing: Promise<RefreshResult> | null = null;
@@ -193,7 +222,18 @@ function refreshToken(rawFetch: typeof fetch): Promise<RefreshResult> {
       });
       const data: any = await res.json().catch(() => ({}));
       if (res.ok && data?.success && data?.token) {
+        // logged out (or another ID logged in) while the renewal was on the network: do not bring the token back
+        if ((await rememberedEmpId()) !== empId) return { token: null, denied: false };
         await setAuthToken(String(data.token));
+        if (data.user) {
+          userListeners.forEach((l) => {
+            try {
+              l(empId, data.user);
+            } catch {
+              /* a listener must not break the request */
+            }
+          });
+        }
         return { token: String(data.token), denied: false };
       }
       // the server answered and said no (device no longer verified, account inactive...): log out
@@ -255,6 +295,9 @@ export function installAuthFetch(): void {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : "";
     // only plain string / URL calls to our own API get the token (never third-party URLs)
     if (!url || !isOurApi(url)) return rawFetch(input, rawInit);
+    // PayCore console (/api/platform): its own login and token (src/platform/platformApi.ts). Never add the
+    // company token, never renew or log out the company session because of a console 401.
+    if (isPlatformApi(url)) return rawFetch(input, rawInit);
 
     // phone app: tell the server which build is calling (an outdated build gets 426)
     const init = withAppHeaders(rawInit);

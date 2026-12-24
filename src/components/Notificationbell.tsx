@@ -1,8 +1,10 @@
 import React, { useEffect } from "react";
-import { View, Text, TouchableOpacity } from "react-native";
+import { View, TouchableOpacity } from "react-native";
+import { Text } from "./ui/AppText";
 import { Bell } from "lucide-react-native";
 import { useNotifications } from "../constants/Usenotifications";
 import { registerPushTokenWithServer, setupShiftReminderNotifications } from "../constants/Notifications";
+import { useHomeTheme } from "../theme/homeTheme";
 
 interface Props {
   navigation: any;
@@ -16,6 +18,7 @@ interface Props {
  */
 export default function NotificationBell({ navigation, empId, isAdmin }: Props) {
   const { unread } = useNotifications(empId, true);
+  const t = useHomeTheme();
 
   // Every role (admins too) hands its phone token to the server once the Home screen opens
   // Android channels must exist before the permission prompt and the token request
@@ -28,16 +31,18 @@ export default function NotificationBell({ navigation, empId, isAdmin }: Props) 
   return (
     <TouchableOpacity
       onPress={() => navigation.navigate("Notifications")}
-      className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 items-center justify-center relative active:opacity-80 shadow-sm"
+      accessibilityLabel="Notifications"
+      style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.10)", borderWidth: 1, borderColor: "rgba(255,255,255,0.16)" }}
+      className="items-center justify-center relative active:opacity-80"
     >
       <Bell size={20} color="#FFFFFF" />
 
       {unread > 0 ? (
         <View
-          style={{ minWidth: 20, height: 20, paddingHorizontal: 4, top: -6, right: -6 }}
-          className="absolute rounded-full bg-rose-500 border-2 border-brand-primary items-center justify-center"
+          style={{ minWidth: 24, height: 20, paddingHorizontal: 5, top: -6, right: -7, backgroundColor: t.accent, borderColor: t.hero, borderWidth: 2 }}
+          className="absolute rounded-full items-center justify-center"
         >
-          <Text className="text-[10px] font-black text-white">{unread > 99 ? "99+" : unread}</Text>
+          <Text style={{ fontSize: 10, fontWeight: "800", color: t.onAccent }}>{unread > 99 ? "99+" : unread}</Text>
         </View>
       ) : null}
     </TouchableOpacity>

@@ -4,6 +4,7 @@ import { RotateCw, Search, Clock, CheckCircle2, XCircle, Calendar, FileSpreadshe
 import CompactDatePicker from "./CrossPlatformDatePicker";
 import { BASE_HOST } from "../constants/config";
 
+import { themeColor } from "../theme/brandTheme";
 interface CheckoutReq {
   requestId: string;
   empId: string;
@@ -141,12 +142,12 @@ export default function CheckoutApprovalsPanel({
   return (
     <View>
       <View className="flex-row items-center bg-white border border-brand-border rounded-xl px-3.5 py-2.5 mb-3">
-        <Search size={16} color="#7A76A6" />
+        <Search size={16} color={themeColor.muted} />
         <TextInput
           value={search}
           onChangeText={setSearch}
           placeholder="Search by employee name, ID, or ref..."
-          placeholderTextColor="#7A76A6"
+          placeholderTextColor={themeColor.muted}
           className="flex-1 ml-2 text-xs font-bold text-brand-dark"
         />
         {search.length > 0 && (
@@ -155,7 +156,7 @@ export default function CheckoutApprovalsPanel({
           </TouchableOpacity>
         )}
         <TouchableOpacity onPress={load}>
-          <RotateCw size={15} color="#5B4FD1" />
+          <RotateCw size={15} color={themeColor.primary} />
         </TouchableOpacity>
       </View>
 
@@ -176,12 +177,12 @@ export default function CheckoutApprovalsPanel({
       <View className="pb-4">
         {loading ? (
           <View className="py-20 items-center">
-            <ActivityIndicator size="small" color="#5B4FD1" />
+            <ActivityIndicator size="small" color={themeColor.primary} />
           </View>
         ) : shown.length === 0 ? (
           <View className="bg-white border border-brand-border rounded-3xl p-8 items-center shadow-xs">
             <View className="w-14 h-14 rounded-2xl bg-brand-cardTint items-center justify-center mb-3">
-              <FileSpreadsheet size={26} color="#5B4FD1" />
+              <FileSpreadsheet size={26} color={themeColor.primary} />
             </View>
             <Text className="text-sm font-black text-brand-dark">No Requests</Text>
             <Text className="text-xs font-semibold text-brand-muted text-center mt-1">
@@ -205,7 +206,7 @@ export default function CheckoutApprovalsPanel({
                     </View>
                   </View>
                   <View className="flex-row items-center gap-1 bg-brand-cardTint px-2.5 py-1 rounded-full border border-brand-primary/20">
-                    <Clock size={13} color="#5B4FD1" />
+                    <Clock size={13} color={themeColor.primary} />
                     <Text className="text-[10px] font-black text-brand-primary">Check-Out</Text>
                   </View>
                 </View>
@@ -223,7 +224,7 @@ export default function CheckoutApprovalsPanel({
                 </View>
 
                 <View className="flex-row items-center gap-1 mb-2">
-                  <Calendar size={12} color="#7A76A6" />
+                  <Calendar size={12} color={themeColor.muted} />
                   <Text className="text-[10px] font-semibold text-brand-muted">Submitted: {r.submittedAt}</Text>
                 </View>
 
@@ -258,7 +259,7 @@ export default function CheckoutApprovalsPanel({
                     ) : null}
                     {r.rejectReason ? (
                       <View className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex-row items-start gap-1.5">
-                        <AlertCircle size={13} color="#7A76A6" />
+                        <AlertCircle size={13} color={themeColor.muted} />
                         <Text className="text-[11px] font-semibold text-brand-dark flex-1">Remarks: {r.rejectReason}</Text>
                       </View>
                     ) : null}

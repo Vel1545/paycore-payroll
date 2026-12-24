@@ -74,7 +74,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Centralized function: Directly save user payload upon successful login
   const saveUserSession = async (userPayload: UserDetails) => {
     setUser(userPayload);
-    await AsyncStorage.setItem("@current_user_details", JSON.stringify(userPayload));
+    // never the login token in plain AsyncStorage / localStorage: it lives only in the secure store (services/apiAuth)
+    const { token: _token, ...stored } = userPayload;
+    await AsyncStorage.setItem("@current_user_details", JSON.stringify(stored));
   };
 
   // Centralized function: Takes EMP.ID, hits Spring Boot API, stores response

@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native";
 import { RotateCw, Clock, CheckCircle2, XCircle, AlertCircle, Calendar, FileSpreadsheet } from "lucide-react-native";
 import { BASE_HOST } from "../constants/config";
 
+import { themeColor } from "../theme/brandTheme";
 interface CheckoutReq {
   requestId: string;
   date: string;
@@ -65,7 +66,7 @@ export default function CheckoutRequestsPanel({
       <View className="flex-row items-center justify-between mb-3">
         <Text className="text-xs font-black text-brand-dark uppercase tracking-wider">Missed Check-Out Requests</Text>
         <TouchableOpacity onPress={load} className="w-8 h-8 rounded-xl bg-white border border-brand-border items-center justify-center">
-          <RotateCw size={14} color="#5B4FD1" />
+          <RotateCw size={14} color={themeColor.primary} />
         </TouchableOpacity>
       </View>
 
@@ -104,12 +105,12 @@ export default function CheckoutRequestsPanel({
 
       {loading ? (
         <View className="py-12 items-center">
-          <ActivityIndicator size="small" color="#5B4FD1" />
+          <ActivityIndicator size="small" color={themeColor.primary} />
         </View>
       ) : shown.length === 0 ? (
         <View className="bg-white border border-brand-border rounded-3xl p-8 items-center shadow-xs">
           <View className="w-14 h-14 rounded-2xl bg-brand-cardTint items-center justify-center mb-3">
-            <FileSpreadsheet size={26} color="#5B4FD1" />
+            <FileSpreadsheet size={26} color={themeColor.primary} />
           </View>
           <Text className="text-sm font-black text-brand-dark">No Requests</Text>
           <Text className="text-xs font-semibold text-brand-muted text-center mt-1">
@@ -128,7 +129,7 @@ export default function CheckoutRequestsPanel({
                   <Text className="text-[10px] font-bold text-brand-muted mt-0.5">Ref: {r.requestId}</Text>
                 </View>
                 <View className="flex-row items-center gap-1 bg-brand-cardTint px-2.5 py-1 rounded-full border border-brand-primary/20">
-                  <Clock size={13} color="#5B4FD1" />
+                  <Clock size={13} color={themeColor.primary} />
                   <Text className="text-[10px] font-black text-brand-primary">Check-Out</Text>
                 </View>
               </View>
@@ -145,7 +146,7 @@ export default function CheckoutRequestsPanel({
               </View>
 
               <View className="flex-row items-center gap-1 mb-2">
-                <Calendar size={12} color="#7A76A6" />
+                <Calendar size={12} color={themeColor.muted} />
                 <Text className="text-[10px] font-semibold text-brand-muted">Submitted: {r.submittedAt}</Text>
               </View>
 

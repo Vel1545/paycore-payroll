@@ -6,16 +6,21 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import Confetti from "./Confetti";
 import { joinNames, useBirthdaysToday } from "../utils/useBirthdaysToday";
-
-const PRIMARY = "#5B4FD1";
+import { useBrand } from "../theme/brandTheme";
 
 type Props = { empId?: string | null; navigation: { navigate: (screen: string, params?: any) => void } };
 
 const seenKey = (empId: string, day: string) => `paycore_birthday_popup_${empId.toUpperCase()}_${day}`;
 
 export default function BirthdayTodayPopup({ empId, navigation }: Props) {
-  const { data } = useBirthdaysToday(!!empId);
+  const { data } = useBirthdaysToday(empId);
   const [visible, setVisible] = useState(false);
+  const b = useBrand(); // company theme colours
+
+  // another employee signed in: never keep the previous person's popup open
+  useEffect(() => {
+    setVisible(false);
+  }, [empId]);
 
   useEffect(() => {
     if (!empId || !data || data.people.length === 0) return;
@@ -59,20 +64,20 @@ export default function BirthdayTodayPopup({ empId, navigation }: Props) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={() => close(false)}>
       <View style={styles.backdrop}>
-        <View style={styles.card}>
+        <View style={[styles.card, { backgroundColor: b.card, borderColor: b.accentSoft }]}>
           <Confetti kind="BIRTHDAY" height={170} count={22} rounds={3} />
           <Text style={styles.emoji}>{me ? "🎉" : "🎂"}</Text>
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.body}>{body}</Text>
+          <Text style={[styles.title, { color: b.dark }]}>{title}</Text>
+          <Text style={[styles.body, { color: b.muted }]}>{body}</Text>
           {me && others.length > 0 ? (
-            <Text style={styles.small}>Also celebrating today: {joinNames(others.map((p) => p.name))}</Text>
+            <Text style={[styles.small, { color: b.low }]}>Also celebrating today: {joinNames(others.map((p) => p.name))}</Text>
           ) : null}
           <View style={styles.row}>
-            <Pressable style={styles.secondaryBtn} onPress={() => close(false)}>
-              <Text style={styles.secondaryText}>{me ? "Close" : "Later"}</Text>
+            <Pressable style={[styles.secondaryBtn, { backgroundColor: b.cardTint }]} onPress={() => close(false)}>
+              <Text style={[styles.secondaryText, { color: b.primary }]}>{me ? "Close" : "Later"}</Text>
             </Pressable>
-            <Pressable style={styles.primaryBtn} onPress={() => close(true)}>
-              <Text style={styles.primaryText}>{me ? "See wishes" : "Send wishes"}</Text>
+            <Pressable style={[styles.primaryBtn, { backgroundColor: b.accent }]} onPress={() => close(true)}>
+              <Text style={[styles.primaryText, { color: b.onAccent }]}>{me ? "See wishes" : "Send wishes"}</Text>
             </Pressable>
           </View>
         </View>
@@ -101,7 +106,7 @@ const styles = StyleSheet.create({
   body: { fontSize: 14, color: "#4B4868", marginTop: 8, textAlign: "center", lineHeight: 20 },
   small: { fontSize: 12, color: "#7A7799", marginTop: 8, textAlign: "center" },
   row: { flexDirection: "row", gap: 12, marginTop: 20, alignSelf: "stretch" },
-  primaryBtn: { flex: 1, backgroundColor: PRIMARY, paddingVertical: 13, borderRadius: 12, alignItems: "center" },
+  primaryBtn: { flex: 1,  paddingVertical: 13, borderRadius: 12, alignItems: "center" },
   primaryText: { color: "#FFFFFF", fontSize: 15, fontWeight: "700" },
   secondaryBtn: { flex: 1, backgroundColor: "#EEEDF5", paddingVertical: 13, borderRadius: 12, alignItems: "center" },
   secondaryText: { color: "#4B4868", fontSize: 15, fontWeight: "700" },

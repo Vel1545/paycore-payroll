@@ -5,6 +5,7 @@ import React, { useMemo, useState } from "react";
 import { FlatList, Modal, Pressable, Text, TextInput, TouchableOpacity, View, StyleProp, ViewStyle } from "react-native";
 import { Check, ChevronDown, Search, X } from "lucide-react-native";
 
+import { themeColor } from "../theme/brandTheme";
 export default function SelectField({
   value,
   onChange,
@@ -63,15 +64,15 @@ export default function SelectField({
         accessibilityRole="button"
         accessibilityLabel={`${title || placeholder}: ${current || "not selected"}`}
       >
-        <Text className={textClassName} style={[{ flex: 1 }, current ? null : { color: "#A6A2CE" }]} numberOfLines={1}>
+        <Text className={textClassName} style={[{ flex: 1 }, current ? null : { color: themeColor.low }]} numberOfLines={1}>
           {current || placeholder}
         </Text>
         {clearable && current && !disabled ? (
           <TouchableOpacity onPress={() => onChange("")} hitSlop={8} accessibilityLabel="Clear" style={{ marginRight: 6 }}>
-            <X size={14} color="#A6A2CE" />
+            <X size={14} color={themeColor.low} />
           </TouchableOpacity>
         ) : null}
-        <ChevronDown size={16} color="#5B4FD1" />
+        <ChevronDown size={16} color={themeColor.primary} />
       </TouchableOpacity>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
@@ -91,10 +92,10 @@ export default function SelectField({
               overflow: "hidden",
             }}
           >
-            <View style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: "#EEECFA" }}>
-              <Text style={{ flex: 1, fontSize: 15, fontWeight: "900", color: "#1F1B3D" }}>{title || placeholder}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: themeColor.cardTint }}>
+              <Text style={{ flex: 1, fontSize: 15, fontWeight: "900", color: themeColor.dark }}>{title || placeholder}</Text>
               <TouchableOpacity onPress={() => setOpen(false)} hitSlop={8} accessibilityLabel="Close">
-                <X size={18} color="#7A76A6" />
+                <X size={18} color={themeColor.muted} />
               </TouchableOpacity>
             </View>
 
@@ -106,19 +107,19 @@ export default function SelectField({
                   margin: 12,
                   paddingHorizontal: 12,
                   borderWidth: 1,
-                  borderColor: "#E7E4F5",
+                  borderColor: themeColor.border,
                   borderRadius: 12,
-                  backgroundColor: "#F6F5FC",
+                  backgroundColor: themeColor.canvas,
                 }}
               >
-                <Search size={14} color="#A6A2CE" />
+                <Search size={14} color={themeColor.low} />
                 <TextInput
                   value={q}
                   onChangeText={setQ}
                   placeholder={allowCustom ? "Search or type a name" : "Search"}
-                  placeholderTextColor="#A6A2CE"
+                  placeholderTextColor={themeColor.low}
                   autoFocus
-                  style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 8, fontSize: 13, fontWeight: "700", color: "#1F1B3D" }}
+                  style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 8, fontSize: 13, fontWeight: "700", color: themeColor.dark }}
                 />
               </View>
             ) : null}
@@ -131,15 +132,15 @@ export default function SelectField({
                 canUseTyped ? (
                   <TouchableOpacity
                     onPress={() => pick(typed)}
-                    style={{ paddingVertical: 13, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: "#F1EFFA" }}
+                    style={{ paddingVertical: 13, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: themeColor.line }}
                   >
-                    <Text style={{ fontSize: 13, fontWeight: "800", color: "#5B4FD1" }}>Use "{typed}"</Text>
+                    <Text style={{ fontSize: 13, fontWeight: "800", color: themeColor.primary }}>Use "{typed}"</Text>
                   </TouchableOpacity>
                 ) : null
               }
               ListEmptyComponent={
                 canUseTyped ? null : (
-                  <Text style={{ padding: 16, fontSize: 12, fontWeight: "700", color: "#A6A2CE" }}>No match.</Text>
+                  <Text style={{ padding: 16, fontSize: 12, fontWeight: "700", color: themeColor.low }}>No match.</Text>
                 )
               }
               renderItem={({ item }) => {
@@ -153,12 +154,12 @@ export default function SelectField({
                       paddingVertical: 13,
                       paddingHorizontal: 16,
                       borderBottomWidth: 1,
-                      borderBottomColor: "#F1EFFA",
-                      backgroundColor: on ? "#EEECFA" : "#FFFFFF",
+                      borderBottomColor: themeColor.line,
+                      backgroundColor: on ? themeColor.cardTint : "#FFFFFF",
                     }}
                   >
-                    <Text style={{ flex: 1, fontSize: 13, fontWeight: on ? "900" : "700", color: on ? "#5B4FD1" : "#1F1B3D" }}>{item}</Text>
-                    {on ? <Check size={16} color="#5B4FD1" /> : null}
+                    <Text style={{ flex: 1, fontSize: 13, fontWeight: on ? "900" : "700", color: on ? themeColor.primary : themeColor.dark }}>{item}</Text>
+                    {on ? <Check size={16} color={themeColor.primary} /> : null}
                   </TouchableOpacity>
                 );
               }}

@@ -5,6 +5,7 @@ import { MapPin, Play, Square } from "lucide-react-native";
 import { UserSession } from "../services/UserSession";
 import { BASE_HOST } from "../constants/config";
 
+import { themeColor } from "../theme/brandTheme";
 const API = `${BASE_HOST}/api/attendance/permission-punch`;
 
 type Kind = "PERMISSION" | "OD";
@@ -143,7 +144,7 @@ export default function Permissionpunchcard({ kind }: Props) {
   return (
     <View className="bg-brand-cardTint border border-brand-primary/25 rounded-xl p-3 mb-3">
       <View className="flex-row items-center mb-1">
-        <MapPin size={14} color="#5B4FD1" />
+        <MapPin size={14} color={themeColor.primary} />
         <Text className="text-xs font-black text-brand-primary ml-1.5">Punch {label}</Text>
       </View>
 
@@ -174,7 +175,7 @@ export default function Permissionpunchcard({ kind }: Props) {
               value={purpose}
               onChangeText={setPurpose}
               placeholder="Purpose of the OD (required)"
-              placeholderTextColor="#A6A2CE"
+              placeholderTextColor={themeColor.low}
               className="bg-white border border-brand-border rounded-xl p-2.5 text-xs font-medium text-brand-dark mb-2"
             />
           )}

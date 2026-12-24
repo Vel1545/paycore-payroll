@@ -13,6 +13,7 @@ interface ScreenContainerProps {
   scrollRef?: React.Ref<ScrollView>; // lets a screen scroll the page itself (for example to a field)
  // was:  refreshControl?: React.ReactElement;
 refreshControl?: ScrollViewProps["refreshControl"]; // optional pull-to-refresh for screens that use the built-in scrolling
+  bottomPad?: number; // scrollable={false} only: space left at the bottom (default leaves room for the floating bottom bar)
 }
 
 export default function ScreenContainer({
@@ -24,6 +25,7 @@ export default function ScreenContainer({
   webHeader,
   scrollRef,
   refreshControl,
+  bottomPad,
 }: ScreenContainerProps) {
   const { isDesktop, isWebDesktop } = useResponsive();
 
@@ -64,7 +66,7 @@ export default function ScreenContainer({
           ) : (
             <View
               className="flex-1 w-full"
-              style={{ paddingBottom: isWebDesktop ? 30 : 100 }}
+              style={{ paddingBottom: bottomPad ?? (isWebDesktop ? 30 : 100) }}
             >
               {children}
             </View>

@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 import { stopShiftTracking } from "../services/shiftTrackingManager";
 import { unregisterPushTokenFromServer } from "../constants/Notifications";
 import { setAuthToken } from "../services/apiAuth";
+import { clearBirthdaysCache } from "./useBirthdaysToday";
 
 const SESSION_TOKEN_KEY = "paycore_session_token";
 const DEVICE_ID_KEY = "paycore_device_id";
@@ -61,6 +62,7 @@ export const getOfflineSession = async (): Promise<OfflineSession | null> => {
 
 // Logout preserves the device verification flag so they only need Emp ID next time
 export const clearActiveSessionOnly = async () => {
+  clearBirthdaysCache(); // the next person (maybe another company) must not see this one's birthday list
   // 0. Phone only: stop shift location tracking and stop this phone receiving the old user's notifications.
   //    Best effort - a slow or offline network never blocks the logout.
   if (Platform.OS !== "web") {
@@ -83,6 +85,7 @@ export const clearActiveSessionOnly = async () => {
       SESSION_TOKEN_KEY,
       "paycore_remembered_emp_id", // Stops silent auto-login from triggering after logout
       OFFLINE_SESSION_KEY, // and the offline start
+      "@current_user_details", // the last user's details (an older build also kept the login token in it)
     ]);
 
     // 3. Clear Web storage (if user is on PC / Browser)

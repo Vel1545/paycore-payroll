@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native";
 import { RotateCw } from "lucide-react-native";
 import { BASE_HOST } from "../constants/config";
 
+import { themeColor } from "../theme/brandTheme";
 interface Punch {
   id: string;
   date: string;
@@ -71,7 +72,7 @@ export default function Permissionpunchmypanel({ empId, kind }: { empId: string;
           My punched {kind === "OD" ? "OD" : "permission"} (Start / End)
         </Text>
         <TouchableOpacity onPress={load}>
-          {loading ? <ActivityIndicator size="small" color="#5B4FD1" /> : <RotateCw size={14} color="#5B4FD1" />}
+          {loading ? <ActivityIndicator size="small" color={themeColor.primary} /> : <RotateCw size={14} color={themeColor.primary} />}
         </TouchableOpacity>
       </View>
       {items.map((p: Punch) => {

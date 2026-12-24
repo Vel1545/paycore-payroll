@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native";
+import { View, TouchableOpacity, ActivityIndicator } from "react-native";
+import { Text } from "./ui/AppText";
+import { alpha, useBrand } from "../theme/brandTheme";
 import { BASE_HOST } from "../constants/config";
 import SourceBadge from "./SourceBadge";
 
@@ -39,9 +41,9 @@ const FILTERS: { key: Filter; label: string; match: (s: string) => boolean }[] =
 ];
 
 const COLOR: Record<string, { bg: string; fg: string }> = {
-  PRESENT: { bg: "#dcfce7", fg: "#166534" },
-  HALF_DAY: { bg: "#fef9c3", fg: "#854d0e" },
-  ABSENT: { bg: "#fee2e2", fg: "#991b1b" },
+  PRESENT: { bg: "#E4F6EC", fg: "#1B7A4A" },
+  HALF_DAY: { bg: "#FEF2D9", fg: "#9A6200" },
+  ABSENT: { bg: "#FDE9E8", fg: "#C2352C" },
   NO_PUNCH: { bg: "#ffedd5", fg: "#9a3412" },
   OPEN_CHECKOUT: { bg: "#ffedd5", fg: "#9a3412" },
   HOLIDAY: { bg: "#e0e7ff", fg: "#3730a3" },
@@ -63,6 +65,8 @@ export default function MonthDaysPanel({ empId, month, adminEmpId, isDesktop }: 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("ALL");
+  const t = useBrand();
+  const line = alpha(t.hero, 0.07);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -88,12 +92,12 @@ export default function MonthDaysPanel({ empId, month, adminEmpId, isDesktop }: 
   const countFor = (f: (typeof FILTERS)[number]) =>
     data ? data.days.filter((d) => f.match(d.status)).length : 0;
 
-  if (loading) return <View style={{ padding: 24, alignItems: "center" }}><ActivityIndicator /></View>;
+  if (loading) return <View style={{ padding: 24, alignItems: "center" }}><ActivityIndicator color={t.primary} /></View>;
   if (error || !data) {
     return (
       <View style={{ padding: 16 }}>
-        <Text style={{ color: "#b91c1c", marginBottom: 8 }}>{error || "No data"}</Text>
-        <TouchableOpacity onPress={load}><Text style={{ color: "#2563eb", fontWeight: "600" }}>Try again</Text></TouchableOpacity>
+        <Text style={{ color: "#C2352C", fontWeight: "600", marginBottom: 8 }}>{error || "No data"}</Text>
+        <TouchableOpacity onPress={load}><Text style={{ color: t.primary, fontWeight: "700" }}>Try again</Text></TouchableOpacity>
       </View>
     );
   }
@@ -110,54 +114,55 @@ export default function MonthDaysPanel({ empId, month, adminEmpId, isDesktop }: 
   const flexible = data.scheduleType === "FLEXIBLE";
 
   return (
-    <View style={{ padding: isDesktop ? 20 : 12 }}>
-      <Text style={{ fontSize: 16, fontWeight: "700", color: "#0f172a" }}>{data.name} · {data.empId}</Text>
-      <Text style={{ color: "#64748b", marginTop: 2, marginBottom: 10 }}>
+    <View style={{ padding: isDesktop ? 22 : 16 }}>
+      <Text style={{ fontSize: 17, fontWeight: "800", color: t.dark }}>{data.name} · {data.empId}</Text>
+      <Text style={{ fontSize: 13, fontWeight: "500", color: t.muted, marginTop: 2, marginBottom: 14 }}>
         {data.month} · {flexible ? `Flexible (${data.flexOffsPerWeek} off/week${data.fixedOffDays.length ? ", fixed " + data.fixedOffDays.join(", ") : ""})` : `Fixed off: ${data.fixedOffDays.join(", ") || "none"}`}
         {data.judgedUpTo ? ` · counted up to ${short(data.judgedUpTo)}` : ""}
       </Text>
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 12 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
         {chips.map((x) => (
-          <View key={x.label} style={{ backgroundColor: colorOf(x.status).bg, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, marginRight: 8, marginBottom: 8, minWidth: 78 }}>
-            <Text style={{ color: colorOf(x.status).fg, fontSize: 18, fontWeight: "800" }}>{x.value}</Text>
-            <Text style={{ color: colorOf(x.status).fg, fontSize: 11 }}>{x.label}</Text>
+          <View key={x.label} style={{ flexGrow: 1, flexBasis: isDesktop ? "14%" : "30%", backgroundColor: colorOf(x.status).bg, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12 }}>
+            <Text style={{ color: colorOf(x.status).fg, fontSize: 20, fontWeight: "800" }}>{x.value}</Text>
+            <Text style={{ color: colorOf(x.status).fg, fontSize: 12, fontWeight: "600" }}>{x.label}</Text>
           </View>
         ))}
       </View>
 
       {data.ledger ? (
-        <Text style={{ color: "#475569", fontSize: 12, marginBottom: 10 }}>
+        <Text style={{ color: t.muted, fontSize: 12.5, fontWeight: "500", marginBottom: 12, padding: 10, borderRadius: 12, backgroundColor: t.canvas }}>
           Ledger ({String(data.ledger.status)}): worked {String(data.ledger.worked_days)} · absent LOP {String(data.ledger.absent_lop_days)} · LOP {String(data.ledger.lop_days)} · adjusted LOP {String(data.ledger.adj_lop_days)}
         </Text>
       ) : null}
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 8 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 6 }}>
         {FILTERS.map((f) => {
           const on = f.key === filter;
           return (
             <TouchableOpacity key={f.key} onPress={() => setFilter(f.key)}
-              style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 999, marginRight: 6, marginBottom: 6, backgroundColor: on ? "#0f172a" : "#f1f5f9" }}>
-              <Text style={{ color: on ? "#fff" : "#334155", fontWeight: "600", fontSize: 13 }}>{f.label} ({countFor(f)})</Text>
+              style={{ height: 36, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, marginRight: 6, marginBottom: 8, borderWidth: 1,
+                backgroundColor: on ? t.primary : t.card, borderColor: on ? t.primary : t.border }}>
+              <Text style={{ color: on ? "#FFFFFF" : t.muted, fontWeight: "700", fontSize: 13 }}>{f.label} ({countFor(f)})</Text>
             </TouchableOpacity>
           );
         })}
       </View>
 
-      {shown.length === 0 ? <Text style={{ color: "#64748b", padding: 12 }}>Nothing in this list.</Text> : null}
+      {shown.length === 0 ? <Text style={{ color: t.low, fontWeight: "500", padding: 12 }}>Nothing in this list.</Text> : null}
       {shown.map((d) => {
         const col = colorOf(d.status);
         return (
-          <View key={d.date} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: "#e2e8f0" }}>
-            <View style={{ width: 62 }}>
-              <Text style={{ fontWeight: "700", color: "#0f172a" }}>{short(d.date)}</Text>
-              <Text style={{ fontSize: 11, color: "#64748b" }}>{d.dayName}</Text>
+          <View key={d.date} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: line }}>
+            <View style={{ width: 54, height: 48, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: t.canvas, marginRight: 12 }}>
+              <Text style={{ fontSize: 15, fontWeight: "800", color: t.dark }}>{d.date.slice(8, 10)}</Text>
+              <Text style={{ fontSize: 11, fontWeight: "600", color: t.muted }}>{d.dayName}</Text>
             </View>
-            <View style={{ backgroundColor: col.bg, borderRadius: 8, paddingVertical: 4, paddingHorizontal: 9, marginRight: 10, maxWidth: isDesktop ? 260 : 150 }}>
+            <View style={{ backgroundColor: col.bg, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10, marginRight: 12, maxWidth: isDesktop ? 260 : 140 }}>
               <Text style={{ color: col.fg, fontWeight: "700", fontSize: 12 }}>{d.label}</Text>
             </View>
             <View style={{ flex: 1 }}>
-              {d.in ? <Text style={{ fontSize: 12, color: "#334155" }}>{d.in} – {d.out || "—"}{d.netMinutes ? ` · ${hm(d.netMinutes)}` : ""}</Text> : null}
+              {d.in ? <Text style={{ fontSize: 13, fontWeight: "600", color: t.dark }}>{d.in} – {d.out || "—"}{d.netMinutes ? ` · ${hm(d.netMinutes)}` : ""}</Text> : null}
               {d.inSource || d.outSource ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2, flexWrap: "wrap" }}>
                   <Text style={{ fontSize: 10, color: "#64748b" }}>In</Text>
@@ -180,7 +185,7 @@ export default function MonthDaysPanel({ empId, month, adminEmpId, isDesktop }: 
               ))}
               {d.lateMinutes ? <Text style={{ fontSize: 11, color: "#b45309" }}>Late {d.lateMinutes} min{d.penaltyInr ? ` · penalty ₹${d.penaltyInr}` : ""}</Text> : null}
               {d.detail ? <Text style={{ fontSize: 11, color: "#64748b" }}>{d.detail}</Text> : null}
-              {d.edited ? <Text style={{ fontSize: 11, color: "#7c3aed" }}>Edited by admin</Text> : null}
+              {d.edited ? <Text style={{ fontSize: 11.5, fontWeight: "600", color: t.primary }}>Edited by admin</Text> : null}
               {(d.breakAlerts || []).map((a, i) => (
                 <Text key={i} style={{ fontSize: 11, color: "#b91c1c", fontWeight: "600" }}>⚠ {a} · add a penalty with Edit day if needed</Text>
               ))}
@@ -191,22 +196,22 @@ export default function MonthDaysPanel({ empId, month, adminEmpId, isDesktop }: 
 
       {flexible && data.weeks.length > 0 ? (
         <View style={{ marginTop: 18 }}>
-          <Text style={{ fontWeight: "700", color: "#0f172a", marginBottom: 6 }}>Week by week (same rule as payroll)</Text>
-          <View style={{ flexDirection: "row", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: "#cbd5e1" }}>
+          <Text style={{ fontSize: 12, fontWeight: "800", letterSpacing: 0.8, color: t.primary, marginBottom: 8 }}>WEEK BY WEEK (SAME RULE AS PAYROLL)</Text>
+          <View style={{ flexDirection: "row", paddingVertical: 9, paddingHorizontal: 8, borderRadius: 10, backgroundColor: t.canvas }}>
             {["Week", "Needed", "Worked", "Offs", "LOP"].map((h, i) => (
-              <Text key={h} style={{ flex: i === 0 ? 2 : 1, fontSize: 11, fontWeight: "700", color: "#64748b" }}>{h}</Text>
+              <Text key={h} style={{ flex: i === 0 ? 2 : 1, fontSize: 11, fontWeight: "700", letterSpacing: 0.5, color: t.muted }}>{h.toUpperCase()}</Text>
             ))}
           </View>
           {data.weeks.map((w) => (
-            <View key={w.from} style={{ flexDirection: "row", paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: "#e2e8f0" }}>
-              <Text style={{ flex: 2, fontSize: 12, color: "#334155" }}>{short(w.from)} – {short(w.to)}</Text>
-              <Text style={{ flex: 1, fontSize: 12, color: "#334155" }}>{w.requiredDays}</Text>
-              <Text style={{ flex: 1, fontSize: 12, color: "#334155" }}>{w.workedDays}</Text>
-              <Text style={{ flex: 1, fontSize: 12, color: "#334155" }}>{w.approvedOffs}{w.pendingOffs ? ` (+${w.pendingOffs} wait)` : ""}</Text>
-              <Text style={{ flex: 1, fontSize: 12, fontWeight: "700", color: w.lopDays > 0 ? "#b91c1c" : "#166534" }}>{w.lopDays}</Text>
+            <View key={w.from} style={{ flexDirection: "row", paddingVertical: 9, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: line }}>
+              <Text style={{ flex: 2, fontSize: 13, fontWeight: "500", color: t.dark }}>{short(w.from)} – {short(w.to)}</Text>
+              <Text style={{ flex: 1, fontSize: 13, fontWeight: "500", color: t.dark }}>{w.requiredDays}</Text>
+              <Text style={{ flex: 1, fontSize: 13, fontWeight: "500", color: t.dark }}>{w.workedDays}</Text>
+              <Text style={{ flex: 1, fontSize: 13, fontWeight: "500", color: t.dark }}>{w.approvedOffs}{w.pendingOffs ? ` (+${w.pendingOffs} wait)` : ""}</Text>
+              <Text style={{ flex: 1, fontSize: 12, fontWeight: "800", color: w.lopDays > 0 ? "#C2352C" : "#1B7A4A" }}>{w.lopDays}</Text>
             </View>
           ))}
-          <Text style={{ marginTop: 6, fontSize: 12, color: "#475569" }}>Total LOP from weeks: {data.weekLopDays}</Text>
+          <Text style={{ marginTop: 8, fontSize: 13, fontWeight: "700", color: t.dark }}>Total LOP from weeks: {data.weekLopDays}</Text>
         </View>
       ) : null}
     </View>

@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   View,
-  Text,
-  TouchableOpacity,
+  Pressable,
   TextInput,
   ScrollView,
   ActivityIndicator,
@@ -10,7 +9,17 @@ import {
   Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ShieldCheck, ChevronDown, ChevronUp, CheckSquare, Square, LogOut, PenLine } from "lucide-react-native";
+import { ShieldCheck, ChevronDown, ChevronUp, CheckSquare, LogOut, PenLine, Check, Lock, BookOpen, AlertTriangle, ArrowRight } from "lucide-react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { Text } from "../components/ui/AppText";
+import { useResponsive } from "../hooks/useResponsive";
+import { alpha, useBrand } from "../theme/brandTheme";
+import { finish, RADIUS } from "../theme/finish";
+import { fontFamilyFor } from "../theme/fonts";
+
+const RED = "#E4453C";
+const GREEN = "#059669";
+const AMBER = "#D97706";
 import { BASE_HOST } from "../constants/config";
 import { getOrCreateDeviceId } from "../utils/authStorage";
 import { installedApp } from "../services/appUpdate";
@@ -37,6 +46,9 @@ interface Props {
 // No back / skip. The server decides who must see it (date of joining) and keeps the signed record.
 export default function PolicyAcceptanceScreen({ empId, onAccepted, onLogout }: Props) {
   const insets = useSafeAreaInsets();
+  const bt = useBrand();
+  const fin = finish(bt);
+  const wide = useResponsive().isWebDesktop;
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [policies, setPolicies] = useState<Policy[]>([]);
@@ -128,142 +140,261 @@ export default function PolicyAcceptanceScreen({ empId, onAccepted, onLogout }: 
     }
   };
 
-  if (loading) {
+
+  // ----------------------------------------------------------------- theme
+  const tickedCount = policies.filter((p) => ticked[p.id]).length;
+  const mandatoryTotal = policies.filter((p) => p.mandatory).length;
+  const pct = policies.length ? Math.round((tickedCount / policies.length) * 100) : 0;
+  const card = [{ backgroundColor: bt.card, borderWidth: 1, borderColor: alpha(bt.hero, 0.06), borderRadius: RADIUS.card }, fin.card];
+  const glass = { borderWidth: 1, borderColor: "rgba(255,255,255,0.2)", backgroundColor: "rgba(255,255,255,0.10)" };
+  const webInput = Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null;
+
+  const logoutBtn = (onHero: boolean) => (
+    <Pressable onPress={onLogout} accessibilityRole="button" accessibilityLabel="Log out"
+      style={(st: any) => [{ height: 40, paddingHorizontal: 14, borderRadius: 13, flexDirection: "row", alignItems: "center", gap: 7 },
+        onHero ? glass : { borderWidth: 1, borderColor: bt.border, backgroundColor: bt.card },
+        st.hovered ? { backgroundColor: onHero ? "rgba(255,255,255,0.18)" : bt.canvas } : null]}>
+      <LogOut size={15} color={onHero ? "#FFFFFF" : bt.muted} />
+      <Text style={{ fontSize: 12.5, fontWeight: "900", color: onHero ? "#FFFFFF" : bt.muted }}>Log out</Text>
+    </Pressable>
+  );
+
+  // ----------------------------------------------------------------- loading / error
+  if (loading || loadError) {
     return (
-      <View className="flex-1 justify-center items-center bg-brand-canvas">
-        <ActivityIndicator size="large" color="#5B4FD1" />
-        <Text className="text-xs font-bold text-brand-muted mt-3">Loading company policies...</Text>
+      <View nativeID="paycore-themed" style={{ flex: 1, backgroundColor: bt.canvas, alignItems: "center", justifyContent: "center", padding: 24 }}>
+        <View style={[card, fin.float, { width: "100%", maxWidth: 420, padding: 28, alignItems: "center" }]}>
+          <LinearGradient colors={fin.heroGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={{ width: 64, height: 64, borderRadius: 20, alignItems: "center", justifyContent: "center" }}>
+            {loading ? <ActivityIndicator color="#FFFFFF" /> : <ShieldCheck size={30} color="#FFFFFF" />}
+          </LinearGradient>
+          <Text style={{ fontSize: 18, fontWeight: "900", color: bt.dark, marginTop: 16, textAlign: "center" }}>Company policies</Text>
+          <Text style={{ fontSize: 13, fontWeight: "600", color: bt.muted, marginTop: 6, textAlign: "center", lineHeight: 19 }}>
+            {loading ? "Loading company policies..." : loadError}
+          </Text>
+          {!loading && (
+            <>
+              <Pressable onPress={load} accessibilityRole="button"
+                style={(st: any) => [{ alignSelf: "stretch", height: 48, borderRadius: 14, marginTop: 20, alignItems: "center", justifyContent: "center", backgroundColor: st.hovered ? bt.primaryDark : bt.primary }, fin.primaryGlow]}>
+                <Text style={{ fontSize: 14, fontWeight: "900", color: "#FFFFFF" }}>Retry</Text>
+              </Pressable>
+              <View style={{ marginTop: 12 }}>{logoutBtn(false)}</View>
+            </>
+          )}
+        </View>
       </View>
     );
   }
 
-  if (loadError) {
+  // ----------------------------------------------------------------- welcome panel (hero)
+  const progress = (
+    <View style={[{ borderRadius: 18, padding: 16, marginTop: 20 }, glass]}>
+      <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
+        <Text style={{ fontSize: 12, fontWeight: "800", color: "rgba(255,255,255,0.75)", textTransform: "uppercase", letterSpacing: 0.7 }}>Your progress</Text>
+        <Text style={{ fontSize: 13, fontWeight: "900", color: "#FFFFFF" }}>{tickedCount} of {policies.length} accepted</Text>
+      </View>
+      <View style={{ height: 8, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.18)", marginTop: 10, overflow: "hidden" }}>
+        <View style={{ width: `${pct}%`, height: "100%", borderRadius: 4, backgroundColor: "#34D399" }} />
+      </View>
+      <Text style={{ fontSize: 12, fontWeight: "700", color: "rgba(255,255,255,0.75)", marginTop: 8 }}>
+        {mandatoryLeft > 0 ? `${mandatoryLeft} required ${mandatoryLeft === 1 ? "policy" : "policies"} left` : mandatoryTotal ? "All required policies ticked" : "Tick the policies you agree with"}
+      </Text>
+    </View>
+  );
+  const steps = (
+    <View style={{ gap: 12, marginTop: 20 }}>
+      {[
+        ["Open and read each policy", BookOpen],
+        ["Tick \"I have read and agree\"", CheckSquare],
+        ["Type your full name as your e-signature", PenLine],
+      ].map(([t, Icon]: any, i) => (
+        <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={[{ width: 34, height: 34, borderRadius: 11, alignItems: "center", justifyContent: "center" }, glass]}>
+            <Icon size={16} color="#FFFFFF" />
+          </View>
+          <Text style={{ flex: 1, fontSize: 13.5, fontWeight: "700", color: "#FFFFFF" }}>{t}</Text>
+        </View>
+      ))}
+    </View>
+  );
+  const heroBody = (
+    <>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+        <View style={[{ height: 32, paddingHorizontal: 11, borderRadius: 11, flexDirection: "row", alignItems: "center", gap: 7, flexShrink: 1 }, glass]}>
+          <ShieldCheck size={15} color="#FFFFFF" />
+          <Text style={{ fontSize: 12, fontWeight: "900", color: "#FFFFFF", flexShrink: 1 }} numberOfLines={1}>{companyName || "Company policies"}</Text>
+        </View>
+        {logoutBtn(true)}
+      </View>
+      <Text style={{ fontSize: wide ? 32 : 26, lineHeight: wide ? 38 : 32, fontWeight: "800", letterSpacing: -0.6, color: "#FFFFFF", marginTop: wide ? 28 : 20 }}>
+        Welcome{employeeName ? `, ${employeeName}` : ""}!
+      </Text>
+      <Text style={{ fontSize: 14, fontWeight: "600", color: "rgba(255,255,255,0.8)", marginTop: 6, lineHeight: 21 }}>
+        Before you start, please read the {companyName || "company"} policies. You can check in after accepting.
+      </Text>
+      {wide && steps}
+      {progress}
+    </>
+  );
+  const heroFill = (
+    <>
+      <LinearGradient pointerEvents="none" colors={[alpha(bt.accent, 0.24), alpha(bt.accent, 0)]} start={{ x: 1, y: 0 }} end={{ x: 0.5, y: 0.8 }}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
+      <View pointerEvents="none" style={{ position: "absolute", top: -20, right: -20, width: 110, height: 110, borderRadius: 32, borderWidth: 2, borderColor: "rgba(255,255,255,0.12)", transform: [{ rotate: "18deg" }] }} />
+    </>
+  );
+
+  // ----------------------------------------------------------------- policies
+  const policyCard = (p: Policy, i: number) => {
+    const isOpen = !!open[p.id];
+    const isTicked = !!ticked[p.id];
+    const wasOpened = !!opened[p.id];
     return (
-      <View className="flex-1 justify-center items-center bg-brand-canvas px-8">
-        <ShieldCheck size={40} color="#5B4FD1" />
-        <Text className="text-base font-black text-brand-dark mt-3 text-center">Company policies</Text>
-        <Text className="text-xs font-semibold text-brand-muted mt-2 text-center">{loadError}</Text>
-        <TouchableOpacity onPress={load} className="bg-brand-primary rounded-xl px-6 py-3 mt-5 active:opacity-90">
-          <Text className="text-white font-black text-xs uppercase tracking-wider">Retry</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={onLogout} className="mt-4">
-          <Text className="text-xs font-bold text-brand-muted">Log out</Text>
-        </TouchableOpacity>
+      <View key={p.id} style={[card, { overflow: "hidden" }, isTicked ? { borderColor: alpha(GREEN, 0.45) } : null]}>
+        <Pressable onPress={() => toggleOpen(p.id)} accessibilityRole="button" accessibilityState={{ expanded: isOpen }} accessibilityLabel={p.title}
+          style={(st: any) => ({ flexDirection: "row", alignItems: "center", gap: 13, padding: wide ? 18 : 16, backgroundColor: st.hovered ? alpha(bt.primary, 0.03) : "transparent" })}>
+          <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center",
+            backgroundColor: isTicked ? alpha(GREEN, 0.12) : alpha(bt.primary, 0.1) }}>
+            {isTicked ? <Check size={20} color={GREEN} /> : <Text style={{ fontSize: 15, fontWeight: "900", color: bt.primary }}>{i + 1}</Text>}
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <Text style={{ fontSize: 11, fontWeight: "900", color: bt.primary, textTransform: "uppercase", letterSpacing: 0.6 }}>{p.category || "Policy"}</Text>
+              {!p.mandatory && (
+                <View style={{ height: 18, paddingHorizontal: 6, borderRadius: 6, justifyContent: "center", backgroundColor: alpha(bt.muted, 0.12) }}>
+                  <Text style={{ fontSize: 10, fontWeight: "900", color: bt.muted }}>OPTIONAL</Text>
+                </View>
+              )}
+            </View>
+            <Text style={{ fontSize: 15.5, fontWeight: "900", color: bt.dark, marginTop: 2 }}>{p.title}</Text>
+            {!!p.summary && <Text style={{ fontSize: 12.5, fontWeight: "600", color: bt.muted, marginTop: 2 }}>{p.summary}</Text>}
+          </View>
+          <View style={{ height: 32, paddingHorizontal: 10, borderRadius: 10, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: bt.canvas }}>
+            {wide && <Text style={{ fontSize: 12, fontWeight: "800", color: bt.muted }}>{isOpen ? "Hide" : "Read"}</Text>}
+            {isOpen ? <ChevronUp size={16} color={bt.muted} /> : <ChevronDown size={16} color={bt.muted} />}
+          </View>
+        </Pressable>
+
+        {isOpen && (
+          <View style={{ paddingHorizontal: wide ? 18 : 16, paddingBottom: 14 }}>
+            <View style={{ backgroundColor: bt.canvas, borderRadius: 16, padding: 16 }}>
+              <Text style={{ fontSize: 13.5, fontWeight: "500", color: bt.dark, lineHeight: 22 }}>{p.body}</Text>
+            </View>
+            <Text style={{ fontSize: 11.5, fontWeight: "700", color: bt.low, marginTop: 8 }}>{p.code} · version {p.version}</Text>
+          </View>
+        )}
+
+        <Pressable onPress={() => toggleTick(p)} accessibilityRole="checkbox" accessibilityState={{ checked: isTicked }}
+          style={(st: any) => ({ flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: wide ? 18 : 16, paddingVertical: 14,
+            borderTopWidth: 1, borderTopColor: bt.line,
+            backgroundColor: isTicked ? alpha(GREEN, 0.06) : st.hovered && wasOpened ? alpha(bt.primary, 0.04) : "transparent" })}>
+          <View style={{ width: 24, height: 24, borderRadius: 8, alignItems: "center", justifyContent: "center", borderWidth: 2,
+            borderColor: isTicked ? GREEN : wasOpened ? bt.primary : bt.border, backgroundColor: isTicked ? GREEN : bt.card }}>
+            {isTicked && <Check size={15} color="#FFFFFF" />}
+          </View>
+          <Text style={{ flex: 1, fontSize: 13.5, fontWeight: "800", color: isTicked ? GREEN : wasOpened ? bt.dark : bt.low }}>
+            I have read and agree{p.mandatory ? "" : " (optional)"}
+          </Text>
+          {!wasOpened && (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+              <Lock size={12} color={bt.low} />
+              <Text style={{ fontSize: 11.5, fontWeight: "700", color: bt.low }}>Read first</Text>
+            </View>
+          )}
+        </Pressable>
+      </View>
+    );
+  };
+
+  // ----------------------------------------------------------------- signature
+  const signCard = (
+    <View style={[card, { padding: wide ? 22 : 18 }]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: alpha(bt.accent, 0.12), alignItems: "center", justifyContent: "center" }}>
+          <PenLine size={19} color={bt.accent} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: 16, fontWeight: "900", color: bt.dark }}>E-signature</Text>
+          <Text style={{ fontSize: 12, fontWeight: "600", color: bt.muted }}>Recorded with the date, time and this device</Text>
+        </View>
+      </View>
+      <Text style={{ fontSize: 12.5, fontWeight: "600", color: bt.muted, marginTop: 14, marginBottom: 8, lineHeight: 18 }}>
+        Type your full name{employeeName ? ` exactly as: ` : "."}
+        {!!employeeName && <Text style={{ fontSize: 12.5, fontWeight: "900", color: bt.dark }}>{employeeName}</Text>}
+      </Text>
+      <TextInput
+        value={signature}
+        onChangeText={setSignature}
+        placeholder="Your full name"
+        placeholderTextColor={bt.low}
+        autoCapitalize="words"
+        autoCorrect={false}
+        onSubmitEditing={submit}
+        style={[{ height: 54, borderRadius: 15, borderWidth: 1, borderColor: signature.trim().length >= 2 ? alpha(bt.primary, 0.45) : bt.border, backgroundColor: bt.canvas,
+          paddingHorizontal: 16, fontSize: 17, color: bt.dark, fontFamily: fontFamilyFor(bt.font, "700"), fontWeight: "normal", fontStyle: "italic" }, webInput]}
+      />
+
+      {mandatoryLeft > 0 && (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 7, marginTop: 12 }}>
+          <AlertTriangle size={14} color={AMBER} />
+          <Text style={{ fontSize: 12.5, fontWeight: "800", color: "#B45309" }}>
+            {mandatoryLeft} {mandatoryLeft === 1 ? "policy" : "policies"} still to accept.
+          </Text>
+        </View>
+      )}
+      {!!msg && (
+        <View style={{ marginTop: 12, padding: 12, borderRadius: 13, backgroundColor: alpha(RED, 0.07), borderWidth: 1, borderColor: alpha(RED, 0.22) }}>
+          <Text style={{ fontSize: 12.5, fontWeight: "800", color: RED }}>{msg}</Text>
+        </View>
+      )}
+
+      <Pressable onPress={submit} disabled={!canSubmit} accessibilityRole="button" accessibilityLabel="Accept and continue"
+        style={(st: any) => [{ height: 52, borderRadius: 15, marginTop: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
+          backgroundColor: canSubmit ? (st.hovered ? bt.primaryDark : bt.primary) : alpha(bt.muted, 0.25) }, canSubmit ? fin.primaryGlow : null]}>
+        {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : (
+          <>
+            <Text style={{ fontSize: 14.5, fontWeight: "900", color: "#FFFFFF" }}>Accept & continue</Text>
+            <ArrowRight size={17} color="#FFFFFF" />
+          </>
+        )}
+      </Pressable>
+    </View>
+  );
+
+  const list = (
+    <View style={{ gap: 14 }}>
+      {policies.map(policyCard)}
+      {signCard}
+    </View>
+  );
+
+  // ----------------------------------------------------------------- layout
+  if (wide) {
+    return (
+      <View nativeID="paycore-themed" style={{ flex: 1, backgroundColor: bt.canvas }}>
+        <ScrollView contentContainerStyle={{ padding: 28, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+          <View style={{ width: "100%", maxWidth: 1180, alignSelf: "center", flexDirection: "row", alignItems: "flex-start", gap: 26 }}>
+            <LinearGradient colors={fin.heroGradient} locations={[0, 0.55, 1]} start={{ x: 0.15, y: 0 }} end={{ x: 0.85, y: 1 }}
+              style={[{ width: 420, borderRadius: 28, padding: 28, overflow: "hidden" }, Platform.OS === "web" ? ({ position: "sticky", top: 0 } as any) : null]}>
+              {heroFill}
+              {heroBody}
+            </LinearGradient>
+            <View style={{ flex: 1, minWidth: 0 }}>{list}</View>
+          </View>
+        </ScrollView>
       </View>
     );
   }
 
   return (
-    <KeyboardAvoidingView className="flex-1 bg-brand-canvas" behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 32, paddingHorizontal: 16 }}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View className="w-full max-w-2xl self-center">
-          <View className="flex-row items-center justify-between mb-3">
-            <View className="flex-row items-center">
-              <ShieldCheck size={22} color="#5B4FD1" />
-              <Text className="text-lg font-black text-brand-dark ml-2">Company Policies</Text>
-            </View>
-            <TouchableOpacity onPress={onLogout} className="flex-row items-center px-2 py-1">
-              <LogOut size={14} color="#7A76A6" />
-              <Text className="text-[11px] font-bold text-brand-muted ml-1">Log out</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View className="bg-white border border-brand-border rounded-2xl p-4 mb-4">
-            <Text className="text-sm font-black text-brand-dark">
-              Welcome{employeeName ? `, ${employeeName}` : ""}!
-            </Text>
-            <Text className="text-xs font-semibold text-brand-muted mt-1.5 leading-5">
-              Before you start, please read the {companyName || "company"} policies below. Open each policy, tick "I have
-              read and agree", then type your full name as your e-signature. You can check in after accepting.
-            </Text>
-          </View>
-
-          {policies.map((p, i) => {
-            const isOpen = !!open[p.id];
-            const isTicked = !!ticked[p.id];
-            return (
-              <View
-                key={p.id}
-                className={`bg-white rounded-2xl mb-3 border ${isTicked ? "border-emerald-300" : "border-brand-border"}`}
-              >
-                <TouchableOpacity onPress={() => toggleOpen(p.id)} className="flex-row items-center p-4" activeOpacity={0.8}>
-                  <View className="flex-1 pr-2">
-                    <Text className="text-[10px] font-black text-brand-primary uppercase tracking-wider">
-                      {i + 1}. {p.category || "Policy"}
-                    </Text>
-                    <Text className="text-sm font-black text-brand-dark mt-0.5">{p.title}</Text>
-                    {!!p.summary && <Text className="text-[11px] font-semibold text-brand-muted mt-0.5">{p.summary}</Text>}
-                  </View>
-                  {isOpen ? <ChevronUp size={18} color="#7A76A6" /> : <ChevronDown size={18} color="#7A76A6" />}
-                </TouchableOpacity>
-
-                {isOpen && (
-                  <View className="px-4 pb-3">
-                    <View className="bg-brand-canvas rounded-xl p-3">
-                      <Text className="text-xs font-medium text-brand-dark leading-5">{p.body}</Text>
-                    </View>
-                    <Text className="text-[10px] font-semibold text-brand-low mt-1.5">
-                      {p.code} - version {p.version}
-                    </Text>
-                  </View>
-                )}
-
-                <TouchableOpacity
-                  onPress={() => toggleTick(p)}
-                  className="flex-row items-center px-4 py-3 border-t border-[#F1EFFB]"
-                  activeOpacity={0.8}
-                >
-                  {isTicked ? <CheckSquare size={18} color="#059669" /> : <Square size={18} color={opened[p.id] ? "#5B4FD1" : "#CBD5E1"} />}
-                  <Text className={`text-xs font-bold ml-2 ${opened[p.id] ? "text-brand-dark" : "text-slate-400"}`}>
-                    I have read and agree{p.mandatory ? "" : " (optional)"}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            );
-          })}
-
-          <View className="bg-white border border-brand-border rounded-2xl p-4 mt-1">
-            <View className="flex-row items-center mb-1">
-              <PenLine size={14} color="#5B4FD1" />
-              <Text className="text-xs font-black text-brand-primary ml-1.5">E-signature</Text>
-            </View>
-            <Text className="text-[11px] font-semibold text-brand-muted mb-2">
-              Type your full name{employeeName ? ` exactly as: ${employeeName}` : ""}. This is recorded with the date, time and
-              this phone as your acceptance.
-            </Text>
-            <TextInput
-              value={signature}
-              onChangeText={setSignature}
-              placeholder="Your full name"
-              placeholderTextColor="#A6A2CE"
-              autoCapitalize="words"
-              autoCorrect={false}
-              className="bg-brand-canvas border border-brand-border rounded-xl p-3 text-sm font-bold text-brand-dark"
-            />
-
-            {mandatoryLeft > 0 && (
-              <Text className="text-[11px] font-bold text-amber-700 mt-2">
-                {mandatoryLeft} {mandatoryLeft === 1 ? "policy" : "policies"} still to accept.
-              </Text>
-            )}
-            {!!msg && <Text className="text-[11px] font-bold text-[#E4453C] mt-2">{msg}</Text>}
-
-            <TouchableOpacity
-              onPress={submit}
-              disabled={!canSubmit}
-              className={`rounded-xl py-3.5 mt-3 items-center ${canSubmit ? "bg-brand-primary active:opacity-90" : "bg-slate-300"}`}
-            >
-              {busy ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Text className="text-white font-black text-xs uppercase tracking-wider">Accept & continue</Text>
-              )}
-            </TouchableOpacity>
-          </View>
-        </View>
+    <KeyboardAvoidingView nativeID="paycore-themed" style={{ flex: 1, backgroundColor: bt.canvas }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 32 }} keyboardShouldPersistTaps="handled">
+        <LinearGradient colors={fin.heroGradient} locations={[0, 0.55, 1]} start={{ x: 0.15, y: 0 }} end={{ x: 0.85, y: 1 }}
+          style={{ paddingTop: insets.top + 14, paddingBottom: 56, paddingHorizontal: 18, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, overflow: "hidden" }}>
+          {heroFill}
+          <View style={{ width: "100%", maxWidth: 680, alignSelf: "center" }}>{heroBody}</View>
+        </LinearGradient>
+        <View style={{ paddingHorizontal: 16, marginTop: -32, width: "100%", maxWidth: 712, alignSelf: "center" }}>{list}</View>
       </ScrollView>
     </KeyboardAvoidingView>
   );

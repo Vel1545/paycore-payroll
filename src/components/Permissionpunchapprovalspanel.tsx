@@ -5,6 +5,7 @@ import {
 import { RotateCw, MapPin, AlertCircle, CheckCircle2 } from "lucide-react-native";
 import { BASE_HOST } from "../constants/config";
 
+import { themeColor } from "../theme/brandTheme";
 interface Punch {
   id: string;
   empId: string;
@@ -197,7 +198,7 @@ export default function Permissionpunchapprovalspanel({
           ))}
         </View>
         <TouchableOpacity onPress={load} className="w-9 h-9 bg-white border border-brand-border rounded-xl items-center justify-center">
-          {loading ? <ActivityIndicator size="small" color="#5B4FD1" /> : <RotateCw size={15} color="#5B4FD1" />}
+          {loading ? <ActivityIndicator size="small" color={themeColor.primary} /> : <RotateCw size={15} color={themeColor.primary} />}
         </TouchableOpacity>
       </View>
 
@@ -278,13 +279,13 @@ export default function Permissionpunchapprovalspanel({
                   <View className="flex-row gap-3 mt-1">
                     {active.startMap && (
                       <TouchableOpacity onPress={() => openMap(active.startMap)} className="flex-row items-center">
-                        <MapPin size={12} color="#5B4FD1" />
+                        <MapPin size={12} color={themeColor.primary} />
                         <Text className="text-[11px] font-black text-brand-primary ml-1">Start location</Text>
                       </TouchableOpacity>
                     )}
                     {active.endMap && (
                       <TouchableOpacity onPress={() => openMap(active.endMap)} className="flex-row items-center">
-                        <MapPin size={12} color="#5B4FD1" />
+                        <MapPin size={12} color={themeColor.primary} />
                         <Text className="text-[11px] font-black text-brand-primary ml-1">End location</Text>
                       </TouchableOpacity>
                     )}
@@ -330,7 +331,7 @@ export default function Permissionpunchapprovalspanel({
                       </Text>
                       <View className="flex-row items-center">
                         <Text className="text-[11px] font-bold text-amber-800 mr-2">Waive</Text>
-                        <Switch value={waive} onValueChange={setWaive} trackColor={{ false: "#CBD5E1", true: "#5B4FD1" }} />
+                        <Switch value={waive} onValueChange={setWaive} trackColor={{ false: "#CBD5E1", true: themeColor.primary }} />
                       </View>
                     </View>
                     <Text className="text-xs font-black text-emerald-700 mt-2">

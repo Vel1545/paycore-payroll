@@ -1,15 +1,19 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { View, Text, TouchableOpacity, ScrollView, Switch, Platform } from "react-native";
-import { ChevronLeft, Megaphone, MessageSquare, CheckCircle2, XCircle, Bell, BellOff, Volume2, CheckCheck } from "lucide-react-native";
+import { View, ScrollView, Switch, Platform, Pressable, ActivityIndicator } from "react-native";
+import { ChevronLeft, ChevronRight, Megaphone, MessageSquare, CheckCircle2, XCircle, Bell, BellOff, BellRing, Volume2, CheckCheck, CalendarClock, ClipboardCheck, Settings2, Info, X, Wallet } from "lucide-react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { SafeAreaView } from "react-native-safe-area-context";
 import ScreenContainer from "../components/ScreenContainer";
 import { NOTIFY_API, playBeep } from "../constants/Usenotifications";
 import { BASE_HOST } from "../constants/config";
-import { PAGE_MAX_WIDTH } from "../hooks/useResponsive";
 import { setAlertSoundPreference,sendBellTest } from "../constants/Notifications";
 import { useResponsive } from "../hooks/useResponsive";
-import { Btn, WebPageHeader, ui } from "../components/web/webUi";
+import { useTabBarSpace } from "../hooks/useTabBarSpace";
+import { Text } from "../components/ui/AppText";
+import { alpha, useBrand } from "../theme/brandTheme";
+import { finish, RADIUS } from "../theme/finish";
 
-const C = { primary: "#5B4FD1", ink: "#1F1B3D", muted: "#7A76A6", faint: "#A6A2CE", border: "#E7E4F5", soft: "#EEECFA", bg: "#F6F5FC" };
+type Filter = "ALL" | "UNREAD" | "NOTICE" | "CHAT" | "WORK";
 
 interface Item {
   id: number;
@@ -78,6 +82,10 @@ const openApprovals = (navigation: any, tab?: string, extra: Record<string, any>
 
 export default function NotificationsScreen({ navigation, userSession }: { navigation: any; userSession?: { empId: string; isAdmin: boolean } }) {
   const { isWebDesktop } = useResponsive();
+  const bt = useBrand();
+  const fin = finish(bt);
+  const tabSpace = useTabBarSpace();
+  const [filter, setFilter] = useState<Filter>("ALL");
   const empId = (userSession?.empId || "").trim();
   const q = encodeURIComponent(empId);
 
@@ -161,227 +169,382 @@ export default function NotificationsScreen({ navigation, userSession }: { navig
 
   const unreadCount = items.filter((i) => !i.isRead).length;
 
+
+  // ----------------------------------------------------------------- theme
+  const wide = isWebDesktop;
+  const card = [{ backgroundColor: bt.card, borderWidth: 1, borderColor: alpha(bt.hero, 0.06), borderRadius: RADIUS.card }, fin.card];
+  const glass = { borderWidth: 1, borderColor: "rgba(255,255,255,0.2)", backgroundColor: "rgba(255,255,255,0.10)" };
+  const glassHover = (st: any) => (st.hovered ? { backgroundColor: "rgba(255,255,255,0.18)" } : null);
+  const AMBER = "#B45309";
+  const switchProps = { trackColor: { true: bt.primary, false: alpha(bt.muted, 0.35) }, thumbColor: "#FFFFFF", ...(Platform.OS === "web" ? ({ activeThumbColor: "#FFFFFF" } as any) : {}) };
+
   const iconFor = (it: Item) => {
-    if (it.type === "ANNOUNCEMENT") return { Icon: Megaphone, bg: C.soft, fg: C.primary };
-    if (it.type === "CHAT") return { Icon: MessageSquare, bg: "#E0F2FE", fg: "#0369A1" };
-    if (it.type === "REQUEST") return { Icon: Bell, bg: "#FEF3C7", fg: "#B45309" };
-    if (it.type === "PAYSLIP") return { Icon: CheckCircle2, bg: "#DCFCE7", fg: "#15803D" };
+    if (it.type === "ANNOUNCEMENT") return { Icon: Megaphone, fg: bt.accent, label: "Notice" };
+    if (it.type === "CHAT") return { Icon: MessageSquare, fg: "#0369A1", label: "Chat" };
+    if (it.type === "REQUEST") return { Icon: Bell, fg: "#D97706", label: "Request" };
+    if (it.type === "PAYSLIP") return { Icon: Wallet, fg: "#15803D", label: "Payslip" };
     if (it.type === "APPROVAL") {
       const rejected = parseData(it.data).status === "REJECTED";
-      return rejected
-        ? { Icon: XCircle, bg: "#FFE4E6", fg: "#BE123C" }
-        : { Icon: CheckCircle2, bg: "#DCFCE7", fg: "#15803D" };
+      return rejected ? { Icon: XCircle, fg: "#BE123C", label: "Rejected" } : { Icon: CheckCircle2, fg: "#15803D", label: "Approved" };
     }
-    return { Icon: Bell, bg: C.soft, fg: C.primary };
+    return { Icon: Bell, fg: bt.primary, label: "Update" };
   };
 
-  const toggleRow = (label: string, hint: string, value: boolean, onChange: (v: boolean) => void, disabled = false) => (
-    <View className="flex-row items-center justify-between py-3" style={{ opacity: disabled ? 0.45 : 1 }}>
-      <View className="flex-1 mr-3">
-        <Text style={{ color: C.ink }} className="text-[13px] font-bold">{label}</Text>
-        <Text style={{ color: C.muted }} className="text-[11px] font-medium mt-0.5">{hint}</Text>
+  // ----------------------------------------------------------------- filter + day groups
+  const FILTERS: { id: Filter; label: string; match: (i: Item) => boolean }[] = [
+    { id: "ALL", label: "All", match: () => true },
+    { id: "UNREAD", label: "Unread", match: (i) => !i.isRead },
+    { id: "NOTICE", label: "Notices", match: (i) => i.type === "ANNOUNCEMENT" },
+    { id: "CHAT", label: "Chats", match: (i) => i.type === "CHAT" },
+    { id: "WORK", label: wide ? "Requests & approvals" : "Requests", match: (i) => i.type === "APPROVAL" || i.type === "REQUEST" || i.type === "PAYSLIP" },
+  ];
+  const activeFilter = FILTERS.find((f) => f.id === filter) || FILTERS[0];
+  const shown = items.filter(activeFilter.match);
+  const dayKey = (iso: string) => {
+    const d = new Date(iso.replace(" ", "T"));
+    if (isNaN(d.getTime())) return "Earlier";
+    const today = new Date();
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    if (d.getTime() >= start) return "Today";
+    if (d.getTime() >= start - 864e5) return "Yesterday";
+    if (d.getTime() >= start - 6 * 864e5) return "This week";
+    return "Earlier";
+  };
+  const groups: [string, Item[]][] = [];
+  shown.forEach((it) => {
+    const k = dayKey(it.createdAt);
+    const g = groups.find((x) => x[0] === k);
+    if (g) g[1].push(it);
+    else groups.push([k, [it]]);
+  });
+  const todayCount = items.filter((i) => dayKey(i.createdAt) === "Today").length;
+
+  const openItem = (it: Item) => {
+    if (!it.isRead) markRead(it.id);
+    if (it.type === "ANNOUNCEMENT") {
+      // birthday of the day, a wish you received, a new achievement -> Celebrations
+      const kind = String(parseData(it.data).kind || "");
+      if (kind === "BIRTHDAY" || kind === "CELEBRATION_WISH" || kind === "ACHIEVEMENT") {
+        navigation.navigate("Celebrations");
+        return;
+      }
+    }
+    if (it.type === "PAYSLIP") {
+      // salary paid: open My payslip of that month
+      const d = parseData(it.data);
+      navigation.navigate("MyHub", { initialTab: "payslip", month: d.month ? String(d.month) : undefined });
+      return;
+    }
+    if (it.type === "APPROVAL") {
+      // employee: open "My Requests" on the decided request
+      const d = parseData(it.data);
+      navigation.navigate(USER_REQUESTS_SCREEN, { requestId: d.requestId, kind: d.kind });
+    }
+    if (it.type === "REQUEST") {
+      const d = parseData(it.data);
+      if (d.kind === "CANDIDATE_ONBOARDING") {
+        // admin: new onboarding form -> Completed User Forms tab, with that candidate opened
+        navigation.navigate(ONBOARDING_SCREEN, { tab: "completed", ref: d.ref });
+        return;
+      }
+      // admin: open the matching approval tab, with the request id so it can be highlighted
+      openApprovals(navigation, KIND_TAB[d.kind], { requestId: d.requestId, kind: d.kind });
+    }
+  };
+  const goBack = () => (navigation.canGoBack?.() ? navigation.goBack() : navigation.navigate("Home"));
+
+  // ----------------------------------------------------------------- hero
+  const heroBtn = (label: string, icon: React.ReactNode, onPress: () => void, on = false, showLabel = true) => (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
+      style={(st: any) => [{ height: wide ? 48 : 44, minWidth: wide ? 48 : 44, paddingHorizontal: showLabel ? 15 : 0, borderRadius: 15, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7 },
+        on ? { backgroundColor: "#FFFFFF" } : [glass, glassHover(st)]]}>
+      {icon}
+      {showLabel ? <Text style={{ fontSize: 13, fontWeight: "900", color: on ? bt.primary : "#FFFFFF" }}>{label}</Text> : null}
+    </Pressable>
+  );
+  const markAllBtn = unreadCount > 0 ? heroBtn("Mark all read", <CheckCheck size={16} color="#FFFFFF" />, () => markRead(), false, wide) : null;
+  const settingsBtn = !wide
+    ? heroBtn("Settings", prefs.pushEnabled ? <Bell size={16} color={showSettings ? bt.primary : "#FFFFFF"} /> : <BellOff size={16} color={showSettings ? bt.primary : "#FFFFFF"} />,
+        () => setShowSettings((v) => !v), showSettings)
+    : null;
+  const heroTitle = (
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <Text style={{ fontSize: wide ? 30 : 26, lineHeight: wide ? 36 : 32, fontWeight: "800", letterSpacing: -0.6, color: "#FFFFFF" }} numberOfLines={1}>Notifications</Text>
+      <Text style={{ fontSize: 13.5, fontWeight: "600", color: "rgba(255,255,255,0.78)", marginTop: 2 }} numberOfLines={1}>
+        {unreadCount > 0 ? `${unreadCount} unread` : "You're all caught up"}
+      </Text>
+    </View>
+  );
+  const hero = (
+    <LinearGradient colors={fin.heroGradient} locations={[0, 0.55, 1]} start={{ x: 0.15, y: 0 }} end={{ x: 0.85, y: 1 }}
+      style={wide
+        ? { borderRadius: 28, paddingTop: 26, paddingBottom: 92, paddingHorizontal: 26, overflow: "hidden" }
+        : { paddingTop: 14, paddingBottom: 84, paddingHorizontal: 18, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, overflow: "hidden" }}>
+      <LinearGradient pointerEvents="none" colors={[alpha(bt.accent, 0.24), alpha(bt.accent, 0)]} start={{ x: 1, y: 0 }} end={{ x: 0.5, y: 0.8 }}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
+      {wide ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+          {heroBtn("Go back", <ChevronLeft size={20} color="#FFFFFF" />, goBack, false, false)}
+          {heroTitle}
+          {markAllBtn}
+        </View>
+      ) : (
+        <>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 }}>
+            {heroBtn("Go back", <ChevronLeft size={20} color="#FFFFFF" />, goBack, false, false)}
+            <View style={{ flex: 1 }} />
+            {markAllBtn}
+            {settingsBtn}
+          </View>
+          <View style={{ marginTop: 16 }}>{heroTitle}</View>
+        </>
+      )}
+    </LinearGradient>
+  );
+
+  // ----------------------------------------------------------------- summary
+  const Stat = ({ icon: Icon, color, value, sub }: { icon: any; color: string; value: string; sub: string }) => (
+    <View style={{ flexGrow: 1, flexBasis: wide ? 0 : "40%", minWidth: 0, flexDirection: "row", alignItems: "center", gap: 11 }}>
+      <View style={{ width: wide ? 44 : 38, height: wide ? 44 : 38, borderRadius: 13, backgroundColor: alpha(color, 0.12), alignItems: "center", justifyContent: "center" }}>
+        <Icon size={wide ? 19 : 17} color={color} />
       </View>
-      <Switch
-        value={value}
-        disabled={disabled}
-        onValueChange={onChange}
-        trackColor={{ false: "#D9D6EE", true: C.primary }}
-        thumbColor="#FFFFFF"
-      />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: wide ? 17 : 15, fontWeight: "900", color: bt.dark }} numberOfLines={1}>{value}</Text>
+        <Text style={{ fontSize: 11.5, fontWeight: "700", color: bt.muted }} numberOfLines={1}>{sub}</Text>
+      </View>
+    </View>
+  );
+  const summary = (
+    <View style={[card, fin.float, { marginTop: wide ? -64 : -60, padding: wide ? 18 : 16, flexDirection: "row", flexWrap: "wrap", rowGap: 14, columnGap: wide ? 18 : 12 }]}>
+      <Stat icon={BellRing} color={bt.primary} value={`${unreadCount} unread`} sub={`${items.length} in total`} />
+      <Stat icon={CalendarClock} color={bt.accent} value={`${todayCount} today`} sub={wide ? "Arrived since midnight" : "Since midnight"} />
+      {userSession?.isAdmin && pending ? (
+        <Stat icon={ClipboardCheck} color="#D97706" value={`${pendingTotal} pending`} sub={wide ? "Requests to approve" : "To approve"} />
+      ) : (
+        <Stat icon={CheckCircle2} color="#15803D" value={`${items.filter((i) => i.type === "APPROVAL").length} decided`} sub="Request updates" />
+      )}
+      <Stat icon={prefs.pushEnabled ? Bell : BellOff} color={prefs.pushEnabled ? "#15803D" : bt.muted}
+        value={prefs.pushEnabled ? "Alerts on" : "Alerts off"} sub={prefs.soundEnabled ? "With sound" : "Silent"} />
+    </View>
+  );
+
+  // ----------------------------------------------------------------- admin: pending approvals
+  const pendingCard = userSession?.isAdmin && pending ? (
+    <View style={[card, { padding: wide ? 20 : 16 }, pendingTotal > 0 ? { borderColor: "#FCD34D", backgroundColor: "#FFFDF5" } : null]}>
+      <Pressable onPress={() => openApprovals(navigation)} accessibilityRole="button" accessibilityLabel="Open approvals"
+        style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: alpha("#D97706", 0.12), alignItems: "center", justifyContent: "center" }}>
+          <ClipboardCheck size={20} color="#D97706" />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: 15, fontWeight: "900", color: bt.dark }}>
+            {pendingTotal > 0 ? `${pendingTotal} approval${pendingTotal === 1 ? "" : "s"} pending` : "No approvals pending"}
+          </Text>
+          <Text style={{ fontSize: 12, fontWeight: "600", color: bt.muted }}>Tap a group to review</Text>
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
+          <Text style={{ fontSize: 12.5, fontWeight: "900", color: bt.primary }}>Open</Text>
+          <ChevronRight size={15} color={bt.primary} />
+        </View>
+      </Pressable>
+      <View style={{ gap: 8, marginTop: 14 }}>
+        {APPROVAL_TABS.map((t) => {
+          const n = pending[t.id] || 0;
+          return (
+            <Pressable key={t.id} onPress={() => openApprovals(navigation, t.id)} accessibilityRole="button" accessibilityLabel={`${t.label}: ${n} pending`}
+              style={(st: any) => ({ height: 42, paddingHorizontal: 12, borderRadius: 13, flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1,
+                borderColor: n > 0 ? "#FDE68A" : bt.border, backgroundColor: st.hovered ? (n > 0 ? "#FEF3C7" : bt.canvas) : n > 0 ? "#FFFBEB" : bt.card })}>
+              <Text style={{ flex: 1, fontSize: 13, fontWeight: "800", color: n > 0 ? AMBER : bt.muted }} numberOfLines={1}>{t.label}</Text>
+              <View style={{ minWidth: 26, height: 22, paddingHorizontal: 7, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: n > 0 ? "#F59E0B" : alpha(bt.muted, 0.2) }}>
+                <Text style={{ fontSize: 11.5, fontWeight: "900", color: "#FFFFFF" }}>{n}</Text>
+              </View>
+              <ChevronRight size={14} color={n > 0 ? AMBER : bt.low} />
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  ) : null;
+
+  // ----------------------------------------------------------------- settings
+  const toggleRow = (Icon: any, label: string, hint: string, value: boolean, onChange: (v: boolean) => void, last = false) => (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: last ? 0 : 1, borderBottomColor: bt.line }}>
+      <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: alpha(value ? bt.primary : bt.muted, 0.1), alignItems: "center", justifyContent: "center" }}>
+        <Icon size={16} color={value ? bt.primary : bt.muted} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: 13.5, fontWeight: "900", color: bt.dark }}>{label}</Text>
+        <Text style={{ fontSize: 11.5, fontWeight: "600", color: bt.muted, marginTop: 1, lineHeight: 16 }}>{hint}</Text>
+      </View>
+      <Switch value={value} onValueChange={onChange} {...switchProps} />
+    </View>
+  );
+  const settingsCard = (
+    <View style={[card, { padding: wide ? 20 : 16 }]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 2 }}>
+        <Settings2 size={18} color={bt.primary} />
+        <Text style={{ fontSize: 15, fontWeight: "900", color: bt.dark, flex: 1 }}>Alert settings</Text>
+        {!wide && (
+          <Pressable onPress={() => setShowSettings(false)} accessibilityRole="button" accessibilityLabel="Close settings"
+            style={{ width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: bt.canvas }}>
+            <X size={15} color={bt.muted} />
+          </Pressable>
+        )}
+      </View>
+      {toggleRow(prefs.pushEnabled ? Bell : BellOff, "Notifications", "Pop-ups on your phone for new announcements, chats and approvals", prefs.pushEnabled, (v) => savePref({ pushEnabled: v }))}
+      {toggleRow(Volume2, "Sound", "Play a sound when a notification arrives", prefs.soundEnabled, (v) => savePref({ soundEnabled: v }))}
+      {toggleRow(Megaphone, "Announcements", "Notices posted by admins", prefs.announcements, (v) => savePref({ announcements: v }))}
+      {toggleRow(MessageSquare, "Chat messages", "Groups and direct messages", prefs.chat, (v) => savePref({ chat: v }))}
+      {toggleRow(CheckCircle2, "Approvals", "When your request is approved or rejected", prefs.approvals, (v) => savePref({ approvals: v }), true)}
+
+      {/* --- BELL TEST BUTTON --- */}
+      {Platform.OS !== "web" && (
+        <View style={{ paddingTop: 12, marginTop: 2, borderTopWidth: 1, borderTopColor: bt.line }}>
+          <Pressable onPress={async () => { await sendBellTest(); }} accessibilityRole="button"
+            style={(st: any) => ({ height: 46, borderRadius: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
+              backgroundColor: st.pressed ? alpha(bt.primary, 0.14) : alpha(bt.primary, 0.08) })}>
+            <Volume2 size={16} color={bt.primary} />
+            <Text style={{ fontSize: 13, fontWeight: "900", color: bt.primary }}>Test shift bell sound (5s timer)</Text>
+          </Pressable>
+          <Text style={{ fontSize: 11.5, fontWeight: "600", color: bt.muted, textAlign: "center", marginTop: 6 }}>
+            Tap, then lock or minimize your phone. Bell rings in 5 seconds.
+          </Text>
+        </View>
+      )}
+
+      {Platform.OS === "web" && (
+        <View style={{ flexDirection: "row", gap: 8, marginTop: 10, padding: 11, borderRadius: 13, backgroundColor: bt.canvas }}>
+          <Info size={14} color={bt.muted} style={{ marginTop: 1 }} />
+          <Text style={{ flex: 1, fontSize: 11.5, fontWeight: "600", color: bt.muted, lineHeight: 16 }}>
+            On the web version you get the bell and a chime while this page is open. Phone pop-ups need the Android app.
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+
+  // ----------------------------------------------------------------- list
+  const filterBar = (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingRight: 4 }}>
+      {FILTERS.map((f) => {
+        const on = filter === f.id;
+        const n = items.filter(f.match).length;
+        return (
+          <Pressable key={f.id} onPress={() => setFilter(f.id)} accessibilityRole="tab" accessibilityState={{ selected: on }}
+            style={(st: any) => ({ height: 36, paddingHorizontal: 14, borderRadius: 12, flexDirection: "row", alignItems: "center", gap: 7, borderWidth: 1,
+              borderColor: on ? bt.primary : bt.border, backgroundColor: on ? bt.primary : st.hovered ? bt.canvas : bt.card })}>
+            <Text style={{ fontSize: 12.5, fontWeight: "900", color: on ? "#FFFFFF" : bt.dark }}>{f.label}</Text>
+            <View style={{ minWidth: 20, height: 18, paddingHorizontal: 5, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: on ? "rgba(255,255,255,0.22)" : alpha(bt.muted, 0.12) }}>
+              <Text style={{ fontSize: 10.5, fontWeight: "900", color: on ? "#FFFFFF" : bt.muted }}>{n}</Text>
+            </View>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+
+  const row = (it: Item, last: boolean) => {
+    const { Icon, fg, label } = iconFor(it);
+    return (
+      <Pressable key={it.id} onPress={() => openItem(it)} accessibilityRole="button" accessibilityLabel={it.title}
+        style={(st: any) => ({ flexDirection: "row", gap: 12, padding: 12, marginHorizontal: -6, borderRadius: 16,
+          backgroundColor: st.hovered || st.pressed ? bt.canvas : !it.isRead ? alpha(bt.primary, 0.04) : "transparent",
+          borderBottomWidth: 0 })}>
+        <View>
+          <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: alpha(fg, 0.12), alignItems: "center", justifyContent: "center" }}>
+            <Icon size={20} color={fg} />
+          </View>
+          {!it.isRead && <View style={{ position: "absolute", top: -2, right: -2, width: 12, height: 12, borderRadius: 6, backgroundColor: bt.accent, borderWidth: 2, borderColor: bt.card }} />}
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Text style={{ flex: 1, fontSize: 14, fontWeight: it.isRead ? "800" : "900", color: bt.dark }} numberOfLines={2}>{it.title}</Text>
+            <Text style={{ fontSize: 11.5, fontWeight: "700", color: bt.low }}>{timeAgo(it.createdAt)}</Text>
+          </View>
+          {!!it.body && (
+            <Text style={{ fontSize: 12.5, fontWeight: "500", color: bt.muted, marginTop: 3, lineHeight: 18 }} numberOfLines={3}>{it.body}</Text>
+          )}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 }}>
+            <View style={{ height: 22, paddingHorizontal: 8, borderRadius: 7, justifyContent: "center", backgroundColor: alpha(fg, 0.1) }}>
+              <Text style={{ fontSize: 10.5, fontWeight: "900", color: fg }}>{label}</Text>
+            </View>
+            {it.type === "REQUEST" && <Text style={{ fontSize: 11.5, fontWeight: "800", color: bt.primary }}>Tap to review in Approvals ›</Text>}
+          </View>
+        </View>
+        {!last && <View style={{ position: "absolute", left: 68, right: 12, bottom: 0, height: 1, backgroundColor: bt.line }} />}
+      </Pressable>
+    );
+  };
+
+  const listCard = (
+    <View style={[card, { padding: wide ? 20 : 16, gap: 12 }]}>
+      {filterBar}
+      {loading && items.length === 0 ? (
+        <ActivityIndicator size="small" color={bt.primary} style={{ marginVertical: 30 }} />
+      ) : shown.length === 0 ? (
+        <View style={{ alignItems: "center", paddingVertical: 40, paddingHorizontal: 16 }}>
+          <View style={{ width: 64, height: 64, borderRadius: 22, backgroundColor: alpha(bt.primary, 0.08), alignItems: "center", justifyContent: "center" }}>
+            <Bell size={26} color={bt.primary} />
+          </View>
+          <Text style={{ fontSize: 15, fontWeight: "900", color: bt.dark, marginTop: 12 }}>
+            {items.length === 0 ? "No notifications yet" : filter === "UNREAD" ? "Nothing unread" : "Nothing here"}
+          </Text>
+          <Text style={{ fontSize: 12.5, fontWeight: "600", color: bt.muted, marginTop: 4, textAlign: "center" }}>
+            {items.length === 0 ? "Announcements and approval updates will show here." : "Try another filter."}
+          </Text>
+        </View>
+      ) : (
+        groups.map(([k, list]) => (
+          <View key={k}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4, marginBottom: 2 }}>
+              <Text style={{ fontSize: 11, fontWeight: "900", color: bt.muted, letterSpacing: 0.8, textTransform: "uppercase" }}>{k}</Text>
+              <View style={{ flex: 1, height: 1, backgroundColor: bt.line }} />
+              <Text style={{ fontSize: 11, fontWeight: "800", color: bt.low }}>{list.length}</Text>
+            </View>
+            {list.map((it, i) => row(it, i === list.length - 1))}
+          </View>
+        ))
+      )}
+    </View>
+  );
+
+  const content = (
+    <View style={{ gap: 18, paddingBottom: 24 }}>
+      {summary}
+      {wide ? (
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 18 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>{listCard}</View>
+          <View style={{ width: 360, gap: 18 }}>
+            {pendingCard}
+            {settingsCard}
+          </View>
+        </View>
+      ) : (
+        <>
+          {showSettings && settingsCard}
+          {pendingCard}
+          {listCard}
+        </>
+      )}
     </View>
   );
 
   return (
-    <ScreenContainer scrollable={false} fullWidth={true} webMaxWidth={1120} webHeader={<WebPageHeader title="Notifications" subtitle={unreadCount > 0 ? `${unreadCount} unread` : "You're all caught up"} onBack={() => (navigation.canGoBack?.() ? navigation.goBack() : navigation.navigate("Home"))}><Btn label="Settings" variant={showSettings ? "primary" : "secondary"} onPress={() => setShowSettings((v) => !v)} icon={prefs.pushEnabled ? <Bell size={15} color={showSettings ? "#FFFFFF" : ui.color.ink} /> : <BellOff size={15} color={showSettings ? "#FFFFFF" : ui.color.ink} />} /></WebPageHeader>}>
-      <View className="flex-1 min-h-0 w-full" style={{ paddingBottom: Platform.OS === "web" ? 40 : 16 }}>
-        {/* Header */}
-        {!isWebDesktop && (
-        <View style={{ backgroundColor: C.primary }} className="rounded-3xl p-4 mb-3 flex-row items-center justify-between">
-          <View className="flex-row items-center">
-            <TouchableOpacity
-              onPress={() => (navigation.canGoBack?.() ? navigation.goBack() : navigation.navigate("Home"))}
-              className="w-9 h-9 bg-white/20 rounded-2xl items-center justify-center mr-3"
-            >
-              <ChevronLeft size={20} color="#FFFFFF" />
-            </TouchableOpacity>
-            <View>
-              <Text className="text-base font-black text-white">Notifications</Text>
-              <Text className="text-[11px] font-semibold text-white/75">
-                {unreadCount > 0 ? `${unreadCount} unread` : "You're all caught up"}
-              </Text>
-            </View>
-          </View>
-          <TouchableOpacity
-            onPress={() => setShowSettings((v) => !v)}
-            activeOpacity={0.85}
-            className="flex-row items-center px-3 py-2 rounded-full"
-            style={{ backgroundColor: showSettings ? "#FFFFFF" : "rgba(255,255,255,0.18)" }}
-          >
-            {prefs.pushEnabled ? <Bell size={14} color={showSettings ? C.primary : "#FFFFFF"} /> : <BellOff size={14} color={showSettings ? C.primary : "#FFFFFF"} />}
-            <Text style={{ color: showSettings ? C.primary : "#FFFFFF" }} className="text-xs font-black ml-1.5">Settings</Text>
-          </TouchableOpacity>
-        </View>
-        )}
-
-        <ScrollView className="flex-1 min-h-0" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
-          <View style={{ width: "100%", maxWidth: Platform.OS === "web" ? PAGE_MAX_WIDTH : 720, alignSelf: "center" }}>
-            {/* Admin: pending approvals summary, each chip opens its Approvals tab */}
-            {userSession?.isAdmin && pending && (
-              <View style={{ borderColor: pendingTotal > 0 ? "#F59E0B" : C.border, backgroundColor: pendingTotal > 0 ? "#FFFBEB" : "#FFFFFF" }} className="border rounded-3xl p-4 mb-3">
-                <TouchableOpacity activeOpacity={0.8} onPress={() => openApprovals(navigation)} className="flex-row items-center justify-between">
-                  <View className="flex-1 mr-2">
-                    <Text style={{ color: C.ink }} className="text-sm font-black">
-                      {pendingTotal > 0 ? `${pendingTotal} approval${pendingTotal === 1 ? " is" : "s are"} pending for your approval` : "No approvals pending"}
-                    </Text>
-                    <Text style={{ color: C.muted }} className="text-[11px] font-semibold mt-0.5">Tap a group to review</Text>
-                  </View>
-                  <Text style={{ color: C.primary }} className="text-xs font-black">Open ›</Text>
-                </TouchableOpacity>
-                <View className="flex-row flex-wrap mt-2.5">
-                  {APPROVAL_TABS.map((t) => {
-                    const n = pending[t.id] || 0;
-                    return (
-                      <TouchableOpacity
-                        key={t.id}
-                        onPress={() => openApprovals(navigation, t.id)}
-                        style={{ backgroundColor: n > 0 ? "#FEF3C7" : C.soft, marginRight: 8, marginBottom: 8 }}
-                        className="flex-row items-center px-3 py-2 rounded-full"
-                      >
-                        <Text style={{ color: n > 0 ? "#B45309" : C.muted }} className="text-[11px] font-black">{t.label}</Text>
-                        <View style={{ backgroundColor: n > 0 ? "#F59E0B" : "#CBD5E1" }} className="ml-2 px-1.5 rounded-full min-w-[18px] items-center">
-                          <Text className="text-[10px] font-black text-white">{n}</Text>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
-
-{/* Settings */}
-            {showSettings && (
-              <View style={{ borderColor: C.border }} className="bg-white border rounded-3xl px-4 py-2 mb-3">
-                {toggleRow("Notifications", "Pop-ups on your phone for new announcements, chats and approvals", prefs.pushEnabled, (v) => savePref({ pushEnabled: v }))}
-                <View style={{ height: 1, backgroundColor: C.border }} />
-                {toggleRow("Sound", "Play a sound when a notification arrives", prefs.soundEnabled, (v) => savePref({ soundEnabled: v }))}
-                <View style={{ height: 1, backgroundColor: C.border }} />
-                {toggleRow("Announcements", "Notices posted by admins", prefs.announcements, (v) => savePref({ announcements: v }))}
-                <View style={{ height: 1, backgroundColor: C.border }} />
-                {toggleRow("Chat messages", "Groups and direct messages", prefs.chat, (v) => savePref({ chat: v }))}
-                <View style={{ height: 1, backgroundColor: C.border }} />
-                {toggleRow("Approvals", "When your request is approved or rejected", prefs.approvals, (v) => savePref({ approvals: v }))}
-                
-                {/* --- BELL TEST BUTTON --- */}
-                {Platform.OS !== "web" && (
-                  <View className="py-2.5 border-t border-brand-border mt-1">
-                    <TouchableOpacity
-                      onPress={async () => {
-                        await sendBellTest();
-                      }}
-                      activeOpacity={0.8}
-                      className="flex-row items-center justify-center py-2.5 px-4 rounded-2xl bg-brand-cardTint"
-                    >
-                      <Volume2 size={16} color={C.primary} />
-                      <Text style={{ color: C.primary }} className="text-xs font-black ml-2">
-                        Test Shift Bell Sound (5s timer)
-                      </Text>
-                    </TouchableOpacity>
-                    <Text style={{ color: C.muted }} className="text-[10px] font-medium text-center mt-1">
-                      Tap, then lock or minimize your phone. Bell rings in 5 seconds.
-                    </Text>
-                  </View>
-                )}
-
-                {Platform.OS === "web" && (
-                  <Text style={{ color: C.muted }} className="text-[11px] font-medium pb-2">
-                    On the web version you get the bell and a chime while this page is open. Phone pop-ups need the Android app.
-                  </Text>
-                )}
-              </View>
-            )}
-
-            {unreadCount > 0 && (
-              <TouchableOpacity onPress={() => markRead()} className="flex-row items-center self-end mb-2 px-1">
-                <CheckCheck size={14} color={C.primary} />
-                <Text style={{ color: C.primary }} className="text-xs font-black ml-1">Mark all as read</Text>
-              </TouchableOpacity>
-            )}
-
-            {/* List */}
-            {!loading && items.length === 0 ? (
-              <View style={{ borderColor: C.border }} className="bg-white border rounded-3xl py-16 items-center">
-                <View style={{ backgroundColor: C.soft }} className="w-16 h-16 rounded-full items-center justify-center mb-3">
-                  <Bell size={26} color={C.primary} />
-                </View>
-                <Text style={{ color: C.ink }} className="text-sm font-black">No notifications yet</Text>
-                <Text style={{ color: C.muted }} className="text-xs font-medium mt-1">Announcements and approval updates will show here.</Text>
-              </View>
-            ) : (
-              items.map((it) => {
-                const { Icon, bg, fg } = iconFor(it);
-                return (
-                  <TouchableOpacity
-                    key={it.id}
-                    activeOpacity={0.8}
-                    onPress={() => {
-                      if (!it.isRead) markRead(it.id);
-                      if (it.type === "ANNOUNCEMENT") {
-                        // birthday of the day, a wish you received, a new achievement -> Celebrations
-                        const kind = String(parseData(it.data).kind || "");
-                        if (kind === "BIRTHDAY" || kind === "CELEBRATION_WISH" || kind === "ACHIEVEMENT") {
-                          navigation.navigate("Celebrations");
-                          return;
-                        }
-                      }
-                      if (it.type === "PAYSLIP") {
-                        // salary paid: open My payslip of that month
-                        const d = parseData(it.data);
-                        navigation.navigate("MyHub", { initialTab: "payslip", month: d.month ? String(d.month) : undefined });
-                        return;
-                      }
-                      if (it.type === "APPROVAL") {
-                        // employee: open "My Requests" on the decided request
-                        const d = parseData(it.data);
-                        navigation.navigate(USER_REQUESTS_SCREEN, { requestId: d.requestId, kind: d.kind });
-                      }
-                      if (it.type === "REQUEST") {
-                        const d = parseData(it.data);
-                        if (d.kind === "CANDIDATE_ONBOARDING") {
-                          // admin: new onboarding form -> Completed User Forms tab, with that candidate opened
-                          navigation.navigate(ONBOARDING_SCREEN, { tab: "completed", ref: d.ref });
-                          return;
-                        }
-                        // admin: open the matching approval tab, with the request id so it can be highlighted
-                        openApprovals(navigation, KIND_TAB[d.kind], { requestId: d.requestId, kind: d.kind });
-                      }
-                    }}
-                    style={{ borderColor: it.isRead ? C.border : C.primary + "55", backgroundColor: it.isRead ? "#FFFFFF" : "#FBFAFF" }}
-                    className="border rounded-2xl p-3.5 mb-2 flex-row"
-                  >
-                    <View style={{ backgroundColor: bg }} className="w-10 h-10 rounded-xl items-center justify-center">
-                      <Icon size={19} color={fg} />
-                    </View>
-                    <View className="flex-1 ml-3" style={{ minWidth: 0 }}>
-                      <View className="flex-row items-start justify-between">
-                        <Text style={{ color: C.ink }} className="text-[13px] font-black flex-1 mr-2" numberOfLines={2}>
-                          {it.title}
-                        </Text>
-                        {!it.isRead && <View style={{ backgroundColor: C.primary }} className="w-2.5 h-2.5 rounded-full mt-1" />}
-                      </View>
-                      {!!it.body && (
-                        <Text style={{ color: C.muted }} className="text-xs font-medium mt-0.5 leading-4" numberOfLines={3}>
-                          {it.body}
-                        </Text>
-                      )}
-                      <Text style={{ color: C.faint }} className="text-[10px] font-semibold mt-1.5">{timeAgo(it.createdAt)}{it.type === "REQUEST" ? "  •  Tap to review in Approvals ›" : ""}</Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })
-            )}
-          </View>
-        </ScrollView>
-      </View>
-    </ScreenContainer>
+    <View nativeID="paycore-themed" style={{ flex: 1, backgroundColor: bt.canvas }}>
+      {wide ? (
+        <ScreenContainer webMaxWidth={1100}>
+          {hero}
+          {content}
+        </ScreenContainer>
+      ) : (
+        <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: bt.primaryDark }}>
+          <ScrollView showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ flexGrow: 1, backgroundColor: bt.canvas, paddingBottom: tabSpace.contentPadding }}>
+            {hero}
+            <View style={{ paddingHorizontal: 16 }}>{content}</View>
+          </ScrollView>
+        </SafeAreaView>
+      )}
+    </View>
   );
 }
